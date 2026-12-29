@@ -1,0 +1,13 @@
+name: Something else / Noe annet
+description: Buildings, streets, games, the house builder or anything else
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where in the game? / Hvor i spillet?
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you see, or what would you like? / Hva så du, eller hva ønsker du deg?
+      description: Do not write private details, everyone can read this. / Ikke skriv private opplysninger, alle kan lese dette.
+    validations: { required: true }

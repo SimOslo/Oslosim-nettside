@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Is the map wrong? / Er kartet feil?
+    url: https://www.openstreetmap.org
+    about: Stops and streets come from OpenStreetMap. Fix them there. / Stopp og gater kommer fra OpenStreetMap. Rett dem der.
