@@ -233,18 +233,7 @@ function frame(add,see,t,who){
     add(11,bt.x,bt.y,FLOAT-.1,0,[.2,.92,.85],0)}}
 
 // ---------- Fjordløp (short & long) + Akeløp (winter sled race down Holmenkollen)
-const FJORD_SHORT=[
-  {n:'Aker Brygge',x:-1230,y:-75,r:36},
-  {n:'Tjuvholmen',x:-1635,y:-490,r:44},
-  {n:'Rådhusbrygga',x:-940,y:-120,r:46},
-  {n:'Operaen',x:95,y:-445,r:48}];
-const FJORD_LONG=[
-  {n:'Aker Brygge',x:-1230,y:-75,r:36},
-  {n:'Tjuvholmen',x:-1635,y:-490,r:44},
-  {n:'Bygdøynes',x:-2690,y:-760,r:54},
-  {n:'Hovedøya',x:-991,y:-1527,r:60},
-  {n:'Sørenga',x:155,y:-783,r:50},
-  {n:'Operaen',x:95,y:-445,r:46}];
+const FJORD_SHORT=Rounds.RACE.bts,FJORD_LONG=Rounds.RACE.btl; // in rounds.js, which the server uses too
 const FJORD_ISLANDS=[
   {n:'Rådhusbryggene',x:-1012,y:22,r:36},
   {n:'Hovedøya',x:-991,y:-1527,r:60},
@@ -255,14 +244,11 @@ const FJORD_ISLANDS=[
   {n:'Aker Brygge',x:-1230,y:-75,r:44}];
 // west of the ski jump: open ground that falls 80 m, clear of the arena and the houses
 const SLED_START=[-4728,6035,-1.5];
-const SLED_GATES=[
-  {n:'Holmenkollen',x:-4722,y:5950,r:28},
-  {n:'Bakkekant',x:-4700,y:5860,r:30},
-  {n:'Midtbacken',x:-4708,y:5765,r:28},
-  {n:'Svingen',x:-4668,y:5665,r:28},
-  {n:'Mål',x:-4672,y:5535,r:28}];
+const SLED_GATES=Rounds.RACE.sl;
 const BUOYS=FJORD_LONG;
-const race={on:false,kind:'boat',route:'long',gates:FJORD_LONG,i:0,t:0};
+const race={on:false,kind:'boat',route:'long',gates:FJORD_LONG,i:0,t:0,R:null};
+// the round behind a race that counts on the shared lists: it notes the way, and the server gives it a number
+const round=g=>{const R=race.R=g?Rounds.open(g,0):null;if(R&&self.OSLO_RULES?.yes)self.OSLO_NET?.round?.(g).then(t=>{if(t)R.id=t.id})};
 const fmtR=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
 const titleOf=()=>race.kind==='sled'?tr('Sled race'):race.route==='short'?tr('Fjord race (short)'):race.route==='islands'?tr('Fjord race (island hopping)'):tr('Fjord race (long)');
 const memKey=()=>race.kind==='sled'?'sled':race.route==='short'?'boatS':race.route==='islands'?'boatI':'boat';
@@ -289,7 +275,7 @@ function startRace(S,mem,keep,enter,panel,route='long'){
   b.vx=b.vy=b.om=0;
   pl.reset();pl.x=b.x;pl.y=b.y;pl.a=b.a;pl.z=FLOAT+.18;pl.jump=true;
   const gates=route==='short'?FJORD_SHORT:route==='islands'?FJORD_ISLANDS:FJORD_LONG;
-  Object.assign(race,{on:true,kind:'boat',route,gates,i:0,t:0});
+  Object.assign(race,{on:true,kind:'boat',route,gates,i:0,t:0});round({short:'bts',long:'btl'}[route]);
   if(S){S.mode='boat';S.wp=[];S.wi=0}
   enter?.();document.body.classList.remove('race');panel?.(null);st.hold=false;
   self.Sound?.horn?.();say(titleOf()+'! '+(route==='short'?tr('Hit all 4 buoys'):route==='islands'?tr('Hit all 7 island buoys'):tr('Hit all 6 buoys as fast as you can')),3600)}
@@ -302,7 +288,7 @@ function startSledRace(S,mem,keep,enter,panel){
   st.wx=3;st.snow=true;world.snow=1;st.sn=1;O.showLayer?.();
   const s=SLEDS[0];sled=s;boat=null;[s.x,s.y,s.a]=SLED_START;s.vx=s.vy=s.om=0;
   pl.reset();pl.x=s.x;pl.y=s.y;pl.a=s.a;pl.z=.15;pl.jump=true;
-  Object.assign(race,{on:true,kind:'sled',route:'sled',gates:SLED_GATES,i:0,t:0});
+  Object.assign(race,{on:true,kind:'sled',route:'sled',gates:SLED_GATES,i:0,t:0});round('sl');
   if(S){S.mode='sled';S.wp=[];S.wi=0}
   enter?.();document.body.classList.remove('race');panel?.(null);st.hold=false;
   self.Sound?.whoosh?.();say(tr(matchMedia('(pointer:coarse)').matches?'Sled race! Point the stick down the hill':'Sled race! Carve downhill through all 5 gates with A/D'),3800)}
@@ -310,13 +296,13 @@ function startSledRace(S,mem,keep,enter,panel){
 function raceTick(dt,S,mem,keep,card,toMenu){
   if(!race.on)return;
   if(race.kind==='sled'&&st.wx!==3){st.wx=3;st.snow=true;O.showLayer?.()} // without snow the sled is gone
-  race.t+=dt;const b=race.gates[race.i];if(!b)return;
+  race.t+=dt;race.R?.track(race.t,pl.x,pl.y);const b=race.gates[race.i];if(!b)return;
   if(Math.hypot(b.x-pl.x,b.y-pl.y)<b.r){
     race.i++;
     if(race.i>=race.gates.length){
-      race.on=false;const T=Math.round(race.t*10)/10,mk=memKey(),old=mem?.[mk]?.best||0,best=!old||T<old;
+      race.on=false;const R=race.R,T=R?R.goal(race.t,pl.x,pl.y):Math.round(race.t*10)/10,mk=memKey(),old=mem?.[mk]?.best||0,best=!old||T<old;
       const doneKind=race.kind,doneRoute=race.route,ttl=titleOf();
-      if(mem&&best){mem[mk]={best:T};keep?.();self.OSLO_RACE?.Net?.save?.()}
+      if(mem&&best){mem[mk]={best:T,...R&&{rd:{v:T,id:R.id,log:R.log()}}};keep?.();self.OSLO_RACE?.Net?.save?.()}
       self.Sound?.cheer?.();
       if(card){st.hold=true;card(c=>{
         const el=(t,cl,x)=>{const e=document.createElement(t);if(cl)e.className=cl;if(x!==undefined)e.textContent=x;return e};

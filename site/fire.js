@@ -1,34 +1,23 @@
 // Fire service: a ten minute shift in the fire engine. Put out fires at real Oslo addresses with the roof cannon, and refill water at the five fire stations.
 function Fire(X){
 const{O,S,el,card,fmt,km,Net,mem,keep,tag,panel,enter,toMenu}=X,{st,city,pl,bus,world,cam,say}=O,$=i=>document.getElementById(i);
-const SHIFT=600,CALLS=3,COL=['#ff5a4a','#ff9f2e','#ffd23c'],SEV=['Major fire','Building fire','Small fire'],BASE=[320,210,120],SPEED=[8.4,7.6,6.8],DOSE=[36,26,16],TIME=[4.8,3.5,2.3],RANGE=24,ST_R=24;
-const STATIONS=[
-  {i:0,x:-118,y:745,n:'Sentrum',full:'Central fire station'},
-  {i:1,x:-1580,y:1865,n:'Briskeby',full:'Briskeby fire station'},
-  {i:2,x:930,y:3040,n:'Sagene',full:'Sagene fire station'},
-  {i:3,x:2916,y:323,n:'Bryn',full:'Bryn fire station'},
-  {i:4,x:-3333,y:2886,n:'Smestad',full:'Smestad fire station'}];
-const CASES=[['Roof fire',0],['Apartment fire',0],['Warehouse fire',0],['Attic fire',0],['Stairwell full of smoke',0],
-  ['Restaurant kitchen fire',1],['Shop fire',1],['Garage fire',1],['Basement fire',1],['Balcony fire',1],
-  ['Car fire',2],['Container fire',2],['Electrical cabinet fire',2],['Hedge fire',2],['Skip fire',2]];
+// the alarms, the cases and the points are in rounds.js, which the server uses too. R is the round that is played
+const K=Rounds.KIND.fi,{SHIFT,CALLS}=Rounds,COL=['#ff5a4a','#ff9f2e','#ffd23c'],SEV=['Major fire','Building fire','Small fire'],BASE=K.base,DOSE=K.dose,TIME=K.time,RANGE=K.range,ST_R=K.station,STATIONS=K.at;
 const G={t:0,pts:0,calls:[],done:[],body:100,water:100,spray:null,fill:0,on:false,gen:0,warn:0,lowW:0,open:true,cd:0,why:'',late:0};
-let D=null,ST=null,seq=0,last=[],hitT=-9,hitD=0,rowT=0;
+let D=null,ST=null,J=null,R=null,tk=null,hitT=-9,hitD=0,rowT=0;
 const snapSt=()=>{if(ST)return;ST=STATIONS.map(s=>{const n=city.near(s.x,s.y,120,e=>e.k<=6&&!(e.f&68));if(!n)return{...s};const q=city.at(n.e,n.s);return{...s,x:Math.round(q.x),y:Math.round(q.y)}})};
-const get=()=>D?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('fire '+r.status);return r.json()}).then(j=>{D=j.d.map(a=>({x:a[0],y:a[1],st:a[2],nr:a[3]}))});
-const hyp=Math.hypot,dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),addr=p=>p.st+' '+p.nr,any=L=>L[Math.random()*L.length|0],active=()=>/^(kbrief|kcount|fire|kdone)$/.test(S.mode),speed=()=>hyp(pl.vx,pl.vy),pts=n=>Math.round(n).toLocaleString('en-US')+(Math.round(n)===1?' point':' points');
+const get=()=>D?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('fire '+r.status);return r.json()}).then(j=>{J=j;D=Rounds.places(j).A});
+const hyp=Math.hypot,dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),addr=p=>p.st+' '+p.nr,active=()=>/^(kbrief|kcount|fire|kdone)$/.test(S.mode),speed=()=>hyp(pl.vx,pl.vy),pts=n=>Math.round(n).toLocaleString('en-US')+(Math.round(n)===1?' point':' points');
 const clock=t=>t>0?fmt(t,0)==='–'?'0:00':fmt(t,0):'0:00';
 
 // ---------- alarms: near enough to reach, spread around the city
 function alarm(){
-  const L=[];for(let i=0;i<90;i++){const p=any(D),d=dist(pl,p)*1.55;if(d<360||d>2700||last.includes(p)||G.calls.some(c=>dist(c.p,p)<260))continue;L.push([p,Math.random()*.8-Math.abs(d-850)/1300])}
-  if(!L.length)L.push([any(D),0]);L.sort((a,b)=>b[1]-a[1]);const p=L[0][0];last.push(p);if(last.length>16)last.shift();
-  const n=[0,1,2].map(s=>G.calls.filter(c=>c.sev===s).length),w=[.34,.38,.28].map((v,s)=>v*(n[s]>1?0:n[s]?.45:1));let r=Math.random()*w.reduce((a,b)=>a+b,0),sev=0;while(sev<2&&(r-=w[sev])>0)sev++;
-  const c=any(CASES.filter(c=>c[1]===sev&&!G.calls.some(k=>k.what===c[0])&&G.done[G.done.length-1]?.what!==c[0])),T=Math.round(45+dist(pl,p)*1.55/SPEED[sev]);
-  let s=0;while(G.calls.some(k=>k.s===s))s++;
+  const c=R.call(SHIFT-G.t,pl.x,pl.y),p=c.p;let s=0;while(G.calls.some(k=>k.s===s))s++;
   // nudge flame anchor slightly off the street towards the building front if possible
   const rd=city.near(p.x,p.y,30,e=>e.k<=7),q=rd?city.at(rd.e,rd.s):null,sd=q&&((p.x-q.x)*-q.dy+(p.y-q.y)*q.dx)<0?-1:1,fx=q?p.x-q.dy*sd*5:p.x,fy=q?p.y+q.dx*sd*5:p.y;
-  return{id:++seq,p,fx,fy,what:c[0],sev,T,t:T,s,heat:1,ph:Math.random()*6}}
-const worth=c=>{const b=BASE[c.sev];return Math.round((c.t>0?b*(1+.5*c.t/c.T):b*.35)/5)*5};
+  return Object.assign(c,{fx,fy,s,heat:1,ph:Math.random()*6})}
+
+const worth=c=>R.worth(c,SHIFT-G.t);
 
 // ---------- alarm list and folded strip
 function row(c){const e=el('div','job'),k=el('kbd','',c.s+1);k.style.cssText='background:'+COL[c.sev]+';color:#16181c;border-color:'+COL[c.sev];const t=el('span','',c.what);t.append(el('small','',addr(c.p)+' ('+km(dist(c.p,pl))+') · water −'+DOSE[c.sev]+' %'),el('i','',line(c)));e.append(k,t,el('em','',BASE[c.sev]+' p'));return e}
@@ -46,7 +35,7 @@ function strip(){const Q=$('jstrip');if(S.mode!=='fire'||G.open){if(active())Q.s
 
 // ---------- shift lifecycle
 function brief(){
-  if(!st.ready)return;snapSt();S.mode='kbrief';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;Object.assign(G,{on:false,open:true,calls:[],done:[],pts:0,body:100,water:100,spray:null,fill:0,t:SHIFT});enter();document.body.classList.remove('race');panel(null);
+  if(!st.ready)return;snapSt();tk=X.ticket('fi');S.mode='kbrief';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;Object.assign(G,{on:false,open:true,calls:[],done:[],pts:0,body:100,water:100,spray:null,fill:0,t:SHIFT});enter();document.body.classList.remove('race');panel(null);
   const m=mem.fire,go_=()=>ready();get().then(()=>S.mode==='kbrief'&&go_()).catch(e=>{console.error(e);say('The addresses did not load. Try again',4000)});
   card(c=>{c.append(el('p','over','Fire service'),el('h2','','A ten minute shift'),el('p','',m?.best?'Your best shift '+pts(m.best):'Put out as many fires across Oslo as you can before they spread.'),
     el('p','rules','You start in the fire engine at Central fire station by Arne Garborgs plass. Drive to any of the burning addresses, stop within '+RANGE+' metres, and the roof cannon puts out the blaze.'),
@@ -57,12 +46,12 @@ function ready(){
   snapSt();st.hold=true;st.free=null;st.zoom=1;pl.reset();Object.assign(pl,{puff:1,road:null});city.clear();O.restock();bus.t=0;bus.D.clear();bus.N.clear();
   const h=ST[0],n=city.near(h.x,h.y,50,e=>e.k<=6&&!(e.f&68)),d=n&&!(n.e.f&1)&&city.at(n.e,n.s).dy>0?-1:1,q=n?city.lane(n.e,d,d>0?n.s:n.e.L-n.s,-.9):{x:h.x,y:h.y,dx:0,dy:-1};
   Object.assign(pl,{x:q.x,y:q.y,z:0,a:Math.atan2(q.dy,q.dx),vx:0,vy:0,om:0,jump:true,car:{ty:7,c:[.78,.035,.02],br:0,amb:true,fire:true},tough:knock});city.siren=true;city.hitPed=hitPed}
-function start(){if(S.mode!=='kbrief')return;if(!D){say('Loading the addresses');get().then(start,()=>say('The addresses did not load. Try again',4000));return}
-  if(!pl.car?.fire)ready();card(null);last=[];hitT=-9;hitD=0;Object.assign(G,{t:SHIFT,pts:0,calls:[],done:[],body:100,water:100,spray:null,fill:0,on:true,gen:3,warn:0,lowW:0,cd:3.2,go:false,still:true,open:true,why:'',late:0});S.mode='kcount';for(let i=0;i<CALLS;i++)G.calls.push(alarm());board()}
+function start(){if(S.mode!=='kbrief')return;if(!D||tk.v===undefined){say('Loading the addresses');Promise.all([get(),tk.p]).then(start,()=>say('The addresses did not load. Try again',4000));return}
+  if(!pl.car?.fire)ready();card(null);R=Rounds.open('fi',tk.v?.seed??Math.random()*2**32,J,tk.v?.id);hitT=-9;hitD=0;Object.assign(G,{t:SHIFT,pts:0,calls:R.calls,done:R.done,body:100,water:100,spray:null,fill:0,on:true,gen:3,warn:0,lowW:0,cd:3.2,go:false,still:true,open:true,why:'',late:0});S.mode='kcount';for(let i=0;i<CALLS;i++)alarm();board()}
 function off(){G.spray=null;pl.tough=null;city.siren=false;city.sz=null;city.hitPed=null}
 function end(){
   S.mode='kdone';G.on=false;off();st.hold=true;if(st.map)O.act.map(false);pl.vx=pl.vy=pl.om=0;$('jobs').style.display=$('jstrip').style.display='none';const T=G.pts,old=mem.fire?.best||0,best=T>old,t0=performance.now(),n=G.done.length;
-  mem.fire={best:Math.max(T,old),n:(mem.fire?.n||0)+1,d:best?n:mem.fire?.d||0};keep();if(best)Net.save();
+  mem.fire={rd:best?{v:T,id:R.id,log:R.log()}:mem.fire?.rd,best:Math.max(T,old),n:(mem.fire?.n||0)+1,d:best?n:mem.fire?.d||0};keep();if(best)Net.save();
   card(c=>{c.append(el('p','over',G.why?'The shift ended early':'Shift over'),el('h2','',pts(T)));if(G.why)c.append(el('p','ask',G.why+'.'));
     c.append(el('p','',(n===1?'1 fire':n+' fires')+' put out'+(G.late?', '+G.late+' of them late':'')+'. '+(!T?'':best?(old?pts(T-old)+' better than your best. ':'Your first shift with points. '):T===old?'The same as your best. ':pts(old-T)+' behind your best. ')+(G.body>99.5?G.why?'':'Not a scratch on the fire engine.':G.body<=0?'':'The fire engine is '+Math.round(100-G.body)+' % damaged.')));
     if(n){const L=el('div','res one');G.done.forEach((j,i)=>{const r=el('div','who');r.append(el('b','',i+1),el('span','',j.what+', '+addr(j.p)),el('em','',j.got+' p'));L.append(r)});c.append(L)}
@@ -79,10 +68,10 @@ function tick(dt,real){
   if(S.mode!=='fire')return;updateRoute(real);const v=speed();
   if(pl.hurt){if(!G.why)G.why=pl.hurt.wet?'The fire engine drove into deep water and sank':pl.hurt.why;if(pl.down>1.7&&!(pl.wet&&pl.wet.t<3.2))end();return}
   if(!G.go&&v>1)G.go=true;if(G.open&&G.still&&v>1.6){G.open=false;board()}if(!G.go)return;
-  G.t-=dt;if(G.t<=60&&!G.warn){G.warn=1;say('One minute left of the shift',3000)}if(G.t<=0){G.t=0;end();return}
+  G.t-=dt;const e=SHIFT-Math.max(0,G.t);R.track(e,pl.x,pl.y);if(G.t<=60&&!G.warn){G.warn=1;say('One minute left of the shift',3000)}if(G.t<=0){G.t=0;end();return}
   for(let i=S.wi;i<S.wp.length;i++)if(hyp(S.wp[i][0]-pl.x,S.wp[i][1]-pl.y)<22){S.wi=i+1;break}
   let ch=false;
-  for(const c of[...G.calls]){c.t-=dt;if(c.t<-25&&G.spray!==c){G.calls.splice(G.calls.indexOf(c),1);say('Another crew put out the fire in '+c.p.st,2400);ch=true}}
+  for(const c of[...G.calls]){c.t=R.left(c,e);if(R.over(c,e)&&G.spray!==c){R.drop(c,e,pl.x,pl.y);say('Another crew put out the fire in '+c.p.st,2400);ch=true}}
   // Refilling water at any of the five fire stations
   const stAt=ST?.find(s=>dist(s,pl)<ST_R);
   if(stAt&&v<1.6&&G.water<99.9){const was=G.water;G.water=Math.min(100,G.water+dt*48);G.fill=1;if(was<100&&G.water>=100){say('Water tank full',2000);G.lowW=0;ch=true}}else G.fill=0;
@@ -92,11 +81,11 @@ function tick(dt,real){
     if(G.water<=.2){G.spray=null;if(!G.lowW){G.lowW=1;say('Out of water! Refill at a fire station (F)',3200);ch=true}}
     else{G.spray=near;const rate=dt/TIME[near.sev],need=DOSE[near.sev]*rate,take=Math.min(G.water,need),f=need>0?take/need:0;
       G.water=Math.max(0,G.water-take);near.heat=Math.max(0,near.heat-rate*f);
-      if(near.heat<=.001){G.spray=null;near.got=worth(near);if(near.t<=0)G.late++;G.pts+=near.got;G.done.push(near);G.calls.splice(G.calls.indexOf(near),1);ch=true;
+      if(near.heat<=.001){G.spray=null;R.finish(near,e,pl.x,pl.y);if(near.late)G.late++;G.pts=R.pts;ch=true;
         say('Fire out! +'+pts(near.got)+(G.water<22?' · low water ('+Math.round(G.water)+' %)':''),3000);
-        while(G.calls.length<2)G.calls.push(alarm())}}}
+        while(G.calls.length<2)alarm()}}}
   else G.spray=null;
-  if((G.gen-=dt)<=0){G.gen=3.5;if(G.calls.length<CALLS){G.calls.push(alarm());ch=true}}
+  if((G.gen-=dt)<=0){G.gen=3.5;if(G.calls.length<CALLS){alarm();ch=true}}
   if(ch)board();else if((rowT-=real)<=0){rowT=.4;live()}}
 function live(){strip();const B=$('jobs');if(B.style.display==='none')return;const R=B.querySelectorAll('.job'),L=list();if(R.length!==L.length)return board();L.forEach((c,i)=>R[i].querySelector('i').textContent=line(c))}
 const hint=()=>{if(S.mode!=='fire'||pl.hurt)return'';if(G.spray)return'Putting out fire · '+Math.ceil(G.spray.heat*100)+' %';if(G.fill)return'Refilling water · '+Math.round(G.water)+' %';

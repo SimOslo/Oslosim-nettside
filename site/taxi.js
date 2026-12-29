@@ -1,15 +1,12 @@
 // Taxi Shift (Drosjeskift): a ten minute shift. Pick up waving passengers at stops and squares, drive smoothly to real Oslo addresses, earn taximeter fare + tip.
 function Taxi(X){
 const{O,S,el,card,fmt,km,Net,mem,keep,tag,panel,enter,toMenu}=X,{st,city,pl,bus,world,cam,say}=O,$=i=>document.getElementById(i);
-const SHIFT=600,BASE_FARE=52,PER_KM=16.5,PER_MIN=7.5,PICK_R=20,DROP_R=22;
-const STANDS=[
-  {x:213,y:64,n:'Oslo S'},{x:-863,y:505,n:'Nationaltheatret'},{x:-56,y:544,n:'Youngstorget'},
-  {x:-1230,y:103,n:'Aker Brygge'},{x:-1944,y:2235,n:'Majorstuen'},{x:468,y:1441,n:'Olaf Ryes plass'},
-  {x:-915,y:225,n:'Rådhusplassen'},{x:-182,y:260,n:'Stortorvet'},{x:174,y:-220,n:'Operaen'}];
+// the passengers and the fares are in rounds.js, which the server uses too. R is the round that is played
+const K=Rounds.KIND.tx,{SHIFT}=Rounds,PICK_R=K.pick,DROP_R=K.drop;
 const G={on:false,t:SHIFT,fare:0,tip:0,tot:0,rides:[],cur:null,waiters:[],smooth:100,lastV:0,bumps:0,brakes:0,cd:0,why:'',tripT:0,tripDist:0,meter:0,warn:0};
-let D=null,seq=0,rt=null,rtK='',rtT=0,rtX=0,rtY=0,hitT=-9;
-const get=()=>D?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('taxi '+r.status);return r.json()}).then(j=>{D=j.d.map(a=>({x:a[0],y:a[1],st:a[2],nr:a[3]}))});
-const hyp=Math.hypot,dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),addr=p=>p.st+' '+p.nr,any=L=>L[Math.random()*L.length|0];
+let D=null,J=null,R=null,tk=null,rt=null,rtK='',rtT=0,rtX=0,rtY=0,hitT=-9;
+const get=()=>D?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('taxi '+r.status);return r.json()}).then(j=>{J=j;D=Rounds.places(j).A});
+const hyp=Math.hypot,dist=(a,b)=>hyp(a.x-b.x,a.y-b.y);
 const active=()=>/^(tbrief|tcount|taxi|tdone)$/.test(S.mode),clock=t=>t>0?fmt(t,0)==='–'?'0:00':fmt(t,0):'0:00',kr=n=>Math.round(n)+' kr';
 const tr=s=>self.OSLO_LANG?.t(s)||s;
 
@@ -19,17 +16,10 @@ function snapRoad(p){
   const q=city.lane(n.e,1,n.s,-.6);
   return q?{x:q.x,y:q.y,n:p.n}:p}
 
-function makeWaiter(){
-  const useStand=Math.random()<.55||!D;
-  const from=useStand?any(STANDS):any(D);
-  const pFrom=snapRoad(from.st?{x:from.x,y:from.y,n:addr(from)}:{x:from.x,y:from.y,n:from.n});
-  let to=D?any(D):any(STANDS);
-  for(let i=0;i<25&&D;i++){const c=any(D),d=dist(pFrom,c);if(d>420&&d<2400){to=c;break}}
-  const pTo=snapRoad(to.st?{x:to.x,y:to.y,n:addr(to)}:{x:to.x,y:to.y,n:to.n});
-  return{id:++seq,from:pFrom,to:pTo,ph:Math.random()*6,est:dist(pFrom,pTo)*1.35}}
+function makeWaiter(){const c=R.call(SHIFT-G.t,pl.x,pl.y);return{id:c.id,c,from:snapRoad(c.from),to:snapRoad(c.to),ph:Math.random()*6}}
 
 function brief(){
-  if(!st.ready)return;S.mode='tbrief';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
+  if(!st.ready)return;tk=X.ticket('tx');S.mode='tbrief';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
   Object.assign(G,{on:false,t:SHIFT,fare:0,tip:0,tot:0,rides:[],cur:null,waiters:[],smooth:100,bumps:0,brakes:0,meter:0,warn:0,why:''});
   enter();document.body.classList.remove('race');panel(null);
   get().then(()=>S.mode==='tbrief'&&ready()).catch(e=>{console.error(e);say('The addresses did not load. Try again',4000)});
@@ -51,9 +41,9 @@ function ready(){
   city.siren=false}
 
 function start(){
-  if(S.mode!=='tbrief')return;if(!D){say('Loading the addresses');get().then(start);return}
-  if(!pl.car?.taxi)ready();card(null);hitT=-9;
-  Object.assign(G,{on:true,t:SHIFT,fare:0,tip:0,tot:0,rides:[],cur:null,waiters:[makeWaiter(),makeWaiter(),makeWaiter()],smooth:100,lastV:0,bumps:0,brakes:0,cd:3.2,go:false,tripT:0,tripDist:0,meter:0,warn:0,why:''});
+  if(S.mode!=='tbrief')return;if(!D||tk.v===undefined){say('Loading the addresses');Promise.all([get(),tk.p]).then(start,()=>say('The addresses did not load. Try again',4000));return}
+  if(!pl.car?.taxi)ready();card(null);R=Rounds.open('tx',tk.v?.seed??Math.random()*2**32,J,tk.v?.id);hitT=-9;G.t=SHIFT;
+  Object.assign(G,{on:true,fare:0,tip:0,tot:0,rides:[],cur:null,waiters:[makeWaiter(),makeWaiter(),makeWaiter()],smooth:100,lastV:0,bumps:0,brakes:0,cd:3.2,go:false,tripT:0,tripDist:0,meter:0,warn:0,why:''});
   S.mode='tcount'}
 
 function off(){pl.tough=null;G.cur=null;rt=null}
@@ -61,7 +51,7 @@ function off(){pl.tough=null;G.cur=null;rt=null}
 function end(){
   S.mode='tdone';G.on=false;off();st.hold=true;if(st.map)O.act.map(false);pl.vx=pl.vy=pl.om=0;
   const T=Math.round(G.tot),old=mem.taxi?.best||0,best=T>old,n=G.rides.length,t0=performance.now();
-  mem.taxi={best:Math.max(T,old),n:(mem.taxi?.n||0)+1,rides:best?n:mem.taxi?.rides||0};keep();if(best)Net.save();
+  mem.taxi={rd:best?{v:T,id:R.id,log:R.log()}:mem.taxi?.rd,best:Math.max(T,old),n:(mem.taxi?.n||0)+1,rides:best?n:mem.taxi?.rides||0};keep();if(best)Net.save();
   card(c=>{
     c.append(el('p','over',tr('Shift over')),el('h2','',kr(T)));
     c.append(el('p','',n+' '+(n===1?tr('ride'):tr('rides'))+' · '+tr('Tips')+': '+kr(G.tip)+(best&&T>0?' · '+tr('New personal best!'):'')));
@@ -78,17 +68,16 @@ function tick(dt,real){
   if(S.mode!=='taxi')return;updateRoute(real);const v=hyp(pl.vx,pl.vy);
   if(pl.hurt){G.why=pl.hurt.why;if(pl.down>1.7)end();return}
   if(!G.go&&v>1)G.go=true;if(!G.go)return;
-  G.t-=dt;if(G.t<=60&&!G.warn){G.warn=1;say(tr('One minute left of the shift'),3000)}if(G.t<=0){G.t=0;end();return}
+  G.t-=dt;const e=SHIFT-Math.max(0,G.t);R.track(e,pl.x,pl.y);if(G.t<=60&&!G.warn){G.warn=1;say(tr('One minute left of the shift'),3000)}if(G.t<=0){G.t=0;end();return}
   // Track hard braking & taximeter while carrying a passenger
   const dec=(G.lastV-v)/Math.max(dt,.016);G.lastV=v;
   if(G.cur){
     G.tripT+=dt;G.tripDist+=v*dt;
-    G.meter=BASE_FARE+(G.tripDist/1000)*PER_KM+(G.tripT/60)*PER_MIN;
+    G.meter=R.meter(G.tripDist,G.tripT);
     if(dec>6.8&&v>2.5){G.brakes++;G.smooth=Math.max(0,G.smooth-6)}
     if(dist(G.cur.to,pl)<DROP_R&&v<2.2){
-      const fare=Math.round(G.meter),timeBonus=G.tripT<G.cur.est/10?25:G.tripT<G.cur.est/6?12:0;
-      const tip=Math.max(0,Math.round((fare*(G.smooth/100)*.38)+timeBonus));
-      G.fare+=fare;G.tip+=tip;G.tot=G.fare+G.tip;
+      const{fare,tip}=R.pay(e,pl.x,pl.y,G.tripDist,G.smooth);
+      G.fare+=fare;G.tip+=tip;G.tot=R.pts;
       G.rides.push({to:G.cur.to.n,fare,tip,smooth:G.smooth});
       self.Sound?.magic?.();
       say(tr('Arrived!')+' '+kr(fare)+' + '+kr(tip)+' '+tr('tip')+' ('+G.smooth+' %)',3400);
@@ -97,8 +86,8 @@ function tick(dt,real){
   else{
     const w=G.waiters.find(p=>dist(p.from,pl)<PICK_R);
     if(w&&v<2.4){
-      G.cur=w;G.waiters.splice(G.waiters.indexOf(w),1);
-      G.meter=BASE_FARE;G.tripT=0;G.tripDist=0;G.smooth=100;G.bumps=0;G.brakes=0;
+      R.take(w.c,e,pl.x,pl.y);G.cur=w;G.waiters.splice(G.waiters.indexOf(w),1);
+      G.meter=K.fare;G.tripT=0;G.tripDist=0;G.smooth=100;G.bumps=0;G.brakes=0;
       self.Sound?.tap?.();
       say(tr('Passenger aboard')+' → '+w.to.n,3400)}}}
 
@@ -140,4 +129,4 @@ function hud(){
 
 const hint=()=>{if(S.mode!=='taxi')return'';if(G.cur&&dist(G.cur.to,pl)<DROP_R)return tr('Stop here to drop off');if(!G.cur&&G.waiters.some(w=>dist(w.from,pl)<PICK_R))return tr('Stop here to pick up passenger');return''};
 if($('bTaxi'))$('bTaxi').onclick=e=>{e.currentTarget.blur();brief()};
-return{G,active,brief,start,tick,frame,mini,map,hud,hint,stop(){G.on=false;off()}}}
+return{G,active,brief,start,tick,frame,mini,map,hud,hint,end,stop(){G.on=false;off()}}}

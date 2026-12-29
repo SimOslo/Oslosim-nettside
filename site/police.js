@@ -1,36 +1,18 @@
 // Police service: a ten minute shift in the patrol car from Grønland politistasjon. Respond to calls across Oslo; priority cases require escorting a suspect to any of the four police stations (P).
 function Police(X){
 const{O,S,el,card,fmt,km,Net,mem,keep,tag,panel,enter,toMenu}=X,{st,city,pl,bus,world,say}=O,$=i=>document.getElementById(i);
-const SHIFT=600,CALLS=3,COL=['#4da3ff','#ffd23c','#94d8ff'],SEV=['Priority','Urgent','Routine'],BASE=[320,210,120],SPEED=[11.5,9.8,8.8],ESCORT=80,DOOR=16,GATE=20;
-const STATIONS=[
-  {i:0,x:904,y:156,n:'Grønland',full:'Grønland police station'},
-  {i:1,x:-315,y:360,n:'Sentrum',full:'Sentrum police station'},
-  {i:2,x:-1830,y:1790,n:'Majorstuen',full:'Majorstuen police station'},
-  {i:3,x:2780,y:-1420,n:'Manglerud',full:'Manglerud police station'}];
-// [label, severity, escortNeeded]
-const CASES=[
-  ['Burglary in progress',0,true],['Stolen car spotted',0,true],['Break-in alarm',0,true],['Robbery report',0,true],['Hit and run',0,true],
-  ['Reckless driver',1,false],['Street racing complaint',1,false],['Traffic obstruction',1,false],['Vandalism',1,false],['Shop disturbance',1,false],
-  ['Noise complaint',2,false],['Blocked tram track',2,false],['Missing bike report',2,false],['Illegal parking',2,false]];
+// the calls, the cases and the points are in rounds.js, which the server uses too. R is the round that is played
+const K=Rounds.KIND.po,{SHIFT,CALLS}=Rounds,COL=['#4da3ff','#ffd23c','#94d8ff'],SEV=['Priority','Urgent','Routine'],BASE=K.base,ESCORT=K.right,DOOR=K.door,GATE=K.gate,STATIONS=K.at;
 const G={t:0,pts:0,calls:[],suspect:null,done:[],body:100,on:false,gen:0,warn:0,open:true,cd:0,load:0,why:'',late:0};
-let D=null,ST=null,seq=0,last=[],hitT=-9,hitD=0,rowT=0;
+let D=null,ST=null,J=null,R=null,tk=null,hitT=-9,hitD=0,rowT=0;
 const snapSt=()=>{if(ST)return;ST=STATIONS.map(s=>{const n=city.near(s.x,s.y,140,e=>e.k<=6&&!(e.f&68));if(!n)return{...s};const q=city.at(n.e,n.s);return{...s,x:Math.round(q.x),y:Math.round(q.y)}})};
-const get=()=>D?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('police '+r.status);return r.json()}).then(j=>{D=j.d.map(a=>({x:a[0],y:a[1],st:a[2],nr:a[3]}))});
-const hyp=Math.hypot,dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),addr=p=>p.st+' '+p.nr,any=L=>L[Math.random()*L.length|0],active=()=>/^(pbrief|pcount|police|pdone)$/.test(S.mode),speed=()=>hyp(pl.vx,pl.vy),pts=n=>Math.round(n).toLocaleString('en-US')+(Math.round(n)===1?' point':' points');
+const get=()=>D?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('police '+r.status);return r.json()}).then(j=>{J=j;D=Rounds.places(j).A});
+const hyp=Math.hypot,dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),addr=p=>p.st+' '+p.nr,active=()=>/^(pbrief|pcount|police|pdone)$/.test(S.mode),speed=()=>hyp(pl.vx,pl.vy),pts=n=>Math.round(n).toLocaleString('en-US')+(Math.round(n)===1?' point':' points');
 const nearest=p=>(ST||STATIONS).reduce((a,s)=>dist(s,p)<dist(a,p)?s:a),clock=t=>t>0?fmt(t,0)==='–'?'0:00':fmt(t,0):'0:00';
 
 // ---------- dispatch calls: near enough to reach, varied severities
-function call(){
-  snapSt();
-  const from=G.suspect?nearest(pl):pl,L=[];
-  for(let i=0;i<90;i++){const p=any(D),d=dist(from,p)*1.5;if(d<320||d>2600||last.includes(p)||G.calls.some(c=>dist(c.p,p)<250))continue;L.push([p,Math.random()*.8-Math.abs(d-750)/1200])}
-  if(!L.length)L.push([any(D),0]);L.sort((a,b)=>b[1]-a[1]);const p=L[0][0];last.push(p);if(last.length>16)last.shift();
-  const n=[0,1,2].map(s=>G.calls.filter(c=>c.sev===s).length),w=[.35,.38,.27].map((v,s)=>v*(n[s]>1?0:n[s]?.45:1));let r=Math.random()*w.reduce((a,b)=>a+b,0),sev=0;while(sev<2&&(r-=w[sev])>0)sev++;
-  const c=any(CASES.filter(c=>c[1]===sev&&!G.calls.some(k=>k.what===c[0])&&G.done[G.done.length-1]?.what!==c[0]));
-  const extra=c[2]?dist(p,nearest(p))*1.5/10:0,T=Math.round(45+extra+dist(from,p)*1.5/SPEED[sev]);
-  let s=0;while(G.calls.some(k=>k.s===s)||G.suspect?.s===s)s++;
-  return{id:++seq,p,what:c[0],sev,escort:c[2],T,t:T,s,ph:Math.random()*6}}
-const worth=(c,escorted)=>{const b=BASE[c.sev];return Math.round((c.t>0?b*(1+.5*c.t/c.T):b*.3)/5)*5+(escorted&&c.t>0?ESCORT:0)};
+function call(){const c=R.call(SHIFT-G.t,pl.x,pl.y);let s=0;while(G.calls.some(k=>k.s===s)||G.suspect?.s===s)s++;c.s=s;c.ph=Math.random()*6;return c}
+const worth=(c,h)=>R.worth(c,SHIFT-G.t,h);
 
 // ---------- dispatch list and folded strip
 function row(c,on){const e=el('div','job'),k=el('kbd','',on?'P':c.s+1);k.style.cssText='background:'+COL[c.sev]+';color:#16181c;border-color:'+COL[c.sev];const t=el('span','',c.what);t.append(el('small','',(on?'Suspect in custody — drive to a police station (P)':addr(c.p)+' ('+km(dist(c.p,pl))+')'+(c.escort?' · Escort: +'+ESCORT:''))),el('i','',line(c)));e.append(k,t,el('em','',BASE[c.sev]+' p'));return e}
@@ -49,7 +31,7 @@ function strip(){const Q=$('jstrip');if(S.mode!=='police'||G.open){if(active())Q
 
 // ---------- shift lifecycle
 function brief(){
-  if(!st.ready)return;snapSt();S.mode='pbrief';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;Object.assign(G,{on:false,open:true,calls:[],suspect:null,done:[],pts:0,body:100,t:SHIFT,load:0});enter();document.body.classList.remove('race');panel(null);
+  if(!st.ready)return;snapSt();tk=X.ticket('po');S.mode='pbrief';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;Object.assign(G,{on:false,open:true,calls:[],suspect:null,done:[],pts:0,body:100,t:SHIFT,load:0});enter();document.body.classList.remove('race');panel(null);
   const m=mem.police,r=Net.pols?.()[0],go_=()=>ready();get().then(()=>S.mode==='pbrief'&&go_()).catch(e=>{console.error(e);say('The addresses did not load. Try again',4000)});
   card(c=>{c.append(el('p','over','Police service'),el('h2','','A ten minute shift'),el('p','',[m?.best?'Your best shift '+pts(m.best):'',r?'record '+pts(r.t)+' by '+(r.me?'you':r.n):''].filter(Boolean).join(' · ')||'Keep Oslo safe and answer as many dispatch calls as you can.'),
     el('p','rules','You start in the patrol car outside Grønland police station. Stop near a call to resolve it. Priority calls put a suspect in the back seat — bring them to any of the four police stations (P on the map) for +'+ESCORT+' bonus points.'),
@@ -61,12 +43,12 @@ function ready(){
   const h=ST[0],n=city.near(h.x,h.y,50,e=>e.k<=6&&!(e.f&68)),d=n&&!(n.e.f&1)&&city.at(n.e,n.s).dx>0?-1:1,q=n?city.lane(n.e,d,d>0?n.s:n.e.L-n.s,-.9):{x:h.x,y:h.y,dx:1,dy:0};
   Object.assign(pl,{x:q.x,y:q.y,z:0,a:Math.atan2(q.dy,q.dx),vx:0,vy:0,om:0,jump:true,car:{ty:0,c:[.05,.18,.48],br:0,police:true},tough:knock});city.siren=true;city.hitPed=hitPed}
 let cdT=0;
-function start(){if(S.mode!=='pbrief')return;if(!D){say('Loading the addresses');get().then(start,()=>say('The addresses did not load. Try again',4000));return}
-  clearTimeout(cdT);cdT=0;if(!pl.car?.police)ready();card(null);last=[];hitT=-9;hitD=0;Object.assign(G,{t:SHIFT,pts:0,calls:[],suspect:null,done:[],body:100,on:true,gen:3,warn:0,cd:3.2,go:false,still:true,open:true,load:0,why:'',late:0});S.mode='pcount';for(let i=0;i<CALLS;i++)G.calls.push(call());board()}
+function start(){if(S.mode!=='pbrief')return;if(!D||tk.v===undefined){say('Loading the addresses');Promise.all([get(),tk.p]).then(start,()=>say('The addresses did not load. Try again',4000));return}
+  clearTimeout(cdT);cdT=0;if(!pl.car?.police)ready();card(null);R=Rounds.open('po',tk.v?.seed??Math.random()*2**32,J,tk.v?.id);hitT=-9;hitD=0;Object.assign(G,{t:SHIFT,pts:0,calls:R.calls,suspect:null,done:R.done,body:100,on:true,gen:3,warn:0,cd:3.2,go:false,still:true,open:true,load:0,why:'',late:0});S.mode='pcount';for(let i=0;i<CALLS;i++)call();board()}
 function off(){pl.tough=null;city.siren=false;city.sz=null;city.hitPed=null}
 function end(){
   S.mode='pdone';G.on=false;off();st.hold=true;if(st.map)O.act.map(false);pl.vx=pl.vy=pl.om=0;$('jobs').style.display=$('jstrip').style.display='none';const T=G.pts,old=mem.police?.best||0,best=T>old,t0=performance.now(),n=G.done.length;
-  mem.police={best:Math.max(T,old),n:(mem.police?.n||0)+1,d:best?n:mem.police?.d||0};keep();if(best&&T)Net.save?.();
+  mem.police={rd:best?{v:T,id:R.id,log:R.log()}:mem.police?.rd,best:Math.max(T,old),n:(mem.police?.n||0)+1,d:best?n:mem.police?.d||0};keep();if(best&&T)Net.save?.();
   const top=Net.pols?.()[0],rec=top&&T>top.t;
   card(c=>{c.append(el('p','over',G.why?'The shift ended early':'Shift over'),el('h2','',pts(T)));if(G.why)c.append(el('p','ask',G.why+'.'));
     c.append(el('p','',(n===1?'1 call':n+' calls')+' handled'+(G.late?', '+G.late+' of them late':'')+'. '+(!T?'':(rec?'New record! ':'')+(best?(old?pts(T-old)+' better than your best. ':'Your first shift with points. '):T===old?'The same as your best. ':pts(old-T)+' behind your best. '))+(G.body>99.5?G.why?'':'Not a scratch on the patrol car.':G.body<=0?'':'The patrol car is '+Math.round(100-G.body)+' % damaged.')));
@@ -84,24 +66,24 @@ function tick(dt,real){
   if(S.mode!=='police')return;updateRoute(real);const v=speed();
   if(pl.hurt){if(!G.why)G.why=pl.hurt.wet?'The patrol car drove into deep water and sank':pl.hurt.why;if(pl.down>1.7&&!(pl.wet&&pl.wet.t<3.2))end();return}
   if(!G.go&&v>1)G.go=true;if(G.open&&G.still&&v>1.6){G.open=false;board()}if(!G.go)return;
-  G.t-=dt;if(G.t<=60&&!G.warn){G.warn=1;say('One minute left of the shift',3000)}if(G.t<=0){G.t=0;end();return}
+  G.t-=dt;const e=SHIFT-Math.max(0,G.t);R.track(e,pl.x,pl.y);if(G.t<=60&&!G.warn){G.warn=1;say('One minute left of the shift',3000)}if(G.t<=0){G.t=0;end();return}
   for(let i=S.wi;i<S.wp.length;i++)if(hyp(S.wp[i][0]-pl.x,S.wp[i][1]-pl.y)<22){S.wi=i+1;break}
-  let ch=false;if(G.suspect){const o=G.suspect.t;G.suspect.t-=dt;if(o>0&&G.suspect.t<=0)say('Too late for full points, still bring the suspect in',3000)}
-  for(const c of[...G.calls]){c.t-=dt;if(c.t<=0){G.calls.splice(G.calls.indexOf(c),1);if(G.at===c)G.at=null;say('Another patrol handled the call in '+c.p.st,2400);ch=true}}
+  let ch=false;if(G.suspect){const o=G.suspect.t;G.suspect.t=R.left(G.suspect,e);if(o>0&&G.suspect.t<=0)say('Too late for full points, still bring the suspect in',3000)}
+  for(const c of[...G.calls]){c.t=R.left(c,e);if(R.over(c,e)){R.drop(c,e,pl.x,pl.y);if(G.at===c)G.at=null;say('Another patrol handled the call in '+c.p.st,2400);ch=true}}
   // at a call or police station
   const at=G.suspect?(ST||STATIONS).find(s=>dist(s,pl)<GATE):G.calls.filter(c=>dist(c.p,pl)<DOOR).sort((a,b)=>dist(a.p,pl)-dist(b.p,pl))[0];
   if(at!==G.at){G.at=at||null;G.load=0}
   if(at&&v<1.2){G.load+=dt;const need=G.suspect?1.8:2.5;
     if(G.load>=need){G.load=0;G.at=null;ch=true;
-      if(G.suspect){const c=G.suspect;c.got=worth(c,true);c.at=at;if(c.t<=0)G.late++;G.pts+=c.got;G.done.push(c);G.suspect=null;
+      if(G.suspect){const c=G.suspect;R.finish(c,e,pl.x,pl.y,at);if(c.late)G.late++;G.pts=R.pts;G.suspect=null;
         self.Sound?.safe?.();say('Suspect booked at '+at.n+'! +'+pts(c.got),3000);
-        while(G.calls.length<2)G.calls.push(call())}
-      else if(at.escort){G.suspect=at;G.calls.splice(G.calls.indexOf(at),1);self.Sound?.whistle?.();say('Suspect in custody! Escort to a police station (P)',3200)}
-      else{at.got=worth(at,false);if(at.t<=0)G.late++;G.pts+=at.got;G.done.push(at);G.calls.splice(G.calls.indexOf(at),1);
+        while(G.calls.length<2)call()}
+      else if(at.escort){R.take(at,e,pl.x,pl.y);G.suspect=at;self.Sound?.whistle?.();say('Suspect in custody! Escort to a police station (P)',3200)}
+      else{R.finish(at,e,pl.x,pl.y);if(at.late)G.late++;G.pts=R.pts;
         self.Sound?.safe?.();say('Call resolved! +'+pts(at.got),2800);
-        while(G.calls.length<2)G.calls.push(call())}}}
+        while(G.calls.length<2)call()}}}
   else if(v>=1.2)G.load=0;
-  if((G.gen-=dt)<=0){G.gen=3.5;if(G.calls.length<CALLS){G.calls.push(call());ch=true}else if(!G.suspect){const i=G.calls.findIndex(c=>dist(c.p,pl)>2600);if(i>=0){G.calls.splice(i,1);ch=true}}}
+  if((G.gen-=dt)<=0){G.gen=3.5;if(G.calls.length<CALLS){call();ch=true}else if(!G.suspect){const c=G.calls.find(c=>R.far(c,pl.x,pl.y));if(c){R.drop(c,e,pl.x,pl.y);ch=true}}}
   if(ch)board();else if((rowT-=real)<=0){rowT=.5;live()}}
 function live(){strip();const B=$('jobs');if(B.style.display==='none')return;const R=B.querySelectorAll('.job'),L=[...(G.suspect?[G.suspect]:[]),...list()];if(R.length!==L.length)return board();L.forEach((c,i)=>R[i].querySelector('i').textContent=line(c))}
 const hint=()=>S.mode!=='police'||pl.hurt||!G.at?'':G.load>0?(G.suspect?'Booking suspect':'Handling call')+' '+'●'.repeat(1+Math.min(2,G.load/.8|0)):'Stop here';

@@ -42,10 +42,12 @@ function brief(){
     go.onclick=start;me.onclick=toMenu;B.append(go,me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){start();return true}}})}
 
-let pitchTo=0;
+// the points are in rounds.js, which the server uses too. R is the game that is played, and G.clk its clock
+let R=null;
+const out=()=>{G.outs++;R.out(G.clk);self.Sound?.buzz?.()};
 function start(){
   if(!st.ready)return;
-  clearTimeout(pitchTo);pitchTo=0;
+  const r=R=Rounds.open('sb',0),t=X.ticket('sb');t.p.then(()=>{r.id=t.v?.id||''});R.level=G.diff;G.clk=0;
   card(null);G.on=true;G.pts=0;G.runs=0;G.outs=0;G.hits=0;G.bestHit=0;G.hrT=0;G.phase='pitch';
   S.mode='slaball';st.hold=false;placeBatter();resetField();
   self.Sound?.tap?.();say(tr('Get ready! Press Space when the ball arrives'),3200)}
@@ -53,7 +55,7 @@ function start(){
 function end(){
   S.mode='sbdone';G.on=false;st.hold=true;
   const old=mem.slaball?.best||0,best=G.pts>old,t0=performance.now();
-  if(best){mem.slaball={best:G.pts,runs:G.runs,hit:Math.round(G.bestHit)};keep();Net.save()}
+  if(best){mem.slaball={rd:{v:G.pts,id:R.id,log:R.log()},best:G.pts,runs:G.runs,hit:Math.round(G.bestHit)};keep();Net.save()}
   self.Sound?.cheer?.();
   card(c=>{
     c.append(el('p','over',tr('Game over')),el('h2','',G.pts+' p'));
@@ -78,24 +80,23 @@ function swing(){
   const dir=ANG+Math.PI/4+spread,spd=15+q*22;
   b.vx=Math.cos(dir)*spd;b.vy=Math.sin(dir)*spd;b.vz=7+q*9.5;
   b.state='fly';G.hits++;G.phase='run';G.target=0;
-  const estDist=Math.round((spd*2*b.vz)/12);
+  const h=R.hit(G.clk,q),estDist=h.far;G.pts=R.pts;G.runs=R.runs;
   G.bestHit=Math.max(G.bestHit,estDist);
   self.Sound?.crack?.();
-  if(q>.82||estDist>=40){
-    G.pts+=100+estDist;G.runs++;G.hrT=2.4;self.Sound?.cheer?.();
+  if(h.run){
+    G.hrT=2.4;self.Sound?.cheer?.();
     say('HOME RUN! '+estDist+' m (+'+(100+estDist)+' p)',3200);
-    clearTimeout(pitchTo);pitchTo=setTimeout(()=>{pitchTo=0;if(S.mode==='slaball')nextPitch()},1700);
-    G.phase='wait'}
+    G.phase='wait';G.next=G.clk+1.7}
   else{
-    G.pts+=Math.round(15+q*35);
     say((q>.62?tr('Great hit!'):tr('Nice hit!'))+' '+estDist+' m — '+tr('run to 1st base!'),2400)}
   return true}
 
 function tick(dt){
-  if(!G.on||S.mode!=='slaball')return;
+  if(!G.on||S.mode!=='slaball')return;G.clk+=dt;
   if(G.swingT>0)G.swingT-=dt;if(G.hrT>0)G.hrT-=dt;
   const b=G.ball,df=DIFFS[G.diff]||DIFFS[1];
-  if(G.phase==='pitch'){
+  if(G.phase==='wait'){if(G.clk>=G.next)nextPitch()}
+  else if(G.phase==='pitch'){
     if(b.state==='wait'){
       G.pitchT-=dt;
       if(G.pitchT<=0){
@@ -105,7 +106,7 @@ function tick(dt){
     else if(b.state==='toss'){
       b.x+=b.vx*dt;b.y+=b.vy*dt;b.z=Math.max(.3,1.1+Math.sin(Math.min(1,dist(b,PITCH)/dist(HOME,PITCH))*Math.PI)*.7);
       if(dist(b,PITCH)>dist(HOME,PITCH)+5){
-        G.outs++;self.Sound?.buzz?.();
+        out();
         nextPitch(tr('Strike! Missed pitch')+' ('+G.outs+'/3 '+tr('outs')+')')}}}
   else if(G.phase==='run'){
     // Ball physics
@@ -119,11 +120,12 @@ function tick(dt){
       const f=G.fielders[b.holder];if(f){b.x=f.x;b.y=f.y;b.z=1.1}}
     else if(b.state==='throw'){
       b.x+=b.vx*dt;b.y+=b.vy*dt;b.z=1.2;
-      if(dist(b,pl)<1.4){G.outs++;self.Sound?.buzz?.();nextPitch(tr('Tagged out!')+' ('+G.outs+'/3 '+tr('outs')+')');return}
-      if(dist(b,BASES[G.target])<1.6&&dist(pl,BASES[G.target])>2.8){G.outs++;self.Sound?.buzz?.();nextPitch(tr('Out at base!')+' ('+G.outs+'/3 '+tr('outs')+')');return}}
+      if(dist(b,pl)<1.4){out();nextPitch(tr('Tagged out!')+' ('+G.outs+'/3 '+tr('outs')+')');return}
+      if(dist(b,BASES[G.target])<1.6&&dist(pl,BASES[G.target])>2.8){out();nextPitch(tr('Out at base!')+' ('+G.outs+'/3 '+tr('outs')+')');return}}
     // Fielders chase ball or throw at runner / target base (scale up slightly with runs & difficulty)
     const boost=Math.min(1.1,G.runs*.2);
     G.fielders.forEach((f,i)=>{
+      if(!G.on||G.phase!=='run')return; // the one before was out already
       const goal=b.state==='held'&&b.holder===i?pl:b;
       const dx=goal.x-f.x,dy=goal.y-f.y,d=hyp(dx,dy)||1;
       const sp=((b.state==='held'&&b.holder===i?4.2:i===0?4.9:4.5)+boost)*df[3];
@@ -134,15 +136,16 @@ function tick(dt){
         const tx=t.x-f.x,ty=t.y-f.y,tl=hyp(tx,ty)||1;
         b.vx=tx/tl*14.5*df[3];b.vy=ty/tl*14.5*df[3];b.state='throw';self.Sound?.tap?.()}
       if(b.state==='held'&&b.holder===i&&dist(f,pl)<1.5){
-        G.outs++;self.Sound?.buzz?.();nextPitch(tr('Tagged out!')+' ('+G.outs+'/3 '+tr('outs')+')')}});
+        out();nextPitch(tr('Tagged out!')+' ('+G.outs+'/3 '+tr('outs')+')')}});
     // Check base progress
+    if(!G.on||G.phase!=='run')return;
     const tb=BASES[G.target];
     if(tb&&dist(pl,tb)<3.1){
-      G.safeBase=G.target;G.target++;self.Sound?.safe?.();
+      G.safeBase=G.target;G.target++;R.base(G.clk,G.safeBase);G.pts=R.pts;G.runs=R.runs;self.Sound?.safe?.();
       if(G.target>=BASES.length){
-        G.runs++;G.pts+=100;self.Sound?.cheer?.();
+        self.Sound?.cheer?.();
         nextPitch(tr('Safe at Home! +100 p'))}
-      else{G.pts+=20;say(tr(BN[G.safeBase])+'! (+20 p) → '+tr(BN[G.target]),1600)}}}}
+      else say(tr(BN[G.safeBase])+'! (+20 p) → '+tr(BN[G.target]),1600)}}}
 
 function frame({add,who,li,see}){
   // Draw permanent Slåball marker & subtle base diamond in Frognerparken when exploring nearby
@@ -214,4 +217,4 @@ function use(){
   return false}
 function key(k){if(S.mode==='slaball'&&k==='Space'){return swing()}return false}
 if($('bSlaball'))$('bSlaball').onclick=e=>{e.currentTarget.blur();brief()};
-return{G,HOME,BASES,active,brief,start,swing,tick,frame,mini,map,hud,hint,word,use,key,stop(){clearTimeout(pitchTo);pitchTo=0;G.on=false}}}
+return{G,HOME,BASES,active,brief,start,swing,tick,frame,mini,map,hud,hint,word,use,key,stop(){G.on=false}}}
