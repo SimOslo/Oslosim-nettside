@@ -1,0 +1,27 @@
+name: Tram, metro or bus / Trikk, T-bane eller buss
+description: A stop, route or vehicle that is wrong, or something that could be better
+labels: [transit]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it about? / Hva gjelder det?
+      options: [Tram / Trikk, Metro / T-bane, Bus / Buss, City bikes / Bysykler, Something else / Noe annet]
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes:
+      label: Line and stop / Linje og stopp
+      placeholder: "17, John Colletts plass"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen? / Hva skjer, og hva burde skje?
+      description: You can add a picture. Do not write private details, everyone can read this. / Legg gjerne ved et bilde. Ikke skriv private opplysninger, alle kan lese dette.
+    validations: { required: true }
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help / Hjelp
+      options:
+        - label: I would like to fix it myself / Jeg vil gjerne rette det selv

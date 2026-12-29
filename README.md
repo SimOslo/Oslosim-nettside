@@ -2,9 +2,9 @@
 
 This is what [oslosim.no](https://oslosim.no) serves. The folder `site/` is made from another repository each time the game is published, so a change made here is lost the next time. Every push to `main` publishes.
 
-Found a mistake? [Tell us in a form](https://github.com/akselfridstrom-dotcom/Oslosim/issues/new/choose).
+Found a mistake? [Tell us in a form](https://github.com/SimOslo/Oslosim-nettside/issues/new/choose).
 
-**På norsk:** Dette er filene oslosim.no består av. Mappa `site/` lages på nytt hver gang spillet publiseres, så endringer gjort her blir borte. Har du funnet en feil, [meld fra i skjemaet](https://github.com/akselfridstrom-dotcom/Oslosim/issues/new/choose).
+**På norsk:** Dette er filene oslosim.no består av. Mappa `site/` lages på nytt hver gang spillet publiseres, så endringer gjort her blir borte. Har du funnet en feil, [meld fra i skjemaet](https://github.com/SimOslo/Oslosim-nettside/issues/new/choose).
 
 ## Credits and licences
 
