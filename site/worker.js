@@ -126,6 +126,16 @@ let HOMES=[],FRONTS=[]; // fronts read from players' photos: [x, y, kind, [r, g,
 // Under a raised road it stays lower than the road, and a crown reaches only a little way out over the lanes.
 let EB=null; // the area each street covers
 const areas=()=>{if(!EB){EB=new Float32Array(R.E.length*4);R.E.forEach((e,i)=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;const p=e.p;for(let k=0;k<p.length;k+=3){a=Math.min(a,p[k]);b=Math.min(b,p[k+1]);c=Math.max(c,p[k]);d=Math.max(d,p[k+1])}const h=e.w/2+(e.s||0)+14;EB.set([a-h,b-h,c+h,d+h],i*4)})}};
+// Hedges keep off them too, since the streets here are a little wider than the real ones. One that stands along a pavement moves back behind it, and an end that reaches out, or into a house, is cut off.
+// Z: pieces of streets, rails and paths, as [x, y, along x, along y, half the width]. Gives the parts that are left, in the coordinates of the tile
+function clearHedge([a,b,c,d,w,h],Z,ox,oy,roof){
+  a-=ox;b-=oy;c-=ox;d-=oy;const L=Math.hypot(c-a,d-b),ex=(c-a)/L,ey=(d-b)/L,n=Math.max(2,Math.ceil(L)),lo=(p,q)=>Math.min(p,q)-14,hi=(p,q)=>Math.max(p,q)+14;let mv=0;
+  const S=Z.filter(([X,Y,u,v])=>Math.max(X,X+u)>lo(a,c)&&Math.min(X,X+u)<hi(a,c)&&Math.max(Y,Y+v)>lo(b,d)&&Math.min(Y,Y+v)<hi(b,d));
+  // how far inside a street a point of the hedge stands, and to which side of the hedge the way out is
+  const deep=(t,along)=>{const x=a+(c-a)*t-ey*mv,y=b+(d-b)*t+ex*mv;let r=0;for(const[X,Y,u,v,m]of S){const q=u*u+v*v||1;if(along&&Math.abs(u*ex+v*ey)<.8*Math.sqrt(q))continue;const k=Math.max(0,Math.min(1,((x-X)*u+(y-Y)*v)/q)),i=x-X-u*k,j=y-Y-v*k,z=m+w/2-Math.hypot(i,j);if(z>Math.abs(r))r=z*(j*ex-i*ey<0?-1:1)}return r};
+  for(let k=0;k<3;k++){const D=Array.from({length:n+1},(_,i)=>deep(i/n,true)),up=D.filter(z=>z>.05).length,dn=D.filter(z=>z<-.05).length;if(Math.max(up,dn)<=n/2)break;const z=up>dn?Math.max(...D)+.1:Math.min(...D)-.1;if(Math.abs(mv+z)>5)break;mv+=z}
+  const o=[],P=i=>[a+(c-a)*i/n-ey*mv,b+(d-b)*i/n+ex*mv];let s=-1;for(let i=0;i<=n+1;i++){const free=i<=n&&Math.abs(deep(i/n))<.05&&!roof(...P(i));if(free&&s<0)s=i;if(!free&&s>=0){if((i-1-s)*L/n>=1.5)o.push([...P(s),...P(i-1),w,h]);s=-1}}
+  return o}
 function clearTrees(T,ox,oy,PW,BP,decks,open,lamps,mapped,cars){
   areas();
   const C=25,g=new Map(),put=(ax,ay,az,bx,by,bz,h,need,kind,side=0)=>{const m=Math.max(need,h)+13;for(let y=Math.floor((Math.min(ay,by)-m)/C);y<=Math.floor((Math.max(ay,by)+m)/C);y++)for(let x=Math.floor((Math.min(ax,bx)-m)/C);x<=Math.floor((Math.max(ax,bx)+m)/C);x++){if(x<-1||y<-1||x>40||y>40)continue;const k=y*64+x;let a=g.get(k);if(!a)g.set(k,a=[]);a.push([ax,ay,az,bx-ax,by-ay,bz-az,h,need,kind,side])}};
@@ -163,7 +173,7 @@ function clearTrees(T,ox,oy,PW,BP,decks,open,lamps,mapped,cars){
   // parked cars leave room for the trams
   let pc=0;for(let i=cars.length;i--;){const c=cars[i];if(near(c[0],c[1]).some(q=>q[8]===1&&(to(q,c[0],c[1]),D<TRAMW&&Math.abs(Z-c[2])<1.6))){cars.splice(i,1);pc++}}
   self.TIDY={lm,lg,pc}}
-const NE=new Map(),CP=new Map(); // streets at each junction, bike paths by tile
+const NE=new Map(),CP=new Map(),HE=new Map(); // streets at each junction, bike paths and measured hedges by tile
 const home=(o,ti,tj,ox,oy)=>{if(!HOMES.some(h=>h.t===ti+'_'+tj))return null;let x=0,y=0;const n=o.length/2;for(let i=0;i<n;i++){x+=o[i*2]/n;y+=o[i*2+1]/n}return HOMES.find(h=>h.t===ti+'_'+tj&&Math.hypot(h.c[0]-ox-x,h.c[1]-oy-y)<.6)||null};
 // other pieces of a building that a recipe takes the place of
 const gone=(o,ox,oy)=>{let x=0,y=0;const n=o.length/2;for(let i=0;i<n;i++){x+=o[i*2]/n;y+=o[i*2+1]/n}return HOMES.some(h=>h.gone&&h.gone.some(c=>Math.hypot(c[0]-ox-x,c[1]-oy-y)<.6))};
@@ -415,6 +425,13 @@ function build(ti,tj,text){
     else{band(M,I[1],p,w/2,cc,0,0,0,ty<4||ty===5);if(ty<4){walkPaths.push(p);PW.push([p,w/2])}if(ty<5)pave(p,w/2,ty===4?206:205)}
     if(ty===10)for(let i=3;i<p.length;i+=3){const L=Math.hypot(p[i]-p[i-3],p[i+1]-p[i-2]);for(let s=0;s<=L;s+=1){const x=(p[i-3]+(p[i]-p[i-3])*s/L)/2|0,y=(p[i-2]+(p[i+1]-p[i-2])*s/L)/2|0;if(x>=0&&y>=0&&x<N2&&y<N2)ras[y*N2+x]=20}}
   }
+  // measured hedges, from data/hedges.json: like the mapped ones above, but as high and wide as they are, and closed at the ends
+  const HL=HE.get(ti+','+tj)||[],HZ=[];if(HL.length){const put=(p,m,x,y)=>{for(let k=3;k<p.length;k+=3)HZ.push([p[k-3]-x,p[k-2]-y,p[k]-p[k-3],p[k+1]-p[k-2],m])};areas();
+    R.E.forEach((e,i)=>{if(!(e.f&4)&&EB[i*4]<ox+1000&&EB[i*4+1]<oy+1000&&EB[i*4+2]>ox&&EB[i*4+3]>oy)put(e.p,e.k>10?1.4:e.w/2+(e.s||0),ox,oy)});for(const[p,m]of PW)put(p,m,0,0)}
+  for(const[x0,y0,c,d,w,h]of HL.flatMap(q=>clearHedge(q,HZ,ox,oy,(x,y)=>rf[(y/2|0)*N2+(x/2|0)]))){const l=Math.hypot(c-x0,d-y0);const ex=(c-x0)/l,ey=(d-y0)/l,n=Math.ceil(l/3),cc=rgbm(50,72,38,29),C=[[-1,0],[-1,1],[1,1],[1,0]].map(([o,t])=>[-ey*w/2*o,ex*w/2*o,t]);
+    const V=(s,[X,Y,t],u,v,m)=>{const x=x0+ex*s,y=y0+ey*s;return B.v(x+X,y+Y,HG(x,y)+(t?h:-.5),u,v,0,1,m,cc)};
+    for(let i=0;i<n;i++){const s=l*i/n,e=l*(i+1)/n;for(let k=0;k<3;k++){const p=C[k],q=C[k+1],m=k===1?UP:nrm(ey*(1-k),ex*(k-1),0),[g,f]=k===1?[0,w]:k?[h,0]:[0,h];quad(K,V(s,p,s,g,m),V(e,p,e,g,m),V(e,q,e,f,m),V(s,q,s,f,m))}}
+    for(const[s,z]of[[0,-1],[l,1]]){const m=nrm(ex*z,ey*z,0),q=z<0?C:[...C].reverse();quad(K,...q.map(p=>V(s,p,p[0]*-ey+p[1]*ex,p[2]*h,m)))}}
   for(const h of HOMES)if(h.span&&h.t===ti+'_'+tj){const q=[];for(const[x,y,z]of h.span.p)q.push(x-ox,y-oy,Math.max(.06,z-HG(x-ox,y-oy)));walkPaths.push(q);decks.push({w:h.span.w,p:new Float32Array(q)})}
   r.reset();for(let n=r.u();n--;){r.p();const c=r.c(),k=c&7;trees.push([r.x/10,r.y/10,c&8?r.u()/20:k?4.4+rand()*2.6:3+rand()*2.4,k])}
   r.reset();for(let n=r.u();n--;){r.p();lamps.push([r.x/10,r.y/10,0,rand()*6.28])}
@@ -548,6 +565,7 @@ async function decode(d){try{
 onmessage=({data:d})=>{
   if(d.rough){RG=d.rough;return}
   if(d.homes){HOMES=d.homes;return}
+  if(d.hedges){HE.clear();for(const q of d.hedges){const k=Math.floor(((q[0]+q[2])/2-d.grid[0])/d.grid[4])+','+Math.floor(((q[1]+q[3])/2-d.grid[1])/d.grid[4]);if(!HE.has(k))HE.set(k,[]);HE.get(k).push(q)}return}
   if(d.land){const k=d.land.j*32+d.land.i;if(d.land.h)HM.set(k,d.land);else HM.delete(k);blocks.delete(d.land.i+','+d.land.j);lk='';return}
   if(d.dec){decode(d);return} // pictures of heights and sky are unpacked here, away from the page
   if(d.extra){EXTRA=d.extra;return}

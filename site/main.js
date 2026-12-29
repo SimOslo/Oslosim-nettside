@@ -83,12 +83,12 @@ let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog
     // one self-contained worker script, so it runs the same wherever the page is hosted
     const src=await Promise.all(['common.js','earcut.js','extra.js','portals.js','worker.js'].map(u=>fetch(vUrl(u)).then(r=>r.text()))),code=URL.createObjectURL(new Blob([src[0]+'\n'+src[1]+'\n;'+src[2]+'\n;'+src[3]+'\n;'+src[4].replace(/^importScripts.*$/m,'')],{type:'text/javascript'}));
     const TU=await get('tunnels.json').then(JSON.parse).catch(e=>(console.warn('tunnels',e.message),null));const CY_=await get('cycle.json').then(JSON.parse).catch(e=>(console.warn('cycle',e.message),null));
-    const HM_=await get('homes.json').then(JSON.parse).catch(e=>(console.warn('homes',e.message),null));
-    for(let i=0;i<2;i++){const w=new Worker(code);w.busy=0;w.onerror=e=>console.error('worker',e.message);w.onmessage=({data})=>got(w,data);w.postMessage({rough:RG});w.postMessage({extra});if(HM_)w.postMessage({homes:HM_});w.postMessage({roads,cyc:CY_,pal,grid:m.grid});workers.push(w)}
+    const HM_=await get('homes.json').then(JSON.parse).catch(e=>(console.warn('homes',e.message),null)),HE_=await get('hedges.json').then(JSON.parse).catch(e=>(console.warn('hedges',e.message),null)),LB_=await get('labels.json').then(JSON.parse).catch(e=>(console.warn('labels',e.message),null)),MW_=await fetch(vUrl('mapworker.js')).then(r=>r.ok?r.text():null).catch(()=>null);
+    for(let i=0;i<2;i++){const w=new Worker(code);w.busy=0;w.onerror=e=>console.error('worker',e.message);w.onmessage=({data})=>got(w,data);w.postMessage({rough:RG});w.postMessage({extra});if(HM_)w.postMessage({homes:HM_});if(HE_)w.postMessage({hedges:HE_,grid:m.grid});w.postMessage({roads,cyc:CY_,pal,grid:m.grid});workers.push(w)}
     await new Promise(r=>setTimeout(r));const R=parseRoads(roads,CY_);bar(.62);await new Promise(r=>setTimeout(r));
-    city=new City(R,m.grid);bar(.7);pl=new Player(city,world);bus=new Transit(tr,city);if(TU){for(const[i,j]of TU.apart){(R.E[i].ap||(R.E[i].ap=new Set())).add(j);(R.E[j].ap||(R.E[j].ap=new Set())).add(i)}for(const i in TU.level)R.E[i].lv=TU.level[i]}tunnels(R);
+    city=new City(R,m.grid);bar(.7);Cm=CityMap({meta,bundle,city,code:MW_&&src[0]+'\n'+MW_,rough:()=>RG,hedges:HE_,labels:LB_});Cm.ready=()=>{mapDirty=true};pl=new Player(city,world);bus=new Transit(tr,city);if(TU){for(const[i,j]of TU.apart){(R.E[i].ap||(R.E[i].ap=new Set())).add(j);(R.E[j].ap||(R.E[j].ap=new Set())).add(i)}for(const i in TU.level)R.E[i].lv=TU.level[i]}tunnels(R);
     pl.place(rc.legs[0].s[0]-60,rc.legs[0].s[1]-40);lanes();city.prepare(against);spots();
-    bar(.72,'Building the streets');window.OSLO={hud,mapDraw,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};Race(window.OSLO);Homes.start(window.OSLO);requestAnimationFrame(loop);
+    bar(.72,'Building the streets');window.OSLO={hud,mapDraw,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};Race(window.OSLO);Homes.start(window.OSLO);requestAnimationFrame(loop);
   }catch(e){console.error(e);fail('The city data did not load. Reload to retry.')}
 })();
 // a coarse index of every tram and bus path
@@ -310,7 +310,7 @@ function hud(){
   const key=nm+a+lm+dn;if(key!==lastName){lastName=key;$('street').textContent=nm||a||'Oslo';$('area').textContent=[lm,nm&&a!==lm?a:null,dn?'in the tunnel':null].filter(Boolean).join(' · ')}
   // minimap: 380 px across covers about 560 m
   const S=st.air?.2:.68,W=380,[X0,Y0,NX,NY,T]=meta.grid,Y1=Y0+NY*T;mx.fillStyle='#3d7391';mx.fillRect(0,0,W,W);const rot=st.air?0:cam.yaw-Math.PI/2,R=W/2/S*(rot?1.42:1);mx.imageSmoothingQuality='high';mx._rot=rot;mx.save();if(rot){mx.translate(W/2,W/2);mx.rotate(rot);mx.translate(-W/2,-W/2)}
-  mx.globalAlpha=.9;mx.drawImage(mapImg,(px-R-X0)/4,(Y1-py-R)/4,2*R/4,2*R/4,W/2-R*S,W/2-R*S,2*R*S,2*R*S);mx.globalAlpha=1;mx.lineCap='round';mx.lineJoin='round';
+  mx.globalAlpha=.9;mx.drawImage(mapImg,(px-R-X0)/4,(Y1-py-R)/4,2*R/4,2*R/4,W/2-R*S,W/2-R*S,2*R*S,2*R*S);mx.globalAlpha=1;if(!st.air)Cm.mini(mx,px,py,S,R,x=>W/2+(x-px)*S,y=>W/2-(y-py)*S);mx.lineCap='round';mx.lineJoin='round';
   const seen=new Set(),L=[];if(!st.air)city.scan(px,py,R+20,e=>{if(seen.has(e.i)||e.k===7&&e.f&64||!!(e.f&4)!==pl.tun||e.k===12)return;seen.add(e.i);L.push(e)});L.sort((a,b)=>(a.k>10?-a.k:b.k)-(b.k>10?-b.k:a.k)||b.k-a.k);
   for(const pass of[0,1])for(const e of L){if(e.k>10&&!pass)continue;mx.strokeStyle=pass?RC[e.k]:'rgba(30,34,40,.55)';mx.lineWidth=(e.k>10?1.6:Math.max(3,e.w*S*1.15))+(pass?0:2.4);mx.beginPath();for(let i=0;i<e.p.length;i+=3){const x=W/2+(e.p[i]-px)*S,y=W/2-(e.p[i+1]-py)*S;i?mx.lineTo(x,y):mx.moveTo(x,y)}mx.stroke()}
   hooks.mini?.(mx,x=>W/2+(x-px)*S,y=>W/2-(y-py)*S);
@@ -318,16 +318,19 @@ function hud(){
   if(rot){const x=W/2+Math.sin(rot)*166,y=W/2-Math.cos(rot)*166;mx.fillStyle='rgba(14,18,24,.85)';mx.beginPath();mx.arc(x,y,17,0,7);mx.fill();mx.fillStyle='#fff';mx.font='900 22px Overpass,sans-serif';mx.textAlign='center';mx.textBaseline='middle';mx.fillText('N',x,y+2);mx.textAlign='start'}
 }
 // ---------- city map
-const bc=$('map').firstChild,bx=bc.getContext('2d'),M={x:0,y:0,s:.12};let mapDirty=false,mp=null;
+const bc=$('map').firstChild,bx=bc.getContext('2d'),M={x:0,y:0,s:.12};let mapDirty=false,mp=null,Cm=null;
 function mapOpen(){M.x=pl.x;M.y=pl.y;M.s=Math.max(.13,innerWidth/7000);hooks.mapOpen?.($('map').querySelector('.hint'),M);mapDirty=true}
 function mapDraw(){
   const d=Math.min(st.eco?1.25:2,devicePixelRatio||1),W=innerWidth,H=innerHeight;if(bc.width!==Math.round(W*d)||bc.height!==Math.round(H*d)){bc.width=Math.round(W*d);bc.height=Math.round(H*d)}
-  const[X0,Y0,NX,NY,T]=meta.grid,X=x=>W/2+(x-M.x)*M.s,Y=y=>H/2-(y-M.y)*M.s;bx.setTransform(d,0,0,d,0,0);bx.fillStyle='#2c5468';bx.fillRect(0,0,W,H);bx.imageSmoothingQuality='high';bx.drawImage(mapImg,X(X0),Y(Y0+NY*T),NX*T*M.s,NY*T*M.s);
-  bx.font='700 15px Overpass,sans-serif';bx.textBaseline='middle';const used=[];hooks.map?.(bx,X,Y,M.s,used);
-  if(!hooks.racing?.()){const tr=s=>self.OSLO_LANG?.t(s)||s;for(const[n,x,y]of MARK){const px=X(x),py=Y(y);if(px<-80||py<-20||px>W+80||py>H+20)continue;const tn=tr(n),w=bx.measureText(tn).width+18,b=[px-8,py-14,w+16,28];bx.fillStyle='#ffd23c';bx.strokeStyle='#16181c';bx.lineWidth=2;bx.beginPath();bx.arc(px,py,6,0,7);bx.fill();bx.stroke();if(used.some(u=>u[0]<b[0]+b[2]&&b[0]<u[0]+u[2]&&u[1]<b[1]+b[3]&&b[1]<u[1]+u[3]))continue;used.push(b);bx.fillStyle='rgba(14,18,24,.86)';bx.beginPath();bx.roundRect(px+11,py-13,w,26,5);bx.fill();bx.fillStyle='#fff';bx.fillText(tn,px+20,py+1.5)}}
+  const[X0,Y0,NX,NY,T]=meta.grid,X=x=>W/2+(x-M.x)*M.s,Y=y=>H/2-(y-M.y)*M.s;bx.setTransform(d,0,0,d,0,0);bx.fillStyle='#2c5468';bx.fillRect(0,0,W,H);bx.imageSmoothingQuality='high';bx.drawImage(mapImg,X(X0),Y(Y0+NY*T),NX*T*M.s,NY*T*M.s);Cm.ground(bx,M,W,H,d);
+  bx.font='700 15px Overpass,sans-serif';bx.textBaseline='middle';const used=[],race=hooks.racing?.();// the sights that will have a name, so that the names of districts can move aside for them
+  const tr=s=>self.OSLO_LANG?.t(s)||s,meet=(L,b)=>L.some(u=>u[0]<b[0]+b[2]&&b[0]<u[0]+u[2]&&u[1]<b[1]+b[3]&&b[1]<u[1]+u[3]),room=[],marks=[];if(!race)for(const[n,x,y]of MARK){const px=X(x),py=Y(y);if(px<-80||py<-20||px>W+80||py>H+20)continue;const tn=tr(n),w=bx.measureText(tn).width+18,b=[px-8,py-14,w+16,28];marks.push([tn,px,py,w,b]);if(!meet(room,b))room.push(b)}
+  Cm.areas(bx,X,Y,M.s,W,H,used,true,room);if(race)Cm.names(bx,X,Y,M.s,W,H,used);bx.font='700 15px Overpass,sans-serif';hooks.map?.(bx,X,Y,M.s,used);
+  for(const[tn,px,py,w,b]of marks){bx.fillStyle='#ffd23c';bx.strokeStyle='#16181c';bx.lineWidth=2;bx.beginPath();bx.arc(px,py,6,0,7);bx.fill();bx.stroke();if(meet(used,b))continue;used.push(b);bx.fillStyle='rgba(14,18,24,.86)';bx.beginPath();bx.roundRect(px+11,py-13,w,26,5);bx.fill();bx.fillStyle='#fff';bx.fillText(tn,px+20,py+1.5)}
+  Cm.areas(bx,X,Y,M.s,W,H,used,false);if(!race)Cm.names(bx,X,Y,M.s,W,H,used);Cm.scale(bx,M.s,W,H);
   bx.save();bx.translate(X(pl.x),Y(pl.y));bx.rotate(-pl.a);bx.fillStyle='#e8332a';bx.strokeStyle='#fff';bx.lineWidth=3;bx.beginPath();bx.moveTo(15,0);bx.lineTo(-10,9);bx.lineTo(-5,0);bx.lineTo(-10,-9);bx.closePath();bx.stroke();bx.fill();bx.restore();
 }
-const zoomAt=(x,y,f)=>{const wx=M.x+(x-innerWidth/2)/M.s,wy=M.y-(y-innerHeight/2)/M.s;M.s=clamp(M.s*f,.05,1.6);M.x=wx-(x-innerWidth/2)/M.s;M.y=wy+(y-innerHeight/2)/M.s;mapDirty=true};
+const zoomAt=(x,y,f)=>{const wx=M.x+(x-innerWidth/2)/M.s,wy=M.y-(y-innerHeight/2)/M.s;M.s=clamp(M.s*f,.05,3);M.x=wx-(x-innerWidth/2)/M.s;M.y=wy+(y-innerHeight/2)/M.s;mapDirty=true};
 bc.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-clamp(e.deltaY,-120,120)*.003))},{passive:false});
 const mpt=new Map();let grab=false;let mm=0,md=0;
 bc.onpointerdown=e=>{bc.setPointerCapture(e.pointerId);if(!mpt.size&&hooks.grab?.(M.x+(e.clientX-innerWidth/2)/M.s,M.y-(e.clientY-innerHeight/2)/M.s,M.s)){grab=true;mm=0;mpt.set(e.pointerId,[e.clientX,e.clientY]);return}mpt.set(e.pointerId,[e.clientX,e.clientY]);if(mpt.size===1)mm=0;md=0};
