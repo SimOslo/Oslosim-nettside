@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Holmenkollen ski jump</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<!-- only from the hill in the city (kollenhopp.js): anyone who comes straight here is sent to the city -->
+<script>{let ok=false;try{ok=parent!==self&&!!parent.OSLO_KOLLEN}catch(e){}if(!ok){location.replace('../');document.write('<!--')}}</script>
+<style>
+/* Sofia Sans, SIL Open Font License 1.1, see fonts/OFL.txt */
+@font-face{font-family:"Sofia Sans";font-weight:400;font-display:swap;src:url(fonts/sofia-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Sofia Sans";font-weight:600;font-display:swap;src:url(fonts/sofia-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Sofia Sans";font-weight:700;font-display:swap;src:url(fonts/sofia-sans-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Sofia Sans Extra Condensed";font-weight:600;font-display:swap;src:url(fonts/sofia-sans-extra-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Sofia Sans Extra Condensed";font-weight:800;font-display:swap;src:url(fonts/sofia-sans-extra-condensed-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Sofia Sans Extra Condensed";font-weight:900;font-display:swap;src:url(fonts/sofia-sans-extra-condensed-latin-900-normal.woff2) format("woff2")}
+/* Red start board, white strap, deep blue: the colours of the Norwegian flag and of the start boards on the hill */
+:root{--red:#ba0c2f;--deep:#0b1f3f;--snow:#f5f8fb;--ink:#101a26;--line:rgba(255,255,255,.28);--disp:"Sofia Sans Extra Condensed","Arial Narrow",Arial,sans-serif;--text:"Sofia Sans",system-ui,"Segoe UI",Arial,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0b1622;color:var(--snow);font:16px/1.45 var(--text);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Ski jumping game view"></canvas>
+
+<style>
+#load{position:fixed;inset:0;display:grid;align-content:end;padding:clamp(20px,5vw,64px);background:linear-gradient(#5f7f9f,#c9d8e4 58%,#eef3f7);color:var(--ink);transition:opacity .7s;z-index:9}
+#load h1{font:900 clamp(56px,13vw,168px)/.86 var(--disp);margin:0 0 .18em;letter-spacing:-.01em}
+#load p{margin:0 0 18px;max-width:52ch;font-size:17px}
+#bar{height:10px;background:rgba(16,26,38,.16);max-width:560px}#bar i{display:block;height:100%;width:0;background:var(--red);transition:width .25s}
+#step{margin-top:10px;font-weight:600;min-height:1.5em}
+</style>
+<style>
+#leave{position:fixed;z-index:10;right:max(clamp(10px,2vw,28px),env(safe-area-inset-right));top:max(clamp(10px,2vw,28px),env(safe-area-inset-top));border:0;background:rgba(8,20,38,.72);color:#fff;padding:0 16px;height:44px;font-weight:600;font-size:15px;cursor:pointer}#leave:hover{background:rgba(8,20,38,.95)}
+body:has(#hud:not([hidden])) #leave{display:none}
+@media(max-width:700px){#menu header{padding-top:64px!important}}
+</style>
+<button id="leave" type="button">Back to Oslo</button>
+<section id="load" aria-live="polite">
+  <h1>Holmenkollen</h1>
+  <p>Large hill, Oslo. The terrain and the trees and houses around the hill come from Norway's national survey data, and the landing slope follows the hill's official certificate.</p>
+  <div id="bar"><i></i></div><div id="step">Loading the hill</div>
+</section>
+
+<style>
+#menu{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;z-index:5;overflow:auto;background:linear-gradient(180deg,rgba(6,16,30,.50),rgba(6,16,30,0) 46%)}
+#menu header{padding:clamp(16px,3vw,44px) clamp(16px,3.4vw,52px) 0}
+#menu h1{font:900 clamp(58px,10.5vw,150px)/.84 var(--disp);margin:0;letter-spacing:-.012em;text-shadow:0 2px 26px rgba(4,12,24,.45)}
+#menu .sub{margin:.5em 0 0;font-size:clamp(16px,1.5vw,20px);font-weight:600;max-width:50ch;text-shadow:0 1px 10px rgba(4,12,24,.75)}
+#best{font-weight:700;margin:.2em 0 0;text-shadow:0 1px 10px rgba(4,12,24,.75)}
+#go{align-self:end;justify-self:start;margin:14px clamp(16px,3.4vw,52px) 18px;border:0;background:var(--red);color:#fff;font:800 clamp(26px,3vw,36px)/1 var(--disp);padding:.98em 1.1em .5em;cursor:pointer;clip-path:polygon(0 26%,50% 0,100% 26%,100% 100%,0 100%)}
+#go:hover{background:#d3123a}#go:focus-visible{outline:0;background:#e0264b;text-decoration:underline;text-underline-offset:.14em}
+#band{background:rgba(9,24,46,.90);padding:clamp(12px,2vh,22px) clamp(16px,3.4vw,52px) clamp(10px,1.6vh,18px)}
+#opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 26px;max-width:1320px}
+#opts fieldset{border:0;margin:0;padding:0}#opts legend{padding:0;font-weight:700;font-size:15px;margin-bottom:5px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg label{position:relative;cursor:pointer}.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:block;padding:7px 11px;background:rgba(255,255,255,.12);font-weight:600;font-size:15px;line-height:1.2}
+.seg label:hover span{background:rgba(255,255,255,.24)}.seg input:checked+span{background:var(--snow);color:var(--ink)}.seg input:focus-visible+span{outline:3px solid #fff;outline-offset:1px}
+#how{font-size:15px;margin:14px 0 0;max-width:120ch}#how b{font-weight:700}
+#credits{font-size:13px;opacity:.8;margin:5px 0 0}
+@media(max-width:900px){#opts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#menu h1{font-size:clamp(44px,15vw,84px)}#go{margin-top:22vh}.seg span{padding:9px 10px;font-size:14px}#opts{gap:12px 14px}}
+</style>
+<main id="menu" hidden>
+  <header>
+    <h1>Holmenkollen</h1>
+    <p class="sub">Ski jumping on the real hill in Oslo: K-point 120 m, hill size 134 m.</p>
+    <p id="best"></p>
+  </header>
+  <button id="go">Go to the start gate</button>
+  <div id="band">
+    <div id="opts"></div>
+    <p id="how"></p>
+    <p id="credits">Elevation, buildings and map: © Kartverket (CC BY 4.0). Body model based on MakeHuman (CC0). Athletes, sponsors and results are invented.</p>
+  </div>
+</main>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:4;padding:clamp(10px,2vw,28px)}
+.strap{display:inline-flex;align-items:stretch;background:var(--snow);color:var(--ink);box-shadow:0 3px 18px rgba(5,15,30,.25)}
+.strap b{background:var(--red);color:#fff;font:900 34px/1 var(--disp);padding:9px 13px 7px;min-width:52px;text-align:center}
+.strap .nm{font:800 30px/1 var(--disp);padding:11px 14px 7px}.strap .nat{font:800 30px/1 var(--disp);padding:11px 14px 7px 0;color:#53637a}
+.strap .rest{display:flex;align-items:center;gap:14px;background:var(--deep);color:#fff;padding:0 14px;font-weight:600;font-size:16px;white-space:nowrap}
+.strap svg{width:20px;height:24px;flex:none}
+#beat{margin-top:6px;display:table;background:#0c7a3a;color:#fff;font-weight:700;padding:5px 12px;font-size:16px}
+#speed{position:absolute;left:clamp(10px,2vw,28px);bottom:clamp(74px,12vh,120px);font:900 clamp(60px,8vw,108px)/.8 var(--disp);text-shadow:0 2px 16px rgba(4,12,24,.5);font-variant-numeric:tabular-nums}
+#speed small{font:700 .26em/1 var(--text);margin-left:.25em}
+#msg{position:absolute;left:50%;top:21%;transform:translateX(-50%);font:900 clamp(38px,5.4vw,76px)/.95 var(--disp);text-align:center;text-shadow:0 2px 18px rgba(4,12,24,.55);opacity:0;transition:opacity .25s;white-space:nowrap}#msg.on{opacity:1}#msg small{display:block;font:600 clamp(16px,1.6vw,21px)/1.3 var(--text)}
+#hint{position:absolute;left:50%;bottom:clamp(16px,4vh,44px);transform:translateX(-50%);background:rgba(8,20,38,.74);padding:9px 16px;font-weight:600;font-size:17px;text-align:center;max-width:calc(100vw - 24px)}#hint kbd{font:800 21px/1 var(--disp);background:var(--snow);color:var(--ink);padding:3px 9px 1px;margin:0 3px}#hint:empty{display:none}
+#bal{position:absolute;right:clamp(14px,4vw,64px);top:50%;width:14px;height:min(42vh,320px);transform:translateY(-50%);background:rgba(8,20,38,.55);opacity:0;transition:opacity .3s}#bal.on{opacity:1}
+#bal::before{content:"";position:absolute;left:0;right:0;top:41%;height:18%;background:rgba(80,214,132,.75)}#bal i{position:absolute;left:-9px;right:-9px;height:7px;margin-top:-3.5px;background:#fff;top:50%;box-shadow:0 0 0 2px rgba(8,20,38,.6)}#bal span{position:absolute;left:50%;transform:translateX(-50%);font-weight:700;font-size:14px;white-space:nowrap;text-shadow:0 1px 6px #000}#bal span:first-of-type{top:-26px}#bal span:last-of-type{bottom:-26px}
+#tools{position:absolute;right:clamp(10px,2vw,28px);top:clamp(10px,2vw,28px);display:flex;gap:6px;pointer-events:auto}
+#tools button{border:0;background:rgba(8,20,38,.66);padding:0 13px;height:44px;font-weight:600;font-size:15px;cursor:pointer}#tools button:hover{background:rgba(8,20,38,.9)}
+@media(max-width:900px){#tools{top:calc(clamp(10px,2vw,28px) + 58px);left:clamp(10px,2vw,28px);right:auto}#tools button{padding:0 11px;font-size:14px}#beat{margin-top:58px}}
+@media(max-width:700px){.strap b{font-size:26px;min-width:42px;padding:8px 10px 6px}.strap .nm,.strap .nat{font-size:22px;padding:10px 9px 6px}.strap .nat{padding-left:0}.strap .rest{font-size:14px;gap:9px;padding:0 9px}#hint{font-size:15px;width:max-content}#msg{white-space:normal;width:calc(100vw - 20px)}}
+</style>
+<div id="hud" hidden>
+  <div class="strap"><b id="bib">1</b><span class="nm" id="nm">You</span><span class="nat" id="nat">NOR</span><span class="rest"><span id="gate">Gate 10</span><span style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 20 24" aria-hidden="true"><path id="arr" d="M10 1 18 12H13V23H7V12H2Z" fill="#fff"/></svg><span id="wind">0.0 m/s</span></span></span></div>
+  <div id="beat" hidden></div>
+  <div id="tools"><button id="bCam">Camera</button><button id="bSnd">Sound on</button><button id="bMenu">Menu</button></div>
+  <div id="msg" role="status"></div>
+  <div id="speed"><span id="spd">0.0</span><small id="spu">km/h</small></div>
+  <div id="bal"><i></i><span>Forward</span><span>Back</span></div>
+  <div id="hint"></div>
+</div>
+
+<style>
+#res{position:fixed;left:clamp(10px,3vw,48px);bottom:clamp(10px,4vh,48px);width:min(560px,calc(100vw - 20px));z-index:6;color:var(--ink);background:var(--snow);box-shadow:0 10px 50px rgba(5,15,30,.4);max-height:calc(100vh - 90px);overflow:auto}
+#res .top{background:var(--red);color:#fff;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:14px 20px 8px}
+#res .d{font:900 clamp(64px,11vw,104px)/.8 var(--disp);font-variant-numeric:tabular-nums}#res .d small{font:800 .42em/1 var(--disp);margin-left:.12em}
+#res .tot{text-align:right;font-weight:600;line-height:1.25}#res .tot b{display:block;font:900 52px/.95 var(--disp)}
+#jd{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:14px 20px 4px}#jd span{background:#e2e8ef;font:800 30px/1 var(--disp);text-align:center;padding:9px 0 6px}#jd span.x{color:#8b98a8;text-decoration:line-through}
+#rows{padding:4px 20px 0;margin:0;display:grid;grid-template-columns:1fr auto;gap:2px 18px;font-size:16px}#rows dt{color:#40506a}#rows dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+#say{margin:8px 20px 0;font-weight:600}
+#tbl{padding:8px 20px 0}#tbl table{width:100%;border-collapse:collapse;font-size:15px}#tbl td{padding:3px 0;border-top:1px solid #d5dde6}#tbl td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}#tbl tr.me td{color:var(--red);font-weight:700}
+#acts{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px 18px}#acts button{border:0;height:46px;padding:0 18px;font-weight:700;cursor:pointer;background:#dde5ed;color:var(--ink)}#acts button:first-child{background:var(--deep);color:#fff}#acts button:hover{filter:brightness(1.08)}
+</style>
+<section id="res" hidden aria-label="Result">
+  <div class="top"><div class="d"><span id="rd">0.0</span><small>m</small></div><div class="tot"><span id="rl">Points</span><b id="rt">0.0</b></div></div>
+  <div id="jd"></div><dl id="rows"></dl><p id="say"></p><div id="tbl"></div>
+  <div id="acts"><button id="aNext">Next jump</button><button id="aRep">Watch replay</button><button id="aMenu">Menu</button></div>
+</section>
+<script src="js/oslo.js"></script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

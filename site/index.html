@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="oslo-ver" content="af08c5c0">
+<title>Oslo Simulator</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/apple.png">
+<meta name="theme-color" content="#1d3a46"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Oslo Sim"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Explore the real Oslo from above: walk, cycle, drive or take the tram, race between landmarks, or work a shift as a bike courier or ambulance driver.">
+<meta name="google-site-verification" content="pC8jlFps2uFiIr32DPFfixcfC85l5CTM5I9tERG5orM">
+<meta property="og:title" content="Oslo Simulator">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://oslosim.no/"><meta property="og:image" content="https://oslosim.no/thumb.jpg">
+<style>
+/* Overpass, SIL Open Font License 1.1, see fonts/OFL.txt */
+@font-face{font-family:Overpass;font-weight:500;font-display:swap;src:url(fonts/overpass-latin-ext-500-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Overpass;font-weight:500;font-display:swap;src:url(fonts/overpass-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Overpass;font-weight:700;font-display:swap;src:url(fonts/overpass-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Overpass;font-weight:700;font-display:swap;src:url(fonts/overpass-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Overpass;font-weight:900;font-display:swap;src:url(fonts/overpass-latin-ext-900-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Overpass;font-weight:900;font-display:swap;src:url(fonts/overpass-latin-900-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{color-scheme:dark;--sign:#14408c;--ink:#fff;--panel:rgba(14,18,24,.82);--line:rgba(255,255,255,.16);--hot:#ffd23c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d3a46;color:var(--ink);font:500 16px/1.4 Overpass,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;z-index:2;pointer-events:none;transition:opacity .4s}
+.hud button{pointer-events:auto}
+#place{left:max(18px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));max-width:min(60vw,420px)}
+#street{display:inline-block;background:var(--sign);border:2px solid #fff;border-radius:5px;padding:7px 14px 4px;font-weight:700;font-size:22px;line-height:1.15;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+#area{margin:7px 2px 0;font-weight:700;text-shadow:0 1px 4px #000,0 0 12px rgba(0,0,0,.6)}
+#mini{left:max(18px,env(safe-area-inset-left));bottom:calc(34px + env(safe-area-inset-bottom));width:190px;height:190px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 18px rgba(0,0,0,.45);background:#3d7391}
+#mini canvas{width:100%;height:100%;display:block}
+#mini button{position:absolute;inset:0;border-radius:50%}
+#speed{left:calc(max(18px,env(safe-area-inset-left)) + 206px);bottom:calc(34px + env(safe-area-inset-bottom));text-shadow:0 1px 5px #000,0 0 14px rgba(0,0,0,.6);font-weight:900}
+#speed b{font-size:46px;line-height:.9;display:block;font-variant-numeric:tabular-nums}
+#speed span{font-size:15px;font-weight:700}
+#tools{right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;align-items:stretch;width:158px}
+#tools button{background:var(--panel);border:1px solid var(--line);border-radius:7px;min-height:44px;padding:4px 12px 2px;display:flex;justify-content:space-between;align-items:center;gap:6px;white-space:nowrap;font-weight:700;font-size:15px}
+#tools button:hover{background:rgba(30,38,50,.92)}
+#tools kbd,.keys kbd{font:700 13px Overpass,sans-serif;border:1px solid rgba(255,255,255,.45);border-radius:4px;padding:3px 6px 1px;min-width:24px;text-align:center}
+#toast{left:50%;top:20%;transform:translateX(-50%);background:var(--panel);border-radius:7px;padding:10px 18px 7px;font-weight:700;opacity:0;text-align:center}body.play #toast{top:206px}
+body:not(.play) :is(#mini,#speed,#place,#tools){opacity:0;pointer-events:none}body:not(.play) :is(#tools,#mini) button{pointer-events:none}
+#start{overflow-y:auto}body.carded :is(#mini,#speed,#hint){opacity:0;pointer-events:none}#online{margin-bottom:14px!important}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:clamp(20px,4vw,64px);align-items:end;width:100%;max-width:1360px;margin:auto 0 0}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.sec{background:var(--panel);border:1px solid rgba(255,255,255,.35);border-radius:7px;min-height:48px;padding:6px 20px 3px;font-weight:700}
+.sec:hover{background:rgba(38,48,62,.95)}.sec[disabled]{opacity:.5}
+.pri{background:var(--hot);color:#16181c;font-weight:900;border-radius:7px;min-height:52px;padding:6px 22px 3px;font-size:18px}
+#panel{background:rgba(12,16,22,.86);border-radius:12px;padding:14px 14px 12px}
+.head,.row,.tot{display:grid;grid-template-columns:26px minmax(0,1fr) 58px 74px 74px;gap:8px;align-items:center;width:100%;text-align:left}
+.head{font-size:14px;font-weight:700;color:#aab4c0;padding:0 10px 6px}.head em,.row em,.tot em{text-align:right;font-style:normal;font-variant-numeric:tabular-nums;font-weight:700}
+.row{padding:7px 10px 5px;border-radius:6px;min-height:40px;line-height:1.2}.row:hover:not(:disabled){background:rgba(255,255,255,.12)}.row[disabled]{cursor:default}
+.row b{color:var(--hot);font-weight:900}.row i{font-style:normal;color:#aab4c0;font-size:14px;text-align:right;white-space:nowrap}.row .rec{color:#aab4c0}.row .top{color:var(--hot)}
+.tot{border-top:1px solid var(--line);margin-top:6px;padding:10px 10px 4px;font-weight:900}.tot span{grid-column:1/4}
+#board h3{font-size:15px;margin:12px 10px 4px}.who{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:3px 10px;align-items:center}.who em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rbox{width:min(620px,calc(100vw - 28px));max-height:calc(100dvh - 90px);overflow-y:auto;background:#0c1016;color:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px 8px}.rbox::backdrop{background:rgba(4,8,12,.6)}.rbox h2{margin:0 0 8px}.rbox h3{margin:18px 0 4px}.rbox p{margin:0 0 10px}.rbox ul{margin:0 0 10px;padding-left:22px}.rbox li{margin:4px 0}.rbox a{color:inherit}.rbox .cta{position:sticky;bottom:-8px;background:#0c1016;margin:8px 0 0;padding:10px 0 14px}
+.rrow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}.rrow span{min-width:0;overflow-wrap:anywhere}.rrow small{display:block;color:#c3ccd6}.rrow .sec{flex:none;min-height:44px}
+.note{font-size:14px;color:#c3ccd6;margin:10px 10px 0}
+#start p.note{margin:0 0 4px}
+#appMsg{margin:0 0 12px;max-width:520px}#appMsg:empty{display:none}#start #appMsg p{margin:8px 0}
+#rh{left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;background:var(--panel);border-radius:10px;padding:9px 22px 7px;min-width:250px}
+#rhLeg{font-weight:700;font-size:15px}#rhT{font-weight:900;font-size:40px;line-height:1.05;font-variant-numeric:tabular-nums}#rhS{font-size:14px;color:#cfd6de}
+#rank{left:max(18px,env(safe-area-inset-left));top:118px;width:216px;background:rgba(14,18,24,.66);border-radius:9px;padding:7px 2px 5px;font-size:15px}
+.me{background:rgba(255,210,60,.2);border-radius:5px;font-weight:700}
+.dot::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c,#fff);margin-right:7px}
+#puff{display:none;width:130px;height:6px;border-radius:3px;background:rgba(255,255,255,.3);margin-top:6px}#puff i{display:block;height:100%;border-radius:3px;background:var(--hot)}
+#hint{left:50%;bottom:calc(34px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border-radius:8px;padding:10px 16px 7px;font-weight:700;opacity:0;white-space:nowrap}
+kbd{font:700 13px Overpass,sans-serif;border:1px solid rgba(255,255,255,.5);border-radius:4px;padding:3px 7px 1px;margin-right:8px;display:inline-block;min-width:24px;text-align:center}
+#count{left:50%;top:36%;transform:translate(-50%,-50%);font-weight:900;font-size:clamp(54px,11vw,136px);white-space:nowrap;line-height:1;color:var(--hot);opacity:0;text-shadow:0 6px 40px rgba(0,0,0,.6)}body:not(.play) #count{opacity:0!important;transition:none}
+#flash{position:fixed;inset:0;z-index:3;background:#fff;opacity:0;pointer-events:none}#flash.on{animation:fl .5s ease-out}@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+#card{position:fixed;z-index:4;left:50%;bottom:calc(34px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100vw - 28px));max-height:calc(100vh - 120px);overflow-y:auto;background:rgba(12,16,22,.93);border-radius:14px;padding:22px 24px 20px;display:none}
+#card h2{font-weight:900;font-size:clamp(28px,4.6vw,42px);line-height:1.05;margin:2px 0 8px;letter-spacing:-.015em}#card p{margin:0 0 6px}.over{color:var(--hot);font-weight:700}#card .ask{margin:14px 0 8px;font-weight:700}
+.rules{max-width:62ch}#card .dim{color:#c3ccd6;font-size:15px}.btns kbd{border-color:currentColor;opacity:.75}
+.res{columns:2;margin:12px -10px 4px}.res .who{break-inside:avoid}.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#ptp{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));bottom:calc(44px + env(safe-area-inset-bottom));width:min(330px,calc(100vw - 28px));background:rgba(12,16,22,.92);border-radius:12px;padding:14px 12px 12px;display:none}
+#ptp{max-height:calc(100vh - 330px);overflow-y:auto}#ptp h3{margin:0 6px 8px;font-size:18px;display:flex;align-items:center;gap:8px}#ptp p{margin:4px 6px 8px}#ptp .dim{font-size:14px;color:#c3ccd6}#ptp .sec{margin:4px 6px 0 6px;min-height:44px}
+#ptp h3 .fold{margin:-6px -4px -6px auto;padding:0 14px;font-size:15px}
+#ptp.slim{align-items:center;gap:8px;padding:7px 8px;max-height:none;background:rgba(12,16,22,.8)}#ptp.slim[style*=block]{display:flex!important}#ptp.slim .sec{flex:none;margin:0;padding:0 11px;min-height:44px;font-size:15px}#ptp .ff.on{background:var(--hot);color:#16181c}
+.pn{flex:1;min-width:0;display:flex;flex-wrap:wrap;column-gap:7px;line-height:1.2}.pn small{flex:0 0 100%;font-size:13px;color:#c3ccd6}.pn b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pn em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.dep{display:flex;align-items:center;gap:8px;width:100%;padding:6px 6px 4px;border-radius:6px;min-height:40px;text-align:left}.dep:hover,.dep.on{background:rgba(255,210,60,.22)}.dep kbd{margin:0}.dep span{flex:1;line-height:1.2}.dep small{display:block;color:var(--hot);font-size:13px}.dep em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.ln{color:#fff;border-radius:5px;padding:3px 8px 1px;min-width:34px;text-align:center;font-weight:900}
+#tags{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;font-size:14px;line-height:1.1;border-radius:5px;padding:4px 7px 2px;will-change:transform}
+.tag.who{display:block;background:rgba(14,18,24,.78);margin-top:-30px;border-bottom:3px solid var(--c)}.tag.fin{background:var(--hot);color:#16181c;font-weight:900;font-size:16px;padding:7px 12px 4px}.tag.way{background:#ff2f92;color:#fff;font-weight:900;font-size:16px;padding:7px 12px 4px}.tag.veh{background:var(--c);color:#fff;font-weight:900}.tag.stop{background:var(--c);color:#fff;opacity:.92;font-size:13px;border:1.5px solid #fff}
+#invite{position:fixed;z-index:7;left:50%;top:20px;transform:translateX(-50%);display:none;flex-wrap:wrap;gap:10px;align-items:center;background:var(--hot);color:#16181c;border-radius:10px;padding:10px 12px 10px 18px;font-weight:700;max-width:calc(100vw - 20px)}#invite button{background:#16181c;color:#fff;border-radius:7px;min-height:44px;padding:4px 16px 2px;font-weight:900}
+@media(min-width:981px){body #start h1{font-size:clamp(44px,calc((86vw - 560px)/4.8),104px)}}
+@media(max-width:980px){body #start{background:rgba(8,14,22,.66)}#start{padding-bottom:44px}.wrap{grid-template-columns:minmax(0,1fr);align-items:start}#rank{width:180px}}
+@media(max-width:700px){.res{columns:1}.head,.row,.tot{grid-template-columns:22px minmax(0,1fr) 62px 62px;gap:6px}.head i,.row i{display:none}.tot span{grid-column:1/3}#rh{left:33%;top:auto;bottom:calc(196px + env(safe-area-inset-bottom));min-width:0;max-width:calc(66vw - 24px);box-sizing:border-box;padding:6px 14px 4px}#rhT{font-size:28px}#rank{display:none!important}#hint{bottom:calc(290px + env(safe-area-inset-bottom));max-width:92vw;white-space:normal;text-align:center}#ptp{bottom:calc(190px + env(safe-area-inset-bottom));max-height:52vh;overflow-y:auto}#card{padding:16px 14px}#hint kbd{display:none}}
+/* bike courier */
+#jobs{position:fixed;z-index:5;right:max(18px,env(safe-area-inset-right));bottom:calc(44px + env(safe-area-inset-bottom));width:min(372px,calc(100vw - 28px));max-height:calc(100vh - 62px);overflow-y:auto;background:rgba(12,16,22,.9);border-radius:12px;padding:12px 10px 10px;display:none}
+#jobs h3{margin:2px 6px 6px;font-size:15px;color:#c3ccd6}#jobs .job+h3{margin-top:12px}.job{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;padding:7px 6px 5px;border-radius:6px;line-height:1.25;font-weight:700}button.job:hover:not(:disabled){background:rgba(255,210,60,.22)}.job:disabled{opacity:.5;cursor:default}
+.job kbd{margin:0;flex:none}.job span{flex:1;min-width:0}.job small,.job i{display:block;font-style:normal;font-weight:500;font-size:14px;color:#dbe1e8;white-space:pre-line}.job i{color:var(--hot)}.job em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}.jx{flex:none;font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:5px;padding:4px 8px 2px;min-height:30px}
+.tag.job{display:block;width:auto;background:var(--c);color:#16181c;font-weight:900;font-size:15px;padding:6px 10px 3px}
+body.carded :is(#jobs,#jstrip){display:none!important}
+.jhead{display:flex;justify-content:space-between;align-items:center;margin:0 4px 6px 6px;font-size:18px}.jhead b{font-weight:900}.jhead button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;min-height:40px;padding:4px 12px 2px;font-weight:700;font-size:15px}.jhead kbd{margin:0}
+#jstrip{position:fixed;z-index:3;display:none;right:max(18px,env(safe-area-inset-right));bottom:calc(44px + env(safe-area-inset-bottom));width:300px;text-align:left;background:rgba(12,16,22,.8);border:1px solid var(--line);border-radius:9px;padding:6px 9px 5px;font-size:15px;font-weight:700}
+.js{display:flex;align-items:center;gap:8px;line-height:1.2;padding:3px 0}.js kbd{margin:0;flex:none;color:#16181c;border:0;padding:3px 6px 1px;min-width:22px;text-align:center}.js span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.js em{font-style:normal;color:var(--hot);font-variant-numeric:tabular-nums}.js0{display:block;padding:7px 4px 5px;color:var(--hot)}
+@media(max-width:700px){#jobs{left:14px;right:14px;width:auto;top:14px;bottom:calc(288px + env(safe-area-inset-bottom));max-height:none}#jstrip{width:220px}}
+@media(pointer:coarse){#bJobs kbd,.jhead kbd{display:none}#jstrip{left:max(18px,env(safe-area-inset-left));right:auto;width:min(calc(100vw - 146px),300px);bottom:auto;top:calc(max(18px,env(safe-area-inset-top)) + 206px);font-size:14px}}
+@media(pointer:coarse) and (orientation:portrait){#toast,body.play #toast{top:auto;bottom:calc(340px + env(safe-area-inset-bottom))}}
+@media(pointer:coarse) and (max-height:500px){#jobs{left:calc(50% - 170px);right:auto;width:340px;top:14px;bottom:44px;max-height:none}#jstrip{left:auto;right:calc(max(18px,env(safe-area-inset-right)) + 112px);top:16px;width:164px}}
+/* paraglider */
+.tag.lift{display:block;background:rgba(255,140,20,.92);color:#16181c;font-weight:900;font-size:15px;border-radius:999px;padding:5px 11px 2px}
+#air{display:none;gap:14px;justify-content:center;font-weight:900;font-size:19px;line-height:1.25;font-variant-numeric:tabular-nums;margin-top:3px}#air b{white-space:nowrap}
+.fh{font-size:16px;margin:14px 0 4px;font-weight:900}.fl{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:9px;padding:9px 14px 7px;margin-top:7px;font-weight:700;line-height:1.25}.fl:hover{background:rgba(255,210,60,.2);border-color:var(--hot)}.fl small{display:block;font-weight:500;font-size:14px;color:#dbe1e8}.fl em{font-style:normal;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.air :is(#pE,#pR,#bView){display:none!important}body.amb :is(#pE,#pR,#pF){display:none!important}body.heli :is(#pR,#bView,#bBuild,#bPhoto){display:none!important}body.heli #pads :is(#pB,#pF){height:64px;font-weight:900}body.hdown #pads #pB{background:var(--hot);border-color:#fff;color:#16181c}#pads #pE.pale{opacity:.5}
+#look{position:fixed;z-index:3;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;justify-content:center;width:max-content;max-width:calc(100vw - 24px)}#look button{min-height:48px;padding:4px 16px 2px;border-radius:9px;border:2px solid #fff;background:var(--panel);font-weight:900}#look #bHeli{background:var(--hot);color:#16181c}body.look #hint{opacity:0!important;pointer-events:none!important}body:is(.building,.carded) #look{display:none}
+@media(max-width:700px){#look{bottom:calc(284px + env(safe-area-inset-bottom))}}@media(pointer:coarse) and (max-height:500px){#look{bottom:calc(34px + env(safe-area-inset-bottom))}}
+@media(pointer:coarse) and (max-height:500px){body.amb :is(#bTime,#bSnow,#bView){display:none}#card .btns{position:sticky;bottom:-20px;background:rgba(12,16,22,.96);padding:8px 0 12px;margin-bottom:-12px}}
+/* in a car on a phone the brake is one wide pad in the corner, always in the same place */
+body.car #pads #pB{order:-1;width:152px;height:68px;font-size:18px;font-weight:900;background:rgba(150,28,22,.72);border-color:rgba(255,255,255,.7)}#pads button:active{background:rgba(255,210,60,.75);color:#16181c}body.car #pads #pB:active{background:#ff4a3a;color:#fff}
+.tag.hosp{display:block;background:#1f5fd0;color:#fff;font-weight:900;font-size:16px;border:1.5px solid #fff;padding:6px 11px 3px}.tag.firest{display:block;background:#c81e1e;color:#fff;font-weight:900;font-size:16px;border:1.5px solid #fff;padding:6px 11px 3px}#card .one{columns:1}
+@media(max-width:700px){body:is(.air,.heli) #rh{left:14px;transform:none;width:min(246px,calc(100vw - 140px))}}
+/* the house builder */
+#account{align-items:center}#bLogin{background:#fff;color:#16181c;border-color:#fff}#bLogin:hover{background:#e8edf2}#loginMsg{margin:0}
+#guest{position:fixed;z-index:4;left:50%;bottom:calc(40px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;flex-wrap:wrap;gap:8px 10px;align-items:center;justify-content:center;background:rgba(12,16,22,.92);border-radius:12px;padding:12px 14px;font-weight:700;width:max-content;max-width:calc(100vw - 24px)}#guest span{padding:2px 6px 0}#guest button{border:1px solid rgba(255,255,255,.4);border-radius:7px;min-height:44px;padding:4px 16px 2px;font-weight:900}#guest .gopen::after{content:'';display:inline-block;width:8px;height:8px;margin:0 2px -1px 12px;border:solid;border-width:3px 0 0 3px;transform:rotate(45deg)}#guest:not(.wide){padding:0;white-space:nowrap}#guest .gopen{border:0;padding:4px 18px 2px;background:none;color:inherit}#guest .hot{background:var(--hot);color:#16181c;border-color:var(--hot)}
+@media(max-width:700px){#guest:not(.wide){bottom:calc(234px + env(safe-area-inset-bottom))}}
+@media(pointer:coarse) and (max-height:500px){#guest:not(.wide){bottom:calc(34px + env(safe-area-inset-bottom))}}
+#lot{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none}#lot polygon{fill:none;stroke:#fff;stroke-width:2.5;stroke-dasharray:9 6}#lot .s{stroke:var(--hot);stroke-width:4;stroke-dasharray:none;fill:rgba(255,210,60,.16)}#lot .ok{stroke:#37d67a;stroke-width:4;stroke-dasharray:none;fill:rgba(55,214,122,.2)}#lot .bad{stroke:#ff5a4a;stroke-width:4;stroke-dasharray:6 5;fill:rgba(255,90,74,.22)}
+#build{position:fixed;z-index:4;right:0;top:0;bottom:0;width:min(350px,100vw);overflow-y:auto;background:rgba(12,16,22,.93);padding:16px 18px 0;display:none}#build.kid{width:min(392px,100vw)}
+#build h2{font-size:24px;font-weight:900;line-height:1.1;margin:0}#build h3{font-size:15px;margin:0 0 6px}#build p{margin:0 0 12px}#build p a{color:var(--hot)}#build .dim{font-size:14px;color:#c3ccd6}.bhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.bhead>div{display:flex;gap:6px;align-items:center}.bmode{border:1px solid rgba(255,255,255,.38);border-radius:7px;min-height:38px;padding:4px 10px 2px;font-size:13px;font-weight:700;color:#dbe1e8}.bmode:hover{border-color:#fff;background:rgba(255,255,255,.1)}.bset{margin:14px 0}
+.bopts{display:flex;flex-wrap:wrap;gap:6px}.bopts button,.bwide,.bgrid button{border:1px solid rgba(255,255,255,.35);border-radius:6px;min-height:38px;padding:4px 11px 2px;font-size:15px;font-weight:700}.bopts button:hover:not(:disabled),.bwide:hover,.bgrid button:hover:not(:disabled){border-color:#fff;background:rgba(255,255,255,.1)}#build [aria-pressed=true]{background:var(--hot);color:#16181c;border-color:var(--hot)}#build button:disabled{opacity:.45;cursor:default}.bwide{display:block;width:100%;text-align:left;margin-bottom:6px}
+.bcol{display:flex;flex-wrap:wrap;gap:7px}.bcol button,.bcol input{width:36px;height:36px;border-radius:6px;border:1px solid rgba(255,255,255,.5);padding:0}.bcol input{background:none}#build .bcol [aria-pressed=true]{border:3px solid var(--hot);box-shadow:inset 0 0 0 2px #16181c}
+.bsl{display:grid;grid-template-columns:112px minmax(0,1fr) 54px;gap:10px;align-items:center;min-height:36px;font-size:15px;font-weight:700}.bsl input{width:100%;accent-color:var(--hot)}.bsl output{text-align:right;font-variant-numeric:tabular-nums}
+#build .bx{background:var(--hot);color:#16181c;font-weight:900;border-radius:7px;min-height:42px;padding:4px 18px 2px}.bfile{box-sizing:border-box;cursor:pointer;padding-top:9px}.bfile:focus-within{outline:2px solid var(--hot)}.bfile input{position:absolute;width:1px;height:1px;opacity:0}.bshot{display:block;max-width:100%;max-height:30vh;border-radius:7px;margin:0 0 12px}@media(max-width:700px){.bshot{max-height:15vh}}.bdot{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid rgba(255,255,255,.5);margin-right:8px;vertical-align:-4px}.bfoot{position:sticky;bottom:0;margin:0 -18px;padding:12px 18px calc(30px + env(safe-area-inset-bottom));background:#0c1016;border-top:1px solid var(--line)}.bfoot p{min-height:1.4em}
+.bi{font-style:normal;font-size:20px;line-height:1;flex:none}.btabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:sticky;top:0;z-index:2;background:rgba(12,16,22,.97);padding:4px 0 10px;margin:0 0 10px;border-bottom:1px solid var(--line)}.btabs button{min-height:48px;border:1.5px solid rgba(255,255,255,.35);border-radius:10px;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 6px 2px}
+#build.kid h3{font-size:16px;font-weight:900;margin:0 0 7px}#build.kid .bmode{min-height:42px}#build.kid .bopts button,#build.kid .bwide,.bgrid button{min-height:48px;border-radius:10px;font-size:15px;font-weight:800;display:inline-flex;align-items:center;gap:8px;padding:6px 12px 4px;text-align:left;line-height:1.15}#build.kid .bwide{display:flex}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bfloors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bfloors button{justify-content:center!important;font-size:20px!important;font-weight:900!important}.bsizes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bsizes button{justify-content:center!important;text-align:center!important}
+.bsurprise{grid-column:1/-1;justify-content:center!important;background:linear-gradient(135deg,rgba(255,31,143,.32),rgba(25,216,230,.28));border:1.5px solid rgba(255,255,255,.7)!important;font-size:16px!important;font-weight:900!important;min-height:50px!important}
+.bplay{width:100%;min-height:56px;justify-content:center;background:var(--hot);color:#16181c;border:0;border-radius:12px;font-size:19px;font-weight:900;margin:4px 0 12px;display:flex;align-items:center;gap:10px}.bplay:hover{filter:brightness(1.06)}
+#build.kid .bcol{gap:8px}#build.kid .bcol button,#build.kid .bcol input{width:44px;height:44px;border-radius:10px}.badult,.bfine{margin:12px 0;border-top:1px solid var(--line);padding-top:8px}.badult summary,.bfine summary{cursor:pointer;font-weight:800;font-size:14px;color:#c3ccd6;padding:8px 0}
+body.building :is(#mini,#speed,#place,#tools,#hint,#touch,#tags,#ptp){opacity:0!important;pointer-events:none!important;visibility:hidden}
+.bfoot p:empty{display:none}.bshare{border-top:1px solid var(--line);padding-top:14px}.bshare .bopts{margin-bottom:8px}.bask{display:block;font-weight:700;margin-bottom:8px}.bask input{display:block;width:100%;margin-top:6px;min-height:46px;font:inherit;font-size:17px;color:#16181c;background:#fff;border:3px solid #fff;border-radius:7px;padding:6px 12px 3px}.bask input:focus{outline:0;border-color:var(--hot)}.bhow{font-size:14px;color:#c3ccd6;margin:0 0 10px;padding-left:18px}.bhow li{margin-bottom:4px}.bai{width:100%;font:500 14px ui-monospace,monospace;color:#16181c;background:#fff;border:0;border-radius:6px;padding:9px 10px;margin-bottom:8px}
+@media(max-width:700px){#build,#build.kid{top:auto;height:52vh;left:0;width:100%;border-radius:14px 14px 0 0}#build .bfoot{padding-top:8px}.bfoot p{margin-bottom:6px!important}.bfoot .bopts{flex-wrap:nowrap;overflow-x:auto}.bfoot button{flex:none;white-space:nowrap}}
+/* the player's name */
+#nameForm{max-width:520px;margin:4px 0 16px}#nameForm label{display:block;font-weight:900;font-size:18px;margin-bottom:6px}#nameForm>div{display:flex;gap:8px;flex-wrap:wrap}#who{flex:1 1 260px;min-width:0;min-height:52px;font:inherit;font-size:18px;font-weight:700;color:#16181c;background:#fff;border:3px solid #fff;border-radius:9px;padding:6px 12px 3px}#who::placeholder{color:#5b6470;font-weight:500;font-size:15px}#who:focus{outline:3px solid var(--hot);outline-offset:1px}#nameForm.bad #who{border-color:#ff5a4a}#nameMsg{color:#ffb0a6;font-weight:700;margin:6px 0 0}#nameMsg:empty{display:none}#start #nameForm p.note{margin:6px 0 0}
+#nameIs{font-size:18px;margin:4px 0 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}#nameIs b{font-weight:900;color:var(--hot);overflow-wrap:anywhere}#nameEdit{border:1px solid rgba(255,255,255,.45);border-radius:7px;padding:5px 12px 3px;min-height:40px;font-size:15px;font-weight:700;background:var(--panel)}
+.head em,.row small,.tot small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row small,.tot small{display:block;font-size:12px;font-weight:500;color:#c3ccd6;line-height:1.2}#board .me span{color:var(--hot);font-weight:700}
+/* start menu: three choices, games on one page, co-creating on another */
+#start:is(.gp,.cp) .pm,#start:not(.gp) .pg,#start:not(.cp) .pc,#start:not(.gp):not(.cp) .ps{display:none!important}
+.root{display:flex;flex-direction:column;gap:10px;max-width:420px;margin:0 0 20px}.root>button{width:100%;min-height:58px;padding:8px 20px 5px;font-size:20px;font-weight:900;line-height:1.2;text-align:center}
+#bBack{margin-bottom:16px}#start h2.gt{font-weight:900;font-size:clamp(36px,6vw,64px);line-height:1;letter-spacing:-.02em;margin:0 0 14px;text-shadow:0 4px 30px rgba(0,0,0,.4)}
+.games{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:520px;margin-bottom:12px}
+.game{background:var(--panel);border:1px solid rgba(255,255,255,.35);border-radius:9px;padding:12px 16px 10px;text-align:left;display:block;min-height:48px;color:inherit;text-decoration:none}.game:hover:not(:disabled){background:rgba(38,48,62,.95);border-color:#fff}.game:disabled{opacity:.5}.game b{display:block;font-weight:900;font-size:18px;line-height:1.2}.game span{display:block;font-size:15px;line-height:1.3;color:#dbe1e8;margin-top:3px}
+#cpanel{background:rgba(12,16,22,.86);border-radius:12px;padding:18px 20px 16px}#cpanel h3{font-size:17px;font-weight:900;margin:0 0 4px;color:var(--hot)}#cpanel h3~h3{margin-top:14px}#cpanel p{margin:0;font-size:15px;color:#dbe1e8;text-shadow:none;max-width:none}#cpanel a{color:#fff}
+@media(max-width:420px){.games{grid-template-columns:1fr}}
+/* the licence line: the same place on every screen, along the bottom edge and above everything else */
+#credit{position:fixed;top:auto;left:auto;right:0;bottom:0;z-index:60;padding:4px max(12px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 12px;font-size:12px;line-height:16px;white-space:nowrap;background:rgba(8,14,22,.72);border-radius:8px 0 0 0;text-shadow:none}
+@media(max-width:980px){#credit{left:0;text-align:center;border-radius:0;background:rgba(8,14,22,.88)}}
+#credit a{color:#fff;pointer-events:auto}
+@media(max-width:600px){#credit{white-space:normal;font-size:10px;line-height:13px;padding:3px max(8px,env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}}
+@media(max-width:400px){#credit{font-size:9.5px;line-height:12px;padding-left:6px;padding-right:6px}}
+#start{position:fixed;inset:0;z-index:5;display:grid;place-items:end start;padding:max(clamp(20px,5vw,64px),env(safe-area-inset-top)) clamp(20px,5vw,64px) max(clamp(20px,5vw,64px),calc(44px + env(safe-area-inset-bottom)));background:linear-gradient(200deg,rgba(8,14,22,0) 30%,rgba(8,14,22,.82) 88%);transition:opacity .6s}
+#start.off{opacity:0;pointer-events:none}
+#start h1{font-weight:900;font-size:clamp(44px,9vw,104px);line-height:.88;margin:0 0 16px;letter-spacing:-.025em;text-shadow:0 4px 30px rgba(0,0,0,.4)}
+#start p{margin:0 0 18px;max-width:46ch;text-shadow:0 1px 6px #000}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 22px;font-size:15px;max-width:640px;text-shadow:0 1px 4px #000}
+#go{background:var(--hot);color:#16181c;font-weight:900;font-size:20px;border-radius:7px;min-height:54px;padding:6px 30px 3px;min-width:230px;position:relative;overflow:hidden}
+#go[disabled]{background:#4d5866;color:#fff;cursor:progress}
+#go i{position:absolute;left:0;bottom:0;height:5px;background:var(--hot);width:0}
+#map{position:fixed;inset:0;z-index:4;background:#3d7391;display:none}
+#map.on{display:block}
+#map canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#map .bar{position:absolute;left:16px;right:16px;top:max(16px,env(safe-area-inset-top));display:flex;gap:10px;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#map .bar>*{pointer-events:auto}
+#map .hint{background:var(--panel);border-radius:7px;padding:11px 14px 8px;font-weight:700;font-size:15px}
+#map .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#map .tools button:not(.x){background:var(--panel);border:1px solid var(--line);border-radius:7px;min-height:44px;padding:4px 16px 2px;font-weight:700}#map .tools button[aria-pressed=true]{background:var(--hot);color:#16181c;border-color:var(--hot);font-weight:900}
+#map .x{background:var(--hot);color:#16181c;font-weight:900;border-radius:7px;min-height:44px;padding:4px 18px 2px}
+.touch{display:none}
+@media(pointer:coarse){.touch.on{display:block}#mini{width:112px;height:112px;bottom:auto;top:calc(max(18px,env(safe-area-inset-top)) + 84px)}#speed{left:auto;right:20px;bottom:calc(176px + env(safe-area-inset-bottom));text-align:right}#puff{margin-left:auto}#speed span{font-size:13px}.btns kbd,.dep kbd{display:none}#tools button{font-size:14px;line-height:1.1;text-align:left}body.carded #touch{display:none}#speed b{font-size:34px}.keys{display:none}#tools{width:112px}#tools kbd{display:none}#street{font-size:17px}
+}
+@media(pointer:coarse){
+/* on board there is nothing to steer: the stick and the buttons make room for the view */
+body.ride :is(#stick,#pads){display:none}body.ride #ptp{left:14px;right:14px;width:auto;max-width:440px;margin:0 auto;bottom:calc(36px + env(safe-area-inset-bottom));max-height:calc(100vh - 110px)}body.ride #speed{bottom:calc(104px + env(safe-area-inset-bottom))}}
+@media(pointer:coarse) and (max-height:500px){#ptp{z-index:4;right:calc(max(18px,env(safe-area-inset-right)) + 126px);max-height:calc(100vh - 62px)}body.ride #ptp{max-height:calc(100vh - 54px)}body.ride #speed{right:auto;left:max(20px,env(safe-area-inset-left));bottom:calc(40px + env(safe-area-inset-bottom));text-align:left}}
+#stick{position:fixed;left:26px;bottom:calc(34px + env(safe-area-inset-bottom));width:136px;height:136px;border-radius:50%;background:rgba(14,18,24,.4);border:2px solid rgba(255,255,255,.4);z-index:3;touch-action:none}
+#stick i{position:absolute;left:43px;top:43px;width:46px;height:46px;border-radius:50%;background:#fff;opacity:.85}
+#pads{width:182px;display:flex;flex-wrap:wrap-reverse;flex-direction:row-reverse;gap:8px;position:fixed;right:16px;bottom:calc(34px + env(safe-area-inset-bottom));z-index:3}
+#pads button{width:72px;height:60px;border-radius:14px;background:rgba(14,18,24,.55);border:2px solid rgba(255,255,255,.45);font-weight:700;font-size:15px;touch-action:none}
+/* games with one big button: the others do nothing there, and would lie over the speed */
+body.actgame :is(#pE,#pB,#pV,#pR),body.actgame:not(.actrun) #pF{display:none!important}
+@media(pointer:coarse) and (max-width:700px){body.actgame{--up:196px}body.actgame:not(.actrun){--up:180px}body.actgame:not(.actrun) #speed{bottom:calc(110px + env(safe-area-inset-bottom))}body.actgame #rh{bottom:calc(var(--up) + env(safe-area-inset-bottom))}body.actgame #hint{bottom:calc(var(--up) + 8px + var(--rh,82px) + env(safe-area-inset-bottom))}body.actgame #toast{top:auto;bottom:calc(var(--up) + 16px + var(--rh,82px) + var(--hint,40px) + env(safe-area-inset-bottom))}}
+/* short phones: closer menu buttons, clear of the speed */
+@media(pointer:coarse) and (max-width:700px) and (max-height:740px) and (orientation:portrait){#tools{gap:4px}#tools button{min-height:40px}}
+/* short phones: the hint and the messages stay left of the menu buttons */
+@media(pointer:coarse) and (max-width:700px) and (max-height:740px) and (orientation:portrait){body.play:not(.air):not(.heli) :is(#hint,#toast){left:14px;transform:none;max-width:calc(100vw - 152px);box-sizing:border-box;font-size:14px;padding:7px 12px 5px;text-align:left}body.play:not(.actgame):not(.air):not(.heli) #toast{bottom:calc(212px + var(--rh,82px) + var(--hint,40px) + env(safe-area-inset-bottom))}}
+@media(pointer:coarse) and (max-height:500px){body.actgame :is(#bSnow,#bView,#bSound,#bEco,#bReal,#bMap){display:none}body.actgame:not(.actrun) #speed{bottom:calc(110px + env(safe-area-inset-bottom))}}
+/* the sled only steers and brakes. The penalty shootout needs the goal in full view, without the small map and the score over it */
+body.sledrace :is(#pE,#pF,#bSnow){display:none!important}
+@media(pointer:coarse){body.pkgame #mini{display:none}}
+@media(pointer:coarse) and (max-height:500px){body.sledrace :is(#bView,#bSound,#bEco,#bReal,#bMap){display:none}body.pkgame #rh{left:max(18px,env(safe-area-inset-left));top:calc(max(18px,env(safe-area-inset-top)) + 60px);transform:none;min-width:0;padding:6px 14px 4px}body.pkgame #rhT{font-size:28px}}
+@media(max-width:380px){#rh{left:14px;transform:none;max-width:calc(100vw - 150px)}}
+@media(max-width:560px){#place{max-width:54vw}}
+@media(max-width:700px){#tools{width:108px;gap:5px}#tools button{min-height:36px;padding:3px 9px 1px;font-size:13px;line-height:1.1;text-align:left}#tools kbd{display:none}#street{font-size:17px}body.play:not(.air):not(.heli) #toast{left:14px;transform:none;max-width:calc(100vw - 148px);font-size:14px;padding:8px 12px 6px;text-align:left}}
+@media(pointer:coarse) and (max-width:700px){#tools{gap:4px}#tools button{min-height:40px}}
+#dailyCard{background:linear-gradient(135deg,rgba(255,210,60,.18),rgba(0,168,204,.16));border:1px solid rgba(255,210,60,.55);border-radius:10px;padding:10px 14px;margin:8px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:680px}#dailyCard b{display:block;font-size:15px}#dailyCard small{display:block;font-size:13px;opacity:.85}#recentGames{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px}#recentGames span{font-size:12px;color:#c3ccd6;font-weight:700}#recentGames button{min-height:34px;padding:3px 11px 1px;border-radius:999px;border:1px solid rgba(255,210,60,.5);background:rgba(255,210,60,.12);font-weight:700;font-size:13px}#gameTabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}#gameTabs button{min-height:36px;padding:4px 12px 2px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:var(--panel);font-weight:700;font-size:13px;flex:0 0 auto}#gameTabs button.on{background:var(--hot);color:#16181c;border-color:var(--hot)}.game.hide{display:none!important}@media(max-width:600px){#gameTabs{flex-wrap:wrap;gap:5px}#gameTabs button{min-height:34px;padding:3px 10px 1px;font-size:12.5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.gui :is(button,select){min-height:40px;min-width:40px}@media(pointer:coarse){.gui :is(button,select){min-height:44px;min-width:44px}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Oslo seen from above"></canvas>
+<div class="hud" id="place"><div id="street">Oslo</div><div id="area"></div></div>
+<div class="hud" id="tools">
+  <button id="bMenu">Menu</button><button id="bJobs" style="display:none"><span>Orders</span><kbd>O</kbd></button><button id="bTime">Day<kbd>T</kbd></button><button id="bSnow">Summer<kbd>N</kbd></button><button id="bView">Top-down<kbd>C</kbd></button><button id="bSound">Sound<kbd>V</kbd></button><button id="bEco">Eco</button><button id="bReal">All houses</button><button id="bMap">City map<kbd>M</kbd></button><button id="bBuild" style="display:none">Build<kbd>B</kbd></button><button id="bPhoto" style="display:none">Photo</button>
+</div>
+<div class="hud" id="mini"><canvas width="380" height="380"></canvas><button id="bMini" aria-label="Open the city map"></button></div>
+<div class="hud" id="speed"><b>0</b><span>km/h</span><div id="puff"><i></i></div></div>
+<div id="tags"></div>
+<div class="hud" id="rh" style="display:none"><div id="rhLeg"></div><div id="rhT">0:00.0</div><div id="air"><b id="aAlt"></b><b id="aVar"></b></div><div id="rhS"></div></div>
+<div class="hud" id="rank" style="display:none"></div>
+<div class="hud" id="hint"></div>
+<div class="hud" id="count"></div>
+<div id="flash"></div>
+<div id="ptp"></div>
+<div id="jobs"></div>
+<button id="jstrip" type="button" aria-label="Show orders"></button>
+<div id="card"></div>
+<div id="guest" role="status"></div>
+<svg id="lot" aria-hidden="true"></svg>
+<div id="build" role="region" aria-label="House builder"></div>
+<div id="invite"><span></span><button id="bJoin">Join</button><button id="bSkip">No thanks</button><button id="bHideP">Hide player</button></div>
+<div id="look"><button id="bHeli" type="button" style="display:none">Fly the helicopter</button><button id="bBackMe" type="button" style="display:none">Back to me</button></div>
+<div class="hud" id="toast" role="status"></div>
+<div class="hud" id="credit"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://www.kartverket.no">©Kartverket</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted · Colours from <a href="https://www.mapillary.com">Mapillary</a> and <a href="https://panoramax.fr">Panoramax</a></div>
+<div class="touch" id="touch"><div id="stick"><i></i></div><div id="pads"><button id="pAct" style="display:none;background:rgba(255,210,60,.88);color:#16181c;font-weight:900;width:152px;height:66px;font-size:18px;order:-2">Hit!</button><button id="pR" style="display:none">Ride</button><button id="pE">In/out</button><button id="pF">Sprint</button><button id="pV" style="display:none">Reverse</button><button id="pB">Brake</button></div></div>
+<div id="map"><canvas></canvas><div class="bar"><div class="hint">Click anywhere to go there. Drag and scroll to look around.</div><div class="tools"><button id="bGps" style="display:none">Route here</button><button id="bUndo">Undo</button><button id="bClear">Clear</button><button class="x" id="bClose">Close</button></div></div></div>
+<div id="start"><div class="wrap">
+<div>
+  <button class="sec ps" id="bBack" type="button">Back</button>
+  <h2 class="gt pg">Play games</h2>
+  <h2 class="gt pc">Co-create</h2>
+  <p class="pc">Build your own house in Oslo, visit what others have built, or help improve the streets, lines and landmarks.</p>
+  <h1 class="pm">Oslo<br>Simulator</h1>
+  <p class="pm">The real Oslo, with its streets, hills and buildings. Walk, cycle, drive or take the tram wherever you like.</p>
+  <form id="nameForm" autocomplete="off" onsubmit="return false"><label for="who">Your name</label><div><input id="who" maxlength="20" placeholder="Type your name to begin" list="names" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"><datalist id="names"></datalist><button class="sec" type="submit">OK</button><button class="sec" type="button" id="nameNo">Cancel</button></div><p id="nameMsg" role="alert"></p><p class="note">Shown beside your best results. A new name starts its own results.</p></form>
+  <p id="nameIs" style="display:none">Playing as <b id="nameNow"></b><button type="button" id="nameEdit">Change player</button></p>
+  <div class="cta pm" id="account" style="display:none"><button class="sec" id="bLogin" type="button" style="display:none">Go to my house</button><button class="sec" id="bLogout" type="button" style="display:none">Log out</button><button class="sec" id="bErase" type="button" style="display:none">Delete my account</button><span class="note" id="loginMsg" role="status"></span></div>
+  <div class="root pm">
+    <button id="go" disabled><span>Loading the city</span><i></i></button>
+    <button class="sec" id="bGames" type="button" disabled>Play games</button>
+    <button class="sec" id="bCreate" type="button">Co-create</button>
+  </div>
+  <div class="pg" id="dailyCard" style="display:none"></div>
+  <div class="pg" id="recentGames" style="display:none"></div>
+  <div class="pg" id="gameTabs">
+    <button type="button" class="on" data-cat="all">All</button>
+    <button type="button" data-cat="city">City &amp; jobs</button>
+    <button type="button" data-cat="mgmt">Management</button>
+    <button type="button" data-cat="sport">Sport &amp; fjord</button>
+    <button type="button" data-cat="retro">Retro arcade</button>
+  </div>
+  <div class="games pg">
+    <button class="game" data-cat="city" id="bRace" disabled><b>Race</b><span>Ten legs between landmarks, against the clock</span></button>
+    <button class="game" data-cat="city" id="bCour" disabled><b>Bike courier</b><span>A ten minute shift with orders to real addresses</span></button>
+    <button class="game" data-cat="city" id="bAmb" disabled><b>Ambulance</b><span>Ten minutes to bring patients to the city's five hospitals</span></button>
+    <button class="game" data-cat="city" id="bFire" disabled><b>Fire service</b><span>Ten minutes in the fire engine to put out fires across Oslo</span></button>
+    <button class="game" data-cat="city" id="bPolice" disabled><b>Police service</b><span>Ten minutes in the patrol car from Grønland police station</span></button>
+    <button class="game" data-cat="city" id="bTaxi" disabled><b>Taxi Shift</b><span>Ten minutes picking up passengers and earning tips for smooth driving</span></button>
+    <button class="game" data-cat="city" id="bHunt" disabled><b>Discover Oslo</b><span>Treasure hunt without a clock: collect 6 stars on your diploma</span></button>
+    <button class="game" data-cat="sport" id="bBoatRace" disabled><b>Fjord race</b><span>Race a small boat through buoys in Oslofjorden</span></button>
+    <button class="game" data-cat="sport" id="bSledRace" disabled><b>Sled race</b><span>Slide down Holmenkollen in winter through 5 slalom gates</span></button>
+    <button class="game" data-cat="retro" id="bSkiDie" disabled><b>Kollen Chaos</b><span>Holmenkollen: 5 winter arcade events — aerials, half-pipe, downhill, snowball fight and tube!</span></button>
+    <button class="game" data-cat="retro" id="bNorthug" disabled><b>Nordmarka Ski Marathon</b><span>15 km arcade ski marathon with runaway snow groomers, rolling logs and barneskirenn!</span></button>
+    <button class="game" data-cat="mgmt" id="bTycoon" disabled><b>Kristiania Railways 1896</b><span>Start A/S Holmenkolbanen in 1896, lay real tracks up to Frognerseteren, dig the 1928 tunnel and beat rivals!</span></button>
+    <button class="game" data-cat="mgmt" id="bSimTower" disabled><b>Top Floor Oslo</b><span>Tower &amp; elevator sim at Oslo S: build offices, condos, hotels, sky-lobbies and reach 5 stars!</span></button>
+    <button class="game" data-cat="mgmt" id="bSimCity" disabled><b>Oslo City Planner</b><span>City builder on the real Oslo map: R/C/I zones, T-bane, power, water, historic choices &amp; disasters!</span></button>
+    <button class="game" data-cat="mgmt" id="bCoaster" disabled><b>Park Boss</b><span>Theme-park &amp; roller coaster builder: design custom coasters, manage queues, staff &amp; park rating!</span></button>
+    <button class="game" data-cat="mgmt" id="bHospital" disabled><b>Hospital Boss</b><span>Isometric hospital simulator: treat T-bane sickness, Birken knee &amp; Swollen Ego, heat winter wards &amp; stop epidemics!</span></button>
+    <button class="game" data-cat="mgmt" id="bHarbor" disabled><b>Harbour Boss</b><span>Classic shipping tycoon: buy freighters &amp; Kiel ferries, sail the North Sea &amp; manually dock with tugboats at Filipstad!</span></button>
+    <button class="game" data-cat="mgmt" id="bRuter" disabled><b>Transit Boss</b><span>Multimodal transit tycoon on the Oslo map: combine buses, trams, T-bane, Oslofjord ferries &amp; Flytoget plus cargo!</span></button>
+    <button class="game" data-cat="mgmt" id="bManager" disabled><b>Football Boss</b><span>Football management sim: lead Vålerenga, Lyn, Skeid or KFUM through Eliteserien, NM Cup at Ullevaal &amp; Europe!</span></button>
+    <button class="game" data-cat="mgmt" id="bFestival" disabled><b>Festival Boss</b><span>3-day Oslo music festival at Tøyen Park: stages, sound bleed, rainstorms &amp; 23:00 curfew!</span></button>
+    <button class="game" data-cat="mgmt" id="bNordmarka" disabled><b>Trail Boss</b><span>Groom Nordmarka ski trails, install floodlights &amp; stock waffles at Kikutstua and Ullevålseter!</span></button>
+    <button class="game" data-cat="sport" id="bBiathlon" disabled><b>Holmenkollen Biathlon</b><span>Rhythm skiing &amp; 5-target shooting range with live heart rate and Oslo wind flags!</span></button>
+    <button class="game" data-cat="sport" id="bSlaball" disabled><b>Slåball</b><span>Play bat-and-ball on the lawn in Frogner Park</span></button>
+    <button class="game" data-cat="sport" id="bSprint" disabled><b>100 m sprint</b><span>Race down Bislett Stadion's red running track</span></button>
+    <button class="game" data-cat="retro" id="bBislett" disabled><b>Bislett Pentathlon</b><span>Bislett Stadion: 5 athletics events — 100 m, hurdles, long jump, javelin and high jump!</span></button>
+    <button class="game" data-cat="retro" id="bSkate" disabled><b>Skate Oslo</b><span>Rådhusplassen &amp; Operataket: 5 street and ramp skate events!</span></button>
+    <button class="game" data-cat="retro" id="bCalGames" disabled><b>Fjord Fun</b><span>Sørenga, Frammuseet &amp; Tjuvholmen: high dive, surf, footbag and flying disc!</span></button>
+    <button class="game" data-cat="retro" id="bCannon" disabled><b>Fortress Duel</b><span>Artillery duel from Akershus festning wall vs ships in Oslofjorden!</span></button>
+    <button class="game" data-cat="retro" id="bPaperboy" disabled><b>Paper Route Oslo</b><span>Pedal Frogner throwing newspapers at mailboxes while dodging trams and cars!</span></button>
+    <button class="game" data-cat="sport" id="bPenalty" disabled><b>Penalty shootout</b><span>Score past the goalkeeper at Ullevaal Stadion</span></button>
+    <button class="game" data-cat="retro" id="bUllevaal" disabled><b>Penalty King</b><span>Free kick, goalkeeper, top-corner targets and keepie-uppie at Ullevaal!</span></button>
+    <button class="game" data-cat="retro" id="bArcade" disabled><b>City Games</b><span>Cross busy Jernbanetorget, 3-point shootout &amp; air hockey at Oslo Spektrum!</span></button>
+    <button class="game" data-cat="sport" id="bFly" disabled><b>Paraglider</b><span>Take off from Holmenkollen, find rising air and land on a mark</span></button>
+    <button class="game" data-cat="city" id="bHome" disabled><b>Build your home</b><span>Pick a house in the city and make it your own</span></button>
+  </div>
+  <div class="cta pg" id="quickJump" style="flex-wrap:wrap;gap:6px;margin-top:8px">
+    <button class="sec" data-jump="car" type="button" disabled>Drive a car</button>
+    <button class="sec" id="bKid" type="button" aria-pressed="false">Kid drive</button>
+    <button class="sec" data-jump="frogner" type="button" disabled>Frognerparken (Slåball)</button>
+    <button class="sec" data-jump="spiker" type="button" disabled>Spikersuppa (Ice)</button>
+    <button class="sec" data-jump="kollen" type="button" disabled>Holmenkollen (Sled)</button>
+    <button class="sec" data-jump="skidie" type="button" disabled>Kollen Chaos</button>
+    <button class="sec" data-jump="northug" type="button" disabled>Ski Marathon</button>
+    <button class="sec" data-jump="tycoon" type="button" disabled>Kristiania Railways</button>
+    <button class="sec" data-jump="simtower" type="button" disabled>Top Floor Oslo</button>
+    <button class="sec" data-jump="simcity" type="button" disabled>Oslo City Planner</button>
+    <button class="sec" data-jump="coaster" type="button" disabled>Park Boss</button>
+    <button class="sec" data-jump="hospital" type="button" disabled>Hospital Boss</button>
+    <button class="sec" data-jump="harbor" type="button" disabled>Harbour Boss</button>
+    <button class="sec" data-jump="transport" type="button" disabled>Transit Boss</button>
+    <button class="sec" data-jump="manager" type="button" disabled>Football Boss</button>
+    <button class="sec" data-jump="festival" type="button" disabled>Festival Boss</button>
+    <button class="sec" data-jump="nordmarka" type="button" disabled>Trail Boss</button>
+    <button class="sec" data-jump="biathlon" type="button" disabled>Biathlon</button>
+    <button class="sec" data-jump="aker" type="button" disabled>Aker Brygge (Boat)</button>
+    <button class="sec" data-jump="radhus" type="button" disabled>Rådhusbryggene (Kayak)</button>
+    <button class="sec" data-jump="bislett" type="button" disabled>Bislett Stadion</button>
+    <button class="sec" data-jump="bislettgames" type="button" disabled>Bislett Pentathlon</button>
+    <button class="sec" data-jump="skate" type="button" disabled>Skate Oslo</button>
+    <button class="sec" data-jump="calgames" type="button" disabled>Fjord Fun</button>
+    <button class="sec" data-jump="cannon" type="button" disabled>Fortress Duel</button>
+    <button class="sec" data-jump="paperboy" type="button" disabled>Paper Route Oslo</button>
+    <button class="sec" data-jump="ullevaal" type="button" disabled>Ullevaal Stadion</button>
+    <button class="sec" data-jump="ullevaalarc" type="button" disabled>Penalty King</button>
+    <button class="sec" data-jump="arcade" type="button" disabled>City Games</button>
+  </div>
+  <div class="games pc">
+    <button class="game" id="bHome2" type="button" disabled><b>Build your home</b><span>Pick a house in the city, shape it, or let an AI build it from photos</span></button>
+    <button class="game" id="bTour2" type="button" disabled><b>Visit a shared house</b><span>Walk around the houses that other players have built</span></button>
+    <a class="game" href="https://github.com/akselfridstrom-dotcom/Oslosim/issues/new/choose" target="_blank" rel="noopener"><b>Report a mistake</b><span>Wrong stop, stuck bus or bad street? Tell us in a short form</span></a>
+    <a class="game" href="https://github.com/akselfridstrom-dotcom/Oslosim/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22" target="_blank" rel="noopener"><b>Pick your title</b><span>Take care of a part of Oslo, draw a building or fix a small task</span></a>
+  </div>
+  <div class="cta pm"><button class="sec" id="bVisit" type="button" disabled style="display:none">Visit a shared house</button><button class="sec" id="bPresence" type="button" style="display:none">Show me in the city</button><button class="sec" id="bApp" type="button" style="display:none">Get the app</button><a class="sec" id="bReport" style="display:none;align-items:center;color:inherit;text-decoration:none" href="https://github.com/akselfridstrom-dotcom/Oslosim/issues/new/choose" target="_blank" rel="noopener">Report a mistake</a></div>
+  <div class="note pm" id="appMsg" role="status"></div>
+  <div class="cta pg"><button class="sec" id="bResume" disabled style="display:none"></button><button class="sec" id="bLive" disabled style="display:none">Start a live race</button></div>
+  <p class="note pg" id="online"></p><p class="note"><a href="privacy.html" style="color:inherit">Privacy</a> · <button type="button" id="bRules" style="text-decoration:underline;padding:0">Rules</button> · <button type="button" id="bHide" style="text-decoration:underline;padding:0">Hide players</button> · <button type="button" id="bLang" style="text-decoration:underline;padding:0">Norsk</button></p>
+  <div class="keys pm"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>move</span><span><kbd>Shift</kbd>sprint</span><span><kbd>Space</kbd>brake</span><span><kbd>E</kbd>take bike, scooter or car</span><span><kbd>R</kbd>ride from a stop</span><span><kbd>M</kbd>map and waypoints</span></div>
+</div>
+<div id="panel" class="pg">
+  <div class="head"><b></b><span>Leg</span><i></i><em id="hBest">Best</em><em>Record</em></div>
+  <div id="legs"></div>
+  <div class="tot"><span>All ten, total</span><em id="totMine">–</em><em id="totRec">–</em></div>
+  <div id="board"></div>
+  <p class="note" id="share"></p>
+</div>
+<div id="cpanel" class="pc">
+  <h3>Build in the browser or with an AI</h3>
+  <p>Pick and rebuild any house right away without logging in. When you want to claim one free house and show it to everyone, log in – or connect an AI agent over MCP to build from photos.</p>
+  <h3>Fix the map without code</h3>
+  <p>Stops, bike lanes and streets come from <a href="https://www.openstreetmap.org" target="_blank" rel="noopener">OpenStreetMap</a>. Fix a mistake there, or report what looks wrong in the game.</p>
+  <h3>Contribute on GitHub</h3>
+  <p>The game is plain HTML, CSS and JavaScript with no build step. Pick a <a href="https://github.com/akselfridstrom-dotcom/Oslosim/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22" target="_blank" rel="noopener">good first issue</a> or read <a href="https://github.com/akselfridstrom-dotcom/Oslosim/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">how to help</a>.</p>
+</div>
+</div></div>
+<script src="suncalc.js?v=af08c5c0"></script>
+<script src="flatqueue.js?v=af08c5c0"></script>
+<script src="common.js?v=af08c5c0"></script>
+<script src="gfx.js?v=af08c5c0"></script>
+<script src="sim.js?v=af08c5c0"></script>
+<script src="transit.js?v=af08c5c0"></script>
+<script src="courier.js?v=af08c5c0"></script>
+<script src="ambulance.js?v=af08c5c0"></script>
+<script src="fire.js?v=af08c5c0"></script>
+<script src="police.js?v=af08c5c0"></script>
+<script src="hunt.js?v=af08c5c0"></script>
+<script src="taxi.js?v=af08c5c0"></script>
+<script src="fun.js?v=af08c5c0"></script>
+<script src="slaball.js?v=af08c5c0"></script>
+<script src="stadium.js?v=af08c5c0"></script>
+<script src="retro.js?v=af08c5c0"></script>
+<script src="skiordie.js?v=af08c5c0"></script>
+<script src="bislett.js?v=af08c5c0"></script>
+<script src="skate.js?v=af08c5c0"></script>
+<script src="calgames.js?v=af08c5c0"></script>
+<script src="cannon.js?v=af08c5c0"></script>
+<script src="paperboy.js?v=af08c5c0"></script>
+<script src="ullevaal.js?v=af08c5c0"></script>
+<script src="osloarcade.js?v=af08c5c0"></script>
+<script src="northug.js?v=af08c5c0"></script>
+<script src="tycoon.js?v=af08c5c0"></script>
+<script src="simtower.js?v=af08c5c0"></script>
+<script src="simcity.js?v=af08c5c0"></script>
+<script src="kollenhopp.js?v=af08c5c0"></script>
+<script src="coaster.js?v=af08c5c0"></script>
+<script src="hospital.js?v=af08c5c0"></script>
+<script src="harbor.js?v=af08c5c0"></script>
+<script src="transport.js?v=af08c5c0"></script>
+<script src="manager.js?v=af08c5c0"></script>
+<script src="festival.js?v=af08c5c0"></script>
+<script src="nordmarka.js?v=af08c5c0"></script>
+<script src="biathlon.js?v=af08c5c0"></script>
+<script src="flight.js?v=af08c5c0"></script>
+<script src="heli.js?v=af08c5c0"></script>
+<script src="rules.js?v=af08c5c0"></script>
+<script src="online.js?v=af08c5c0"></script>
+<script src="house.js?v=af08c5c0"></script>
+<script src="build.js?v=af08c5c0"></script>
+<script src="photo.js?v=af08c5c0"></script>
+<script src="sound.js?v=af08c5c0"></script>
+<script src="race.js?v=af08c5c0"></script>
+<script src="main.js?v=af08c5c0"></script>
+<script src="lang.js?v=af08c5c0"></script>
+<script src="app.js?v=af08c5c0"></script>
+</body>
+</html>

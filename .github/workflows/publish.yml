@@ -1,0 +1,31 @@
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # puts the folder site/ on oslosim.no. The address itself is in the repository's Pages settings
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency: { group: pages, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: The site is whole
+        run: |
+          for f in index.html files.txt main.js data/transit.json fonts/OFL.txt icons/512.png kollen/fonts/OFL.txt; do test -s "site/$f" || { echo "site/$f is missing"; exit 1; }; done
+          ! grep -q 'name="oslo-ver" content=""' site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+      - id: pages
+        uses: actions/deploy-pages@v5

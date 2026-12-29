@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete your account · Oslo Simulator</title>
+<style>
+@font-face{font-family:Overpass;font-weight:500;font-display:swap;src:url(fonts/overpass-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Overpass;font-weight:900;font-display:swap;src:url(fonts/overpass-latin-900-normal.woff2) format('woff2')}
+:root{color-scheme:dark}body{margin:0;background:#0c1016;color:#e8edf2;font:500 17px/1.55 Overpass,"Segoe UI",sans-serif}main{max-width:64ch;margin:0 auto;padding:40px 20px 80px}
+h1,h2{font-weight:900;line-height:1.15;color:#fff}h1{font-size:36px;margin:20px 0 12px}h2{font-size:22px;margin:32px 0 8px}p,ul,ol{margin:0 0 12px}ul,ol{padding-left:22px}li{margin-bottom:6px}a{color:#ffd23c}
+button{font:inherit;color:inherit;cursor:pointer}#lang{background:none;border:0;padding:0;color:#ffd23c;text-decoration:underline}
+#box{background:#161c26;border:1px solid #333c48;border-radius:10px;padding:18px 18px 8px;margin:20px 0}#box button{font-weight:900;min-height:48px;padding:8px 18px 5px;margin:0 8px 10px 0;border-radius:8px;border:1px solid #5b6675;background:#0c1016}#box button.hot{background:#c81e1e;border-color:#c81e1e;color:#fff}#box button:disabled{opacity:.55;cursor:default}
+[data-l]{display:none}html[lang=en] [data-l=en],html[lang=nb] [data-l=nb]{display:block}
+</style>
+</head>
+<body><main>
+<p><a href="./" id="back"></a> · <button type="button" id="lang"></button></p>
+<h1 id="top"></h1>
+<div id="box" role="status" aria-live="polite"><noscript>Turn on JavaScript to delete the account here.</noscript></div>
+<div data-l="en">
+<p>For the account in Oslo Simulator, the game and the app by Anders Gravir Imenes. You do not need the app.</p>
+<h2>How to do it</h2>
+<ol><li>Log in above, the same way as in the game.</li><li>Choose “Yes, delete my account”.</li></ol>
+<p>You can also choose “Delete my account” in the game: on the start page or in the builder, when you are logged in.</p>
+<h2>What is deleted at once</h2>
+<ul><li>the ID of your account, which we keep only as a hash, and every login</li><li>the house you show to others</li><li>your photos of buildings, with the colours and fronts you have approved</li><li>the address your AI uses, and your reports of houses</li></ul>
+<p>If you logged in with Apple, we also ask Apple to end the connection.</p>
+<h2>What is not part of the account</h2>
+<ul><li>The player name, results and houses in your browser or app. Clear the site data, or remove the app.</li><li>The best results you have shared. They are kept until you ask us to delete them. Write to us on <a href="https://github.com/akselfridstrom-dotcom/Oslosim/issues">GitHub</a> with the player name. GitHub is public, so do not include private details.</li></ul>
+<p><a href="privacy.html">Privacy</a></p>
+</div>
+<div data-l="nb">
+<p>Gjelder kontoen i Oslo Simulator, spillet og appen fra Anders Gravir Imenes. Du trenger ikke appen.</p>
+<h2>Slik gjør du</h2>
+<ol><li>Logg inn over, på samme måte som i spillet.</li><li>Velg «Ja, slett kontoen min».</li></ol>
+<p>Du kan også velge «Slett kontoen min» i spillet: på startsiden eller i byggeren, når du er logget inn.</p>
+<h2>Dette slettes med en gang</h2>
+<ul><li>ID-en til kontoen din, som vi bare har som en hash, og alle innlogginger</li><li>huset du viser til andre</li><li>bildene dine av bygg, med fargene og fasadene du har godkjent</li><li>adressen AI-en din bruker, og rapportene dine om hus</li></ul>
+<p>Logget du inn med Apple, ber vi også Apple avslutte koblingen.</p>
+<h2>Dette hører ikke til kontoen</h2>
+<ul><li>Spillernavn, resultater og hus i nettleseren eller appen din. Slett nettstedsdataene, eller fjern appen.</li><li>De beste resultatene du har delt. De lagres til du ber oss slette dem. Skriv til oss på <a href="https://github.com/akselfridstrom-dotcom/Oslosim/issues">GitHub</a> med spillernavnet. GitHub er åpent for alle, så ikke ta med private opplysninger.</li></ul>
+<p><a href="privacy.html#norsk">Personvern</a></p>
+</div>
+</main>
+<script>
+// The account can be deleted here without the game or the app: Google Play asks for such an address. The login is the one in build.js, but it is kept in this page only
+'use strict';
+const API=self.OSLO_HOMES||'https://hus.oslosim.no',$=i=>document.getElementById(i),KEY='oslo-delete-login',NAMES={google:'Google',apple:'Apple',facebook:'Facebook'};
+const T={
+  en:{back:'To the game',lang:'Norsk',top:'Delete your account',wait:'One moment …',start:'Log in to delete your account. Nothing is deleted before you say yes.',login:'Log in with ',none:'Login does not work right now. Try again later.',house:'You are logged in. This account shows a house in the game. The house and everything else below is deleted, and it cannot be undone.',empty:'You are logged in. This account shows no house. Everything we have stored for it is deleted, and it cannot be undone.',yes:'Yes, delete my account',no:'Keep my account',gone:'Your account is deleted.',kept:'Nothing is deleted, and you are logged out here.',failed:'The login did not work. Try again.',net:'No contact with the server. Try again.',again:'Try again'},
+  nb:{back:'Til spillet',lang:'English',top:'Slett kontoen din',wait:'Et øyeblikk …',start:'Logg inn for å slette kontoen din. Ingenting slettes før du sier ja.',login:'Logg inn med ',none:'Innlogging virker ikke akkurat nå. Prøv igjen senere.',house:'Du er logget inn. Denne kontoen viser et hus i spillet. Huset og alt det andre som står under, slettes, og det kan ikke angres.',empty:'Du er logget inn. Denne kontoen viser ikke noe hus. Alt vi har lagret om den, slettes, og det kan ikke angres.',yes:'Ja, slett kontoen min',no:'Behold kontoen min',gone:'Kontoen din er slettet.',kept:'Ingenting er slettet, og du er logget ut her.',failed:'Innloggingen virket ikke. Prøv igjen.',net:'Får ikke kontakt med serveren. Prøv igjen.',again:'Prøv igjen'}};
+// the language chosen in the game, or else the one of the browser
+let lang='en';try{lang=localStorage.getItem('oslo-lang')||(/^(nb|nn|no)\b/.test(navigator.language)?'nb':'en')}catch(e){}if(!T[lang])lang='en';
+let token='',home=null,logins=[],said='wait',acts=[],busy=false;
+function paint(){const t=T[lang];document.documentElement.lang=lang;document.title=t.top+' · Oslo Simulator';for(const i of['back','lang','top'])$(i).textContent=t[i];const B=$('box'),p=document.createElement('p');p.textContent=t[said];B.replaceChildren(p);
+  for(const[text,f,hot]of acts){const b=document.createElement('button');b.type='button';b.textContent=text();b.disabled=busy;if(hot)b.className='hot';b.onclick=f;B.append(b)}}
+const show=(s,a=[])=>{said=s;acts=a;paint()},t=k=>()=>T[lang][k];
+async function api(m,p,b){let r;try{r=await fetch(API+p,{method:m,headers:token?{Authorization:'Bearer '+token}:{},body:b&&JSON.stringify(b),signal:AbortSignal.timeout(20000)})}catch(e){throw Error('net')}if(!r.ok)throw Error('failed');return r.json()}
+const hex=a=>[...a].map(b=>b.toString(16).padStart(2,'0')).join('');
+async function login(who){const v=hex(crypto.getRandomValues(new Uint8Array(32))),c=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));sessionStorage.setItem(KEY,v);location.href=API+'/login/'+who+'?'+new URLSearchParams({back:location.origin+location.pathname,challenge:c})}
+const ways=()=>logins.map(w=>[()=>T[lang].login+(NAMES[w]||w),()=>login(w)]);
+async function start(s='start'){show('wait');try{logins=(await api('GET','/homes')).login||[]}catch(e){return show('net',[[t('again'),()=>start(s)]])}show(logins.length?s:'none',ways())}
+const ask=(s=home?'house':'empty')=>show(s,[[t('yes'),erase,true],[t('no'),keep]]);
+async function run(f){if(busy)return;busy=true;paint();try{await f()}catch(e){busy=false;return e.message==='net'?ask('net'):(token='',start('failed'))}busy=false;token='';home=null;paint()}
+const erase=()=>run(async()=>{await api('DELETE','/me');show('gone')}),keep=()=>run(async()=>{await api('POST','/me/out');show('kept',ways())});
+$('lang').onclick=()=>{lang=lang==='nb'?'en':'nb';try{localStorage.setItem('oslo-lang',lang)}catch(e){}paint()};
+(async()=>{const h=/^#login=([0-9a-f]{64}|no)$/.exec(location.hash),v=sessionStorage.getItem(KEY);sessionStorage.removeItem(KEY);if(!h)return start();history.replaceState(null,'',location.pathname);
+  if(h[1]==='no'||!v)return start('failed');show('wait');try{const d=await api('POST','/login/done',{code:h[1],verifier:v});token=d.token;home=d.home;logins=(await api('GET','/homes')).login||[];ask()}catch(e){start(e.message)}})();
+</script>
+</body>
+</html>
