@@ -1,0 +1,24 @@
+Oslo Sim: the map files in this folder
+
+Contains information from OpenStreetMap, © OpenStreetMap contributors, which is made available under the Open Database License (ODbL).
+https://www.openstreetmap.org/copyright
+
+The files in this folder are a database derived from OpenStreetMap. The database is made available under the Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+You may copy, change and use it on those terms. If you share it, keep this notice. If you share a changed version, share it under the same licence. All the files can be downloaded here:
+https://github.com/SimOslo/Oslosim-nettside/tree/main/site/data
+
+Heights: made from the elevation models DTM1 and DOM1, ©Kartverket (https://www.kartverket.no), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Processed for the game.
+
+Colours and kinds of fronts: some come from OpenStreetMap, others are our own readings of photos from Mapillary, Panoramax and Wikimedia Commons. The photos are not in these files. The list of which photo each reading was made from:
+https://github.com/SimOslo/Oslosim-nettside/blob/main/fronts.json
+
+The licence covers the database. Single items in it, such as the landmarks drawn by hand, may have other rights.
+
+
+På norsk
+
+Filene i denne mappa er en database laget fra OpenStreetMap, © OpenStreetMap-bidragsyterne. Databasen er tilgjengelig under Open Database License (ODbL) 1.0. Du kan kopiere, endre og bruke den på de vilkårene. Deler du den, skal denne merknaden følge med. Deler du en endret utgave, skal den ha samme lisens.
+
+Høydene er laget fra høydemodellene til ©Kartverket (CC BY 4.0) og bearbeidet for spillet. Lisensen gjelder databasen. Enkelte deler, som landemerker tegnet for hånd, kan ha andre rettigheter.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="oslo-ver" content="aa461b95">
+<meta name="oslo-ver" content="5a600324">
 <title>Oslo Simulator</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/apple.png">
@@ -226,7 +226,7 @@ body.sledrace :is(#pE,#pF,#bSnow){display:none!important}
 <div id="invite"><span></span><button id="bJoin">Join</button><button id="bSkip">No thanks</button><button id="bHideP">Hide player</button></div>
 <div id="look"><button id="bHeli" type="button" style="display:none">Fly the helicopter</button><button id="bBackMe" type="button" style="display:none">Back to me</button></div>
 <div class="hud" id="toast" role="status"></div>
-<div class="hud" id="credit"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://www.kartverket.no">©Kartverket</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted · Colours from <a href="https://www.mapillary.com">Mapillary</a> and <a href="https://panoramax.fr">Panoramax</a></div>
+<div class="hud" id="credit"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>) · <a href="https://www.kartverket.no">©Kartverket</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted · Colours from <a href="https://www.mapillary.com">Mapillary</a> and <a href="https://panoramax.fr">Panoramax</a></div>
 <div class="touch" id="touch"><div id="stick"><i></i></div><div id="pads"><button id="pAct" style="display:none;background:rgba(255,210,60,.88);color:#16181c;font-weight:900;width:152px;height:66px;font-size:18px;order:-2">Hit!</button><button id="pR" style="display:none">Ride</button><button id="pE">In/out</button><button id="pF">Sprint</button><button id="pV" style="display:none">Reverse</button><button id="pB">Brake</button></div></div>
 <div id="map"><canvas></canvas><div class="bar"><div class="hint">Click anywhere to go there. Drag and scroll to look around.</div><div class="tools"><button id="bGps" style="display:none">Route here</button><button id="bUndo">Undo</button><button id="bClear">Clear</button><button class="x" id="bClose">Close</button></div></div></div>
 <div id="start"><div class="wrap">
@@ -345,58 +345,60 @@ body.sledrace :is(#pE,#pF,#bSnow){display:none!important}
   <p>Pick and rebuild any house right away without logging in. When you want to claim one free house and show it to everyone, log in – or connect an AI agent over MCP to build from photos.</p>
   <h3>Fix the map without code</h3>
   <p>Stops, bike lanes and streets come from <a href="https://www.openstreetmap.org" target="_blank" rel="noopener">OpenStreetMap</a>. Fix a mistake there, or report what looks wrong in the game.</p>
+  <h3>Use the map files</h3>
+  <p>Anyone can <a href="https://github.com/SimOslo/Oslosim-nettside/tree/main/site/data" target="_blank" rel="noopener">download the map files</a> and use them under the Open Database License (ODbL).</p>
   <h3>Contribute on GitHub</h3>
   <p>The game is plain HTML, CSS and JavaScript with no build step. Pick a <a href="https://github.com/SimOslo/Oslosim-nettside/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22" target="_blank" rel="noopener">good first issue</a> or read <a href="https://github.com/SimOslo/Oslosim-nettside#readme" target="_blank" rel="noopener">how to help</a>.</p>
 </div>
 </div></div>
-<script src="suncalc.js?v=aa461b95"></script>
-<script src="flatqueue.js?v=aa461b95"></script>
-<script src="common.js?v=aa461b95"></script>
-<script src="gfx.js?v=aa461b95"></script>
-<script src="sim.js?v=aa461b95"></script>
-<script src="transit.js?v=aa461b95"></script>
-<script src="courier.js?v=aa461b95"></script>
-<script src="ambulance.js?v=aa461b95"></script>
-<script src="fire.js?v=aa461b95"></script>
-<script src="police.js?v=aa461b95"></script>
-<script src="hunt.js?v=aa461b95"></script>
-<script src="taxi.js?v=aa461b95"></script>
-<script src="fun.js?v=aa461b95"></script>
-<script src="slaball.js?v=aa461b95"></script>
-<script src="stadium.js?v=aa461b95"></script>
-<script src="retro.js?v=aa461b95"></script>
-<script src="skiordie.js?v=aa461b95"></script>
-<script src="bislett.js?v=aa461b95"></script>
-<script src="skate.js?v=aa461b95"></script>
-<script src="calgames.js?v=aa461b95"></script>
-<script src="cannon.js?v=aa461b95"></script>
-<script src="paperboy.js?v=aa461b95"></script>
-<script src="ullevaal.js?v=aa461b95"></script>
-<script src="osloarcade.js?v=aa461b95"></script>
-<script src="northug.js?v=aa461b95"></script>
-<script src="tycoon.js?v=aa461b95"></script>
-<script src="simtower.js?v=aa461b95"></script>
-<script src="simcity.js?v=aa461b95"></script>
-<script src="kollenhopp.js?v=aa461b95"></script>
-<script src="coaster.js?v=aa461b95"></script>
-<script src="hospital.js?v=aa461b95"></script>
-<script src="harbor.js?v=aa461b95"></script>
-<script src="transport.js?v=aa461b95"></script>
-<script src="manager.js?v=aa461b95"></script>
-<script src="festival.js?v=aa461b95"></script>
-<script src="nordmarka.js?v=aa461b95"></script>
-<script src="biathlon.js?v=aa461b95"></script>
-<script src="flight.js?v=aa461b95"></script>
-<script src="heli.js?v=aa461b95"></script>
-<script src="rules.js?v=aa461b95"></script>
-<script src="online.js?v=aa461b95"></script>
-<script src="house.js?v=aa461b95"></script>
-<script src="build.js?v=aa461b95"></script>
-<script src="photo.js?v=aa461b95"></script>
-<script src="sound.js?v=aa461b95"></script>
-<script src="race.js?v=aa461b95"></script>
-<script src="main.js?v=aa461b95"></script>
-<script src="lang.js?v=aa461b95"></script>
-<script src="app.js?v=aa461b95"></script>
+<script src="suncalc.js?v=5a600324"></script>
+<script src="flatqueue.js?v=5a600324"></script>
+<script src="common.js?v=5a600324"></script>
+<script src="gfx.js?v=5a600324"></script>
+<script src="sim.js?v=5a600324"></script>
+<script src="transit.js?v=5a600324"></script>
+<script src="courier.js?v=5a600324"></script>
+<script src="ambulance.js?v=5a600324"></script>
+<script src="fire.js?v=5a600324"></script>
+<script src="police.js?v=5a600324"></script>
+<script src="hunt.js?v=5a600324"></script>
+<script src="taxi.js?v=5a600324"></script>
+<script src="fun.js?v=5a600324"></script>
+<script src="slaball.js?v=5a600324"></script>
+<script src="stadium.js?v=5a600324"></script>
+<script src="retro.js?v=5a600324"></script>
+<script src="skiordie.js?v=5a600324"></script>
+<script src="bislett.js?v=5a600324"></script>
+<script src="skate.js?v=5a600324"></script>
+<script src="calgames.js?v=5a600324"></script>
+<script src="cannon.js?v=5a600324"></script>
+<script src="paperboy.js?v=5a600324"></script>
+<script src="ullevaal.js?v=5a600324"></script>
+<script src="osloarcade.js?v=5a600324"></script>
+<script src="northug.js?v=5a600324"></script>
+<script src="tycoon.js?v=5a600324"></script>
+<script src="simtower.js?v=5a600324"></script>
+<script src="simcity.js?v=5a600324"></script>
+<script src="kollenhopp.js?v=5a600324"></script>
+<script src="coaster.js?v=5a600324"></script>
+<script src="hospital.js?v=5a600324"></script>
+<script src="harbor.js?v=5a600324"></script>
+<script src="transport.js?v=5a600324"></script>
+<script src="manager.js?v=5a600324"></script>
+<script src="festival.js?v=5a600324"></script>
+<script src="nordmarka.js?v=5a600324"></script>
+<script src="biathlon.js?v=5a600324"></script>
+<script src="flight.js?v=5a600324"></script>
+<script src="heli.js?v=5a600324"></script>
+<script src="rules.js?v=5a600324"></script>
+<script src="online.js?v=5a600324"></script>
+<script src="house.js?v=5a600324"></script>
+<script src="build.js?v=5a600324"></script>
+<script src="photo.js?v=5a600324"></script>
+<script src="sound.js?v=5a600324"></script>
+<script src="race.js?v=5a600324"></script>
+<script src="main.js?v=5a600324"></script>
+<script src="lang.js?v=5a600324"></script>
+<script src="app.js?v=5a600324"></script>
 </body>
 </html>
