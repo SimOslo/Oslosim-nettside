@@ -53,5 +53,5 @@ function draw({x0,y1,w,h,k,L,X0,Y0}){
   return cv.transferToImageBitmap()}
 onmessage=({data:d})=>{
   if(d.pal){PAL=d.pal;return}
-  if(d.text!==undefined){try{TL.set(d.key,shapes(d.text,d.roads,d.hedges));while(TL.size>48)TL.delete(TL.keys().next().value)}catch(e){postMessage({key:d.key,err:String(e&&e.stack||e)});return}postMessage({key:d.key,kept:[...TL.keys()]});return}
+  if(d.text!==undefined){try{TL.set(d.key,shapes(d.text,d.roads,d.hedges));while(TL.size>(d.keep||48))TL.delete(TL.keys().next().value)}catch(e){postMessage({key:d.key,err:String(e&&e.stack||e)});return}postMessage({key:d.key,kept:[...TL.keys()]});return}
   const t=performance.now(),img=draw(d.view);postMessage({view:d.view,img,ms:performance.now()-t},[img])};

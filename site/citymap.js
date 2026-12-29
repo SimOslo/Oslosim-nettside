@@ -2,7 +2,7 @@
 // Where the browser cannot draw in a thread, the picture data/map.webp is the whole map, as it was before
 const CityMap=({meta,bundle,city,code,rough,hedges,labels})=>{
   const[X0,Y0,NX,NY,T]=meta.grid,FROM=.36; // from this zoom (points on the page for each metre) the map is drawn sharp
-  let w=null,img=null,view=null,busy=false,fresh=false,still=0,lx=0,ly=0,ls=0,mimg=null,mview=null,mbusy=false,mfresh=false;const have=new Set(),asked=new Set(),bad=new Set();
+  let w=null,img=null,view=null,busy=false,fresh=false,still=0,lx=0,ly=0,ls=0,mimg=null,mview=null,mbusy=false,mfresh=false;const have=new Set(),asked=new Set(),bad=new Set();let keep=48; // how many tiles the thread holds on to: always more than are seen, or they would be asked for again and again
   if(self.OffscreenCanvas&&self.Path2D&&OffscreenCanvas.prototype.transferToImageBitmap&&code)try{
     w=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));w.postMessage({pal:meta.pal});
     w.onerror=e=>{console.warn('map',e.message);w=null;img=mimg=null};
@@ -11,7 +11,7 @@ const CityMap=({meta,bundle,city,code,rough,hedges,labels})=>{
   function streets(i,j){const S=new Set(),L=[],x=X0+i*T,y=Y0+j*T,C=T/city.C;for(let b=0;b<C;b++)for(let a=0;a<C;a++){const c=(j*C+b)*city.W+i*C+a;for(let q=city.cnt[c];q<city.cnt[c+1];q++)S.add(city.sE[city.li[q]])}
     for(const n of S){const e=city.R.E[n];if(e.k===7&&e.f&64)continue;const p=e.p.slice();for(let q=0;q<p.length;q+=3){p[q]-=x;p[q+1]-=y}L.push([e.k,e.f,e.w,e.k<9&&!(e.f&6)?e.s||0:0,p])}return L}
   const HT=new Map();for(const q of hedges||[]){const i=Math.floor((q[0]-X0)/T),j=Math.floor((q[1]-Y0)/T),k=i+','+j;if(!HT.has(k))HT.set(k,[]);HT.get(k).push([q[0]-X0-i*T,q[1]-Y0-j*T,q[2]-X0-i*T,q[3]-Y0-j*T,q[4],q[5]])}
-  function fetchTile(i,j){const key=i+','+j;asked.add(key);bundle(i,j).then(text=>{if(!w||text===undefined)throw new Error('no tile');w.postMessage({key,text,roads:streets(i,j),hedges:HT.get(key)||[]})}).catch(()=>{asked.delete(key);bad.add(key);setTimeout(()=>bad.delete(key),8000)})}
+  function fetchTile(i,j){const key=i+','+j;asked.add(key);bundle(i,j).then(text=>{if(!w||text===undefined)throw new Error('no tile');w.postMessage({key,keep,text,roads:streets(i,j),hedges:HT.get(key)||[]})}).catch(()=>{asked.delete(key);bad.add(key);setTimeout(()=>bad.delete(key),8000)})}
   // hills: light from the north-west on the rough heights, as a picture with only light and shadow in it
   let hill=null;function shade(){const{d,nx,ny,s}=rough(),c=document.createElement('canvas');c.width=nx;c.height=ny;const x=c.getContext('2d'),I=x.createImageData(nx,ny),h=(i,j)=>d[Math.max(0,Math.min(ny-1,j))*nx+Math.max(0,Math.min(nx-1,i))]/25;
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const gx=(h(i+1,j)-h(i-1,j))/2/s*2.2,gy=(h(i,j+1)-h(i,j-1))/2/s*2.2,l=(.5*gx-.5*gy+.7071)/Math.hypot(gx,gy,1)-.7071,o=((ny-1-j)*nx+i)*4,v=l>0?255:12;I.data[o]=v;I.data[o+1]=v;I.data[o+2]=l>0?235:34;I.data[o+3]=Math.min(150,Math.abs(l)*(l>0?210:330))}
@@ -20,7 +20,7 @@ const CityMap=({meta,bundle,city,code,rough,hedges,labels})=>{
     const s=M.s,X=x=>W/2+(x-M.x)*s,Y=y=>H/2-(y-M.y)*s,now=performance.now();if(M.x!==lx||M.y!==ly||s!==ls){lx=M.x;ly=M.y;ls=s;still=now}
     if(w&&s>FROM){
       const x0=M.x-W/2/s,x1=M.x+W/2/s,y0=M.y-H/2/s,y1=M.y+H/2/s,L=[],i0=Math.max(0,Math.floor((x0-X0)/T)),i1=Math.min(NX-1,Math.floor((x1-X0)/T)),j0=Math.max(0,Math.floor((y0-Y0)/T)),j1=Math.min(NY-1,Math.floor((y1-Y0)/T));
-      for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)L.push([i,j,Math.hypot(X0+(i+.5)*T-M.x,Y0+(j+.5)*T-M.y)]);L.sort((a,b)=>a[2]-b[2]);
+      for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)L.push([i,j,Math.hypot(X0+(i+.5)*T-M.x,Y0+(j+.5)*T-M.y)]);L.sort((a,b)=>a[2]-b[2]);keep=Math.max(48,L.length+12);
       if(now-still>90)for(const[i,j]of L){const k=i+','+j;if(asked.size>=3)break;if(!have.has(k)&&!asked.has(k)&&!bad.has(k))fetchTile(i,j)}
       const v=view,k=Math.min(s*d,3.6),out=!v||v.k!==k||x0<v.x0-.01||y1>v.y1+.01||x1>v.x0+v.w/v.k+.01||y0<v.y1-v.h/v.k-.01;
       if(!busy&&have.size&&(out||fresh)){const g=s*d>2?.1:.16,q={k,x0:x0-W/s*g,y1:y1+H/s*g,w:Math.ceil(W/s*(1+2*g)*k),h:Math.ceil(H/s*(1+2*g)*k),X0,Y0,L:[...have].filter(n=>{const[i,j]=n.split(',').map(Number);return i>=i0-1&&i<=i1+1&&j>=j0-1&&j<=j1+1})};busy=true;fresh=false;w.postMessage({view:q})}
@@ -37,7 +37,7 @@ const CityMap=({meta,bundle,city,code,rough,hedges,labels})=>{
   const F='Overpass,sans-serif',wide=new Map(),width=(c,t,f)=>{const k=f+t;let v=wide.get(k);if(v===undefined){c.font=f;wide.set(k,v=c.measureText(t).width)}return v},hit=(U,b)=>U.some(u=>u[0]<b[0]+b[2]&&b[0]<u[0]+u[2]&&u[1]<b[1]+b[3]&&b[1]<u[1]+u[3]);
   const BIG=new Set('Majorstuen,Frogner,Grünerløkka,Sagene,Nydalen,Grefsen,Kjelsås,Tåsen,Holmenkollen,Røa,Ullern,Skøyen,Bygdøy,Tøyen,Grønland,Gamlebyen,Helsfyr,Bryn,Økern,Grorud,Stovner,Furuset,Romsås,Ammerud,Ryen,Manglerud,Oppsal,Bøler,Lambertseter,Nordstrand,Ekeberg,Mortensrud,Holmlia,Vinderen,Smestad,Ullevål,Torshov,Sinsen,Løren,Bjerke,Lysaker,Fornebu,Nesoddtangen,Lørenskog,Kolbotn,Hauketo,Linderud,Veitvet,Alna,Sentrum'.split(','));
   const KIND={w:['#d9eef8','#23526b','italic 500 ',.05,15],i:['#fff','#2c4a34','500 ',.09,14],p:['#eaf6d6','#2f4d2a','500 ',.1,12.5],h:['#f6efdc','#4a4433','500 ',.034,12]};
-  let PL=null;const places=()=>PL||(PL=[...meta.places.map(([n,x,y,r])=>{const b=BIG.has(n);return{n,x,y,f:`700 ${b?17:r===3?14.5:r===2?13:12}px ${F}`,z:b?17:r===3?14.5:13,at:b?0:r===3?.13:r===2?.27:.45,to:b?1.6:r===3?1.9:3,c:'#fff',e:'rgba(20,24,28,.82)',o:b?0:4-r}}),
+  let PL=null;const places=()=>PL||(PL=[...meta.places.map(([n,x,y,r])=>{const b=BIG.has(n)&&!(n==='Bjerke'&&x<0);return{n,x,y,f:`700 ${b?17:r===3?14.5:r===2?13:12}px ${F}`,z:b?17:r===3?14.5:13,at:b?0:r===3?.13:r===2?.27:.45,to:b?1.6:r===3?1.9:3,c:'#fff',e:'rgba(20,24,28,.82)',o:b?0:4-r}}),
     ...(labels||[]).map(([n,x,y,k,m])=>{const[c,e,f,q,z]=KIND[k],Z=k==='w'&&m>800?z+2:z;return{n:k==='h'?'▲ '+n:n,x,y,f:f+Z+'px '+F,z:Z,at:(k==='h'?28:k==='w'?62:70)/m*(k==='h'?1.6:1),to:k==='h'?1.2:9,c,e,o:k==='w'&&m>500?.5:k==='i'?1.2:k==='h'?3.6:2.4}})].sort((a,b)=>a.o-b.o));
   // with first the large names only take their room, so that stops keep clear of them, and they themselves move a little aside for the sights (room). They are written with the others, on top of lines and dots
   let kept=[];const ASIDE=[[0,0],[0,-20],[0,20],[-34,0],[34,0],[0,-38],[0,38],[-60,-16],[60,-16],[-60,18],[60,18]];function areas(c,X,Y,s,W,H,used,first,room){c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';const put=(p,x,y)=>{c.font=p.f;c.strokeStyle=p.e;c.lineWidth=3.4;c.strokeText(p.n,x,y+1);c.fillStyle=p.c;c.fillText(p.n,x,y+1)};

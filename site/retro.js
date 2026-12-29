@@ -5,7 +5,7 @@ const say=(m,ms=2200)=>self.OSLO?.say?.(m,ms);
 let beatState=null; // {game, ev, val}
 
 // links carry the names the player sees. The code and the saved records keep their first ids, and so do links from before: both kinds open the same game
-const LINK={skidie:'kollenkaos',calgames:'fjordlekene',paperboy:'avisbud',northug:'langlop',tycoon:'banebygger',simtower:'heis',simcity:'byplan',coaster:'park',hospital:'sykehus',harbor:'havn',transport:'ruter',manager:'fotball',festival:'festival',nordmarka:'marka',biathlon:'skiskyting'},
+const LINK={skidie:'kollenkaos',calgames:'fjordlekene',paperboy:'avisbud',northug:'langlop',tycoon:'banebygger',simtower:'heis',simcity:'byplan',coaster:'park',hospital:'sykehus',harbor:'havn',transport:'ruter',manager:'fotball',festival:'festival',nordmarka:'marka',biathlon:'skiskyting',seaplane:'sjofly'},
   EVENT={frogger:'torget',hacky:'sekk',frisbee:'skive',tusenfryd1988:'apning1988',olkaos:'snokaos'};
 const back=(M,k)=>Object.keys(M).find(i=>M[i]===k)||k;
 const outward=h=>h.replace(/^([a-z]+)(?:\/([a-z0-9_-]+))?/,(_,g,e)=>(LINK[g]||g)+(e?'/'+(EVENT[e]||e):''));

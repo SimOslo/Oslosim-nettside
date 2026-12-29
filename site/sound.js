@@ -57,6 +57,9 @@ const bark=()=>{if(!ctx||!on||ctx.state!=='running')return;for(const[w,f]of[[0,3
 const moose=()=>{if(!ctx||!on||ctx.state!=='running')return;tone(132,.85,.045,'sawtooth',0,-28);tone(98,.75,.028,'triangle',.06,-18)};
 const church=()=>{if(!ctx||!on||ctx.state!=='running')return;for(let i=0;i<2;i++){const w=i*1.15;tone(294,.95,.038,'sine',w);tone(588,.62,.02,'triangle',w);tone(882,.35,.01,'sine',w)}};
 const fanfare=()=>{wake();for(const[f,w,d]of[[523.25,0,.14],[659.25,.12,.14],[783.99,.24,.14],[1046.5,.38,.36],[783.99,.42,.22],[1318.5,.56,.42]])tone(f,d,.095,'square',w)};
+const mg=()=>{wake();burst(.045,1650,1.3,.13,'bandpass');tone(165,.04,.09,'sawtooth',0,-90)};
+const siren40=()=>{wake();tone(320,.9,.055,'triangle',0,220);tone(540,.9,.05,'triangle',.88,-220)};
+const indy=()=>{wake();for(const[f,w,d]of[[329.63,0,.14],[349.23,.16,.10],[392,.28,.12],[523.25,.42,.38],[587.33,.84,.24]]){tone(f,d,.075,'sawtooth',w);tone(f*2,d*.8,.025,'triangle',w)}};
 
 let stepN=0,swimN=0,clickT=0,varT=0,chopT=0,bellT=0,gullT=5,chT=14,animT=7,sirT=0,sirHi=false,lastCnt='',lastMode='',lastRide=null,lastDone=0,lastJobs=0,lastFires=0,lastPen=0,wasWet=false,wasSwim=false,lastSh=0;
 function tick(dt,O){
@@ -78,6 +81,7 @@ function tick(dt,O){
   else if(pl.car&&!air){const ty=pl.car.ty;if(ty<8){hg=.022+Math.min(.055,v*.0018)+(inp.up?.012:0);hf=42+v*2.8+(ty===7?-10:0);lp=160+v*9;ht='sawtooth'}
     else if(ty===9&&v>.4){hg=Math.min(.035,v*.004);hf=190+v*28;lp=520;ht='sine'}}
   else if(R?.He?.on){const r=R.He.G.rot;hg=.05*r;hf=38+14*r;lp=210;if((chopT-=dt)<=0&&r>.2){chopT=.085/r;burst(.06,120,.9,.11*r,'lowpass')}}
+  else if(R?.Sp?.flying?.()&&R.Sp.G.phase!=='brief'&&R.Sp.G.phase!=='trans'&&R.Sp.G.phase!=='done'){const r=clamp((R.Sp.G.v||0)/58,.25,1.15);hg=.042*r;hf=48+34*r;lp=220+160*r;ht='sawtooth';if((chopT-=dt)<=0){chopT=.065/Math.max(.4,r);burst(.04,135,1.1,.055*r,'lowpass')}}
   if(hum.type!==ht)hum.type=ht;hum.frequency.setTargetAtTime(hf,t,.07);humF.frequency.setTargetAtTime(lp,t,.08);humG.gain.setTargetAtTime(hg,t,.07);
   // distinct Norwegian hi-lo sirens for ambulance, fire engine and police patrol car
   if(city.siren&&(pl.car?.amb||pl.car?.police)&&v>4.5&&!st.hold){const pol=!!pl.car.police;if((sirT-=dt)<=0){sirT=pol?.38:.46;sirHi=!sirHi;tone(pol?(sirHi?920:690):(sirHi?880:660),pol?.36:.44,pl.tun?.018:.028,pol?'sawtooth':'triangle')}}else sirT=0;
@@ -115,4 +119,4 @@ function tick(dt,O){
   if(pl.shake>lastSh+.22){burst(.14,140,.8,Math.min(.18,pl.shake*.16),'lowpass');tone(85,.12,.1,'triangle',0,-35)}lastSh=pl.shake;
   if((!!pl.wet&&!wasWet)||(pl.swim&&!wasSwim)){burst(.32,720,1.1,.14);burst(.45,280,.8,.12,'lowpass',.05)}wasWet=!!pl.wet;wasSwim=!!pl.swim;
 }
-const api={tick,toggle,hush,ui,bell,horn,gull,bark,moose,church,tap,plop,boing,magic,nope,cheer,paddle,whoosh,crack,safe,buzz,slap,gun,boom,swish,grind,whistle,fanfare,get on(){return on}};if(typeof self!=='undefined')self.Sound=api;return api})();
+const api={tick,toggle,hush,ui,bell,horn,gull,bark,moose,church,tap,plop,boing,magic,nope,cheer,paddle,whoosh,crack,safe,buzz,slap,gun,boom,swish,grind,whistle,fanfare,mg,siren40,indy,get on(){return on}};if(typeof self!=='undefined')self.Sound=api;return api})();
