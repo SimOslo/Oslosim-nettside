@@ -29,6 +29,6 @@ function players(list){open(d=>{d.setAttribute('aria-labelledby','rTitle');const
   const H=[...hidden.p].map(([i,n])=>['p',i,n||'Another player','Player']).concat([...hidden.h].map(([i,n])=>['h',i,n||'Shared house',n?'Shared house':'']));
   if(H.length){d.append(el('h3','','Hidden by you'));for(const[k,i,n,w]of H)row(n,w,'Show again',()=>show(k,i))}
   const L=list().filter(p=>!hidden.p.has(p.id));d.append(el('h3','','Other players'));if(!L.length)d.append(el('p','','No other players to show right now.'));for(const p of L)row(p.n,p.here?'In the city now':'','Hide',()=>hide('p',p.id,p.n));
-  const q=el('p','','Is a name against the rules? Hide it, and tell us on GitHub so that we can remove it for everyone. GitHub is public.'),a=el('a','','Report a name');a.href='https://github.com/akselfridstrom-dotcom/Oslosim/issues/new/choose';a.target='_blank';a.rel='noopener';q.append(' ',a);
+  const q=el('p','','Is a name against the rules? Hide it, and tell us on GitHub so that we can remove it for everyone. GitHub is public.'),a=el('a','','Report a name');a.href='https://github.com/SimOslo/Oslosim-nettside/issues/new/choose';a.target='_blank';a.rel='noopener';q.append(' ',a);
   const B=el('div','cta');B.append(btn('Close',()=>d.close(),'pri'));d.append(q,B)};paint()})}
 return{ask,need,set,hide,show,players,hid:(k,id)=>hidden[k].has(id),get yes(){return said===EDITION},get said(){return!!said}}})();
