@@ -14,6 +14,10 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
 Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass). Licensed under the SIL Open Font License, Version 1.1. The full text is in `fonts/OFL.txt`.
 
+## Mapillary logo (`icons/mapillary.png`)
+
+The logo is a trademark of Mapillary, from its [press kit](https://github.com/mapillary/mapillary_press), licensed under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/). It is shown because Mapillary's terms ask for it, and the file must not be changed. Mapillary does not stand behind the game.
+
 ## suncalc (`suncalc.js`)
 
 BSD 2-Clause License

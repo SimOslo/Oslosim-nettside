@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="oslo-ver" content="5a600324">
+<meta name="oslo-ver" content="657bdc92">
 <title>Oslo Simulator</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/apple.png">
@@ -152,6 +152,8 @@ body.building :is(#mini,#speed,#place,#tools,#hint,#touch,#tags,#ptp){opacity:0!
 #credit{position:fixed;top:auto;left:auto;right:0;bottom:0;z-index:60;padding:4px max(12px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 12px;font-size:12px;line-height:16px;white-space:nowrap;background:rgba(8,14,22,.72);border-radius:8px 0 0 0;text-shadow:none}
 @media(max-width:980px){#credit{left:0;text-align:center;border-radius:0;background:rgba(8,14,22,.88)}}
 #credit a{color:#fff;pointer-events:auto}
+/* Mapillary's own logo, which its terms ask for: the file is as they made it, and only the empty edge around it is cut here */
+#credit img{width:5.75em;height:1.25em;object-fit:cover;vertical-align:top;clip-path:inset(0 .53em 0 0);margin:0 -.5em 0 .15em}
 @media(max-width:600px){#credit{white-space:normal;font-size:10px;line-height:13px;padding:3px max(8px,env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}}
 @media(max-width:400px){#credit{font-size:9.5px;line-height:12px;padding-left:6px;padding-right:6px}}
 #start{position:fixed;inset:0;z-index:5;display:grid;place-items:end start;padding:max(clamp(20px,5vw,64px),env(safe-area-inset-top)) clamp(20px,5vw,64px) max(clamp(20px,5vw,64px),calc(44px + env(safe-area-inset-bottom)));background:linear-gradient(200deg,rgba(8,14,22,0) 30%,rgba(8,14,22,.82) 88%);transition:opacity .6s}
@@ -226,7 +228,7 @@ body.sledrace :is(#pE,#pF,#bSnow){display:none!important}
 <div id="invite"><span></span><button id="bJoin">Join</button><button id="bSkip">No thanks</button><button id="bHideP">Hide player</button></div>
 <div id="look"><button id="bHeli" type="button" style="display:none">Fly the helicopter</button><button id="bBackMe" type="button" style="display:none">Back to me</button></div>
 <div class="hud" id="toast" role="status"></div>
-<div class="hud" id="credit"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>) · <a href="https://www.kartverket.no">©Kartverket</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted · Colours from <a href="https://www.mapillary.com">Mapillary</a> and <a href="https://panoramax.fr">Panoramax</a></div>
+<div class="hud" id="credit"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>) · <a href="https://www.kartverket.no">©Kartverket</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted · Colours from <a href="https://www.mapillary.com"><img src="icons/mapillary.png" alt="Mapillary" width="720" height="240"></a> and <a href="https://panoramax.fr">Panoramax</a></div>
 <div class="touch" id="touch"><div id="stick"><i></i></div><div id="pads"><button id="pAct" style="display:none;background:rgba(255,210,60,.88);color:#16181c;font-weight:900;width:152px;height:66px;font-size:18px;order:-2">Hit!</button><button id="pR" style="display:none">Ride</button><button id="pE">In/out</button><button id="pF">Sprint</button><button id="pV" style="display:none">Reverse</button><button id="pB">Brake</button></div></div>
 <div id="map"><canvas></canvas><div class="bar"><div class="hint">Click anywhere to go there. Drag and scroll to look around.</div><div class="tools"><button id="bGps" style="display:none">Route here</button><button id="bUndo">Undo</button><button id="bClear">Clear</button><button class="x" id="bClose">Close</button></div></div></div>
 <div id="start"><div class="wrap">
@@ -351,54 +353,54 @@ body.sledrace :is(#pE,#pF,#bSnow){display:none!important}
   <p>The game is plain HTML, CSS and JavaScript with no build step. Pick a <a href="https://github.com/SimOslo/Oslosim-nettside/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22" target="_blank" rel="noopener">good first issue</a> or read <a href="https://github.com/SimOslo/Oslosim-nettside#readme" target="_blank" rel="noopener">how to help</a>.</p>
 </div>
 </div></div>
-<script src="suncalc.js?v=5a600324"></script>
-<script src="flatqueue.js?v=5a600324"></script>
-<script src="common.js?v=5a600324"></script>
-<script src="gfx.js?v=5a600324"></script>
-<script src="sim.js?v=5a600324"></script>
-<script src="transit.js?v=5a600324"></script>
-<script src="courier.js?v=5a600324"></script>
-<script src="ambulance.js?v=5a600324"></script>
-<script src="fire.js?v=5a600324"></script>
-<script src="police.js?v=5a600324"></script>
-<script src="hunt.js?v=5a600324"></script>
-<script src="taxi.js?v=5a600324"></script>
-<script src="fun.js?v=5a600324"></script>
-<script src="slaball.js?v=5a600324"></script>
-<script src="stadium.js?v=5a600324"></script>
-<script src="retro.js?v=5a600324"></script>
-<script src="skiordie.js?v=5a600324"></script>
-<script src="bislett.js?v=5a600324"></script>
-<script src="skate.js?v=5a600324"></script>
-<script src="calgames.js?v=5a600324"></script>
-<script src="cannon.js?v=5a600324"></script>
-<script src="paperboy.js?v=5a600324"></script>
-<script src="ullevaal.js?v=5a600324"></script>
-<script src="osloarcade.js?v=5a600324"></script>
-<script src="northug.js?v=5a600324"></script>
-<script src="tycoon.js?v=5a600324"></script>
-<script src="simtower.js?v=5a600324"></script>
-<script src="simcity.js?v=5a600324"></script>
-<script src="kollenhopp.js?v=5a600324"></script>
-<script src="coaster.js?v=5a600324"></script>
-<script src="hospital.js?v=5a600324"></script>
-<script src="harbor.js?v=5a600324"></script>
-<script src="transport.js?v=5a600324"></script>
-<script src="manager.js?v=5a600324"></script>
-<script src="festival.js?v=5a600324"></script>
-<script src="nordmarka.js?v=5a600324"></script>
-<script src="biathlon.js?v=5a600324"></script>
-<script src="flight.js?v=5a600324"></script>
-<script src="heli.js?v=5a600324"></script>
-<script src="rules.js?v=5a600324"></script>
-<script src="online.js?v=5a600324"></script>
-<script src="house.js?v=5a600324"></script>
-<script src="build.js?v=5a600324"></script>
-<script src="photo.js?v=5a600324"></script>
-<script src="sound.js?v=5a600324"></script>
-<script src="race.js?v=5a600324"></script>
-<script src="main.js?v=5a600324"></script>
-<script src="lang.js?v=5a600324"></script>
-<script src="app.js?v=5a600324"></script>
+<script src="suncalc.js?v=657bdc92"></script>
+<script src="flatqueue.js?v=657bdc92"></script>
+<script src="common.js?v=657bdc92"></script>
+<script src="gfx.js?v=657bdc92"></script>
+<script src="sim.js?v=657bdc92"></script>
+<script src="transit.js?v=657bdc92"></script>
+<script src="courier.js?v=657bdc92"></script>
+<script src="ambulance.js?v=657bdc92"></script>
+<script src="fire.js?v=657bdc92"></script>
+<script src="police.js?v=657bdc92"></script>
+<script src="hunt.js?v=657bdc92"></script>
+<script src="taxi.js?v=657bdc92"></script>
+<script src="fun.js?v=657bdc92"></script>
+<script src="slaball.js?v=657bdc92"></script>
+<script src="stadium.js?v=657bdc92"></script>
+<script src="retro.js?v=657bdc92"></script>
+<script src="skiordie.js?v=657bdc92"></script>
+<script src="bislett.js?v=657bdc92"></script>
+<script src="skate.js?v=657bdc92"></script>
+<script src="calgames.js?v=657bdc92"></script>
+<script src="cannon.js?v=657bdc92"></script>
+<script src="paperboy.js?v=657bdc92"></script>
+<script src="ullevaal.js?v=657bdc92"></script>
+<script src="osloarcade.js?v=657bdc92"></script>
+<script src="northug.js?v=657bdc92"></script>
+<script src="tycoon.js?v=657bdc92"></script>
+<script src="simtower.js?v=657bdc92"></script>
+<script src="simcity.js?v=657bdc92"></script>
+<script src="kollenhopp.js?v=657bdc92"></script>
+<script src="coaster.js?v=657bdc92"></script>
+<script src="hospital.js?v=657bdc92"></script>
+<script src="harbor.js?v=657bdc92"></script>
+<script src="transport.js?v=657bdc92"></script>
+<script src="manager.js?v=657bdc92"></script>
+<script src="festival.js?v=657bdc92"></script>
+<script src="nordmarka.js?v=657bdc92"></script>
+<script src="biathlon.js?v=657bdc92"></script>
+<script src="flight.js?v=657bdc92"></script>
+<script src="heli.js?v=657bdc92"></script>
+<script src="rules.js?v=657bdc92"></script>
+<script src="online.js?v=657bdc92"></script>
+<script src="house.js?v=657bdc92"></script>
+<script src="build.js?v=657bdc92"></script>
+<script src="photo.js?v=657bdc92"></script>
+<script src="sound.js?v=657bdc92"></script>
+<script src="race.js?v=657bdc92"></script>
+<script src="main.js?v=657bdc92"></script>
+<script src="lang.js?v=657bdc92"></script>
+<script src="app.js?v=657bdc92"></script>
 </body>
 </html>
