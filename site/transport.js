@@ -402,14 +402,8 @@ function drawMap(){
   const eraIdx=OE?OE.eraForYear(G.year):3;
   const E=OE?.ERAS?.[eraIdx];
   ctx.fillStyle=E?.bg||'#dbeafe';ctx.fillRect(0,0,W,H);
-  // Real Oslo terrain cached from OSLO_ERAS
-  if(OE){
-    const img=OE.getTerrain(world,eraIdx),B=OE.BOUNDS;
-    const[x0,y1]=w2s(B.x0,B.y1),[x1,y0]=w2s(B.x1,B.y0);
-    ctx.drawImage(img,x0,y1,x1-x0,y0-y1);
-    // Akerselva
-    ctx.strokeStyle=E.river;ctx.lineWidth=Math.max(1.5,38*G.zoom);ctx.lineCap='round';
-    ctx.beginPath();OE.AKERSELVA.forEach(([x,y],i)=>{const[sx,sy]=w2s(x,y);i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy)});ctx.stroke()}
+  // The ground and hills of the city map in the colours of the era, shared with the railway game and the city planner
+  if(OE)OE.drawGround(ctx,G,world,eraIdx,{paint:(c,X,Y,s)=>OE.drawRiver(c,X,Y,s,E)});
   // Lines
   for(const l of G.lines){
     const a=hubById(l.a),b=hubById(l.b),M=MODES[l.mode];

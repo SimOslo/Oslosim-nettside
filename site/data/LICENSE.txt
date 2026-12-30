@@ -16,9 +16,13 @@ https://github.com/SimOslo/Oslosim-nettside/blob/main/fronts.json
 
 The licence covers the database. Single items in it, such as the landmarks drawn by hand, may have other rights.
 
+The old photos (old*.webp) are not part of the database. THIRD_PARTY.md names the photographers and licences.
+
 
 På norsk
 
 Filene i denne mappa er en database laget fra OpenStreetMap, © OpenStreetMap-bidragsyterne. Databasen er tilgjengelig under Open Database License (ODbL) 1.0. Du kan kopiere, endre og bruke den på de vilkårene. Deler du den, skal denne merknaden følge med. Deler du en endret utgave, skal den ha samme lisens.
 
 Høydene er laget fra høydemodellene til ©Kartverket (CC BY 4.0) og bearbeidet for spillet. Lisensen gjelder databasen. Enkelte deler, som landemerker tegnet for hånd, kan ha andre rettigheter.
+
+De gamle bildene (old*.webp) er ikke en del av databasen. THIRD_PARTY.md nevner fotografene og lisensene.

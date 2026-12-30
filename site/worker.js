@@ -140,7 +140,9 @@ function clearTrees(T,ox,oy,PW,BP,decks,open,lamps,mapped,cars){
   areas();
   const C=25,g=new Map(),put=(ax,ay,az,bx,by,bz,h,need,kind,side=0)=>{const m=Math.max(need,h)+13;for(let y=Math.floor((Math.min(ay,by)-m)/C);y<=Math.floor((Math.max(ay,by)+m)/C);y++)for(let x=Math.floor((Math.min(ax,bx)-m)/C);x<=Math.floor((Math.max(ax,bx)+m)/C);x++){if(x<-1||y<-1||x>40||y>40)continue;const k=y*64+x;let a=g.get(k);if(!a)g.set(k,a=[]);a.push([ax,ay,az,bx-ax,by-ay,bz-az,h,need,kind,side])}};
   for(let i=0;i<R.E.length;i++){if(EB[i*4]>ox+1000||EB[i*4+1]>oy+1000||EB[i*4+2]<ox||EB[i*4+3]<oy)continue;const e=R.E[i];if(e.f&4)continue;const p=e.p,rail=e.k>10,h=rail?1.4:e.w/2;
-    for(let k=3;k<p.length;k+=3)put(p[k-3]-ox,p[k-2]-oy,p[k-1],p[k]-ox,p[k+1]-oy,p[k+2],h,e.k===8?-1:h+(rail?.5:.45),e.k===12?4:rail?e.k===11?1:5:0,rail?.5:(e.s||0)+.4)}
+    for(let k=3;k<p.length;k+=3)put(p[k-3]-ox,p[k-2]-oy,p[k-1],p[k]-ox,p[k+1]-oy,p[k+2],h,e.k===8?-1:h+(rail?.5:.45),e.k===12?4:rail?e.k===11?1:5:0,rail?.5:(e.s||0)+.4);
+    // a pedestrian street may have trees, but not in the middle of it: four metres are left open there
+    if(e.k===8){const l=Math.min(h,2);for(let k=3;k<p.length;k+=3)put(p[k-3]-ox,p[k-2]-oy,p[k-1],p[k]-ox,p[k+1]-oy,p[k+2],l,l,2)}}
   for(const[p,h]of PW)for(let k=3;k<p.length;k+=3)put(p[k-3],p[k-2],0,p[k],p[k+1],0,h,h+.25,2);
   for(const[,w,p]of BP)for(let k=3;k<p.length;k+=3)put(p[k-3]-ox,p[k-2]-oy,0,p[k]-ox,p[k+1]-oy,0,w/20,w/20+.3,2);
   for(const d of decks){const p=d.p;for(let k=3;k<p.length;k+=3)put(p[k-3],p[k-2],p[k-1],p[k],p[k+1],p[k+2],d.w,-1,3)}

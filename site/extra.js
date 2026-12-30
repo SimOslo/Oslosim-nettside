@@ -71,12 +71,12 @@ function drawParts(X,L,list,env){
     // paving laid on the ground itself
     paving({r,m=3}){quad(I[1],...rect(r).map(p=>M.v(...P(...p),0,0,0,0,0,UP,rgbm(0,0,0,m))))},
     // a pitched roof over a rectangle: gable or hip, with the ridge along the longer side
-    roof({r:[u0,v0,u1,v1],z,h:H,type='gable',c,m='tile',wall,over=.45}){
+    roof({r:[u0,v0,u1,v1],z,h:H,type='gable',c,m='tile',wall,over=.45,cover}){
       const long=u1-u0>=v1-v0,[a0,a1,b0,b1]=long?[u0,u1,v0,v1]:[v0,v1,u0,u1],Q=(a,b)=>long?[a,b]:[b,a],D=(a,b,z)=>dir(...Q(a,b),z),half=(b1-b0)/2,mid=(b0+b1)/2,s=H/half,l=Math.hypot(s,1),k=col(c,m),hip=type==='hip',A0=a0-over,A1=a1+over,ra=hip?a0+half:A0,rb=hip?a1-half:A1,lo=z-over*s;
       const face=(pts,n,ax,ay)=>pts.map(([a,b,q])=>B.v(...P(...Q(a,b)),L+q,a*ax+b*ay,(q-lo)*l/s,.3,1,n,k));
       for(const e of[-1,1])quad(K,...face([[A0,mid+e*(half+over),lo],[A1,mid+e*(half+over),lo],[rb,mid,z+H],[ra,mid,z+H]],D(0,e*s/l,1/l),1,0));
       for(const[e,a,A,R]of[[-1,a0,A0,ra],[1,a1,A1,rb]])if(hip)K.push(...face([[A,mid-half-over,lo],[A,mid+half+over,lo],[R,mid,z+H]],D(e*s/l,0,1/l),0,1));
-        else K.push(...[[b0,z],[b1,z],[mid,z+H]].map(([b,q])=>B.v(...P(...Q(a,b)),L+q,b,q,0,1,D(e,0,0),col(wall))))},
+        else K.push(...[[b0,z],[b1,z],[mid,z+H]].map(([b,q])=>B.v(...P(...Q(a,b)),L+q,cover?b-b0:b,q,cover?-1:0,cover?z+H:1,D(e,0,0),cover?rgbm(...hex(wall),cover):col(wall))))},
     // a tree of the city's own kinds: 0 leaf, 1 spruce, 2 bush
     tree({at,size,kind}){const p=P(...at);wood.push([...p,size,kind+rnd(p[0]*31+p[1]*17|0)*.98])},
     // parts with their own axes, standing on the ground where they are; pad is half their size

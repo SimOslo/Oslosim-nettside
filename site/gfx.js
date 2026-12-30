@@ -144,6 +144,9 @@ void main(){
     c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.80);
     vec3 t=tx(vec2(u,v)/8.,12).rgb,nn=n;float st=tx(vec2(u/30.+seed*3.,v/14.),15).b;vec3 body=c*mix(vec3(1),t*2.,.45)*(.90+.2*st);
     float hv=smoothstep(.05,.02,px.y);if(m==1)body*=.90+.14*mix(.7,step(.2,fract(v/.2)),hv);
+    if(m==0&&dc>0){ // boards on a house a player designed: 1 standing, 2 lying one over the other. Far away the joints fade into one even tone
+      float bw=dc==1?.15:.18,q=(dc==1?u:v)/bw,pq=(dc==1?px.x:px.y)/bw,id=floor(q),f=q-id,far=smoothstep(.12,.45,pq),jo=dc==1?1.-smoothstep(.05,.05+max(pq,.04),min(f,1.-f)):1.-smoothstep(.0,.14+pq,f);
+      body=c*(.90+.2*st)*mix((.95+.10*h1(vec2(id,floor(seed*977.))))*(1.-(dc==1?.34:.42)*jo),dc==1?.94:.92,far);}
     c=body;float gls=0.;vec3 gn=n;vec3 wc=vec3(0);
     if(m==3||(m==4&&seed<.5)){ // office fronts: curtain wall, ribbon windows or deep grid
       float fl=m==4?5.2:3.7,mw=seed<.45?1.5:seed<.75?1.8:2.7;vec2 g=vec2(u/mw,(v-.2)/fl),id=floor(g),q=(g-id)*vec2(mw,fl);float D=seed<.45?.05:seed<.75?.14:.34;

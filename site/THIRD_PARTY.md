@@ -57,3 +57,12 @@ The body of the ski jumper is made from the MakeHuman base mesh (https://github.
 ## Kartverket (`kollen/assets/`)
 
 Terrain, trees, houses and land cover are made from elevation data and the topographic map of ©Kartverket, CC BY 4.0. They have been processed for the game.
+
+## Old photos (`data/old*.webp`)
+
+Shown in the newspaper of Kristiania Railways 1896 (`tycoon.js`), with the photographer's name. Made smaller and saved as WebP, otherwise unchanged. The two under CC BY-SA keep that licence.
+
+- `old1898.webp`: [Fra Holmenkolbanen. Solheim](https://commons.wikimedia.org/wiki/File:Fra_Holmenkolbanen._Solheim_-_NB_MS_G4_0562.jpg), Marthinius Skøien / National Library of Norway. Public domain.
+- `old1937.webp`: [Goldfish tram at Sagene](https://commons.wikimedia.org/wiki/File:Gullfisk_Sagene.jpg), Anders Beer Wilse / Oslo byarkiv, A-70036/Ub/0014/482. Public domain.
+- `old1952.webp`: [Holmenkollbakken, Winter Olympics 1952](https://commons.wikimedia.org/wiki/File:25461_Vinter-OL_1952_-_Holmenkollen.jpg), Robert Charles Wilse / Oslo Museum, OB.X1523. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- `old1966.webp`: [Opening of Lambertseterbanen at Jernbanetorget, 22 May 1966](https://commons.wikimedia.org/wiki/File:Jernbanetorget_%C3%A5pning_av_Lambertseterbanen_A-40209_Uba_0008_039.jpg), P. A. Røstad-Foto / Oslo byarkiv, A-40209/Uba/0008/039. [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

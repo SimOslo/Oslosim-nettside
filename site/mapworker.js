@@ -30,10 +30,14 @@ function shapes(text,roads,hedges){
   return t}
 let cv=null,c=null;
 // the piece of the map from x0 (west) and y1 (north), w x h points of the screen, k points for each metre
-function draw({x0,y1,w,h,k,L,X0,Y0}){
+function draw({x0,y1,w,h,k,L,X0,Y0,plain:E}){
   if(!cv){cv=new OffscreenCanvas(w,h);c=cv.getContext('2d')}if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);const V=[];for(const q of L){const t=TL.get(q);if(t){const[i,j]=q.split(',').map(Number);V.push([t,(X0+i*1000-x0)*k,(y1-Y0-j*1000)*k]);TL.delete(q);TL.set(q,t)}}
   const at=(f,dx=0,dy=0)=>{for(const[t,ox,oy]of V){c.setTransform(k,0,0,-k,ox+dx,oy+dy);f(t)}},px=1/k;c.lineJoin='round';c.lineCap='butt';
+  // plain: only land, water and forest, in the colours of an old map
+  if(E){for(const[,ox,oy]of V){c.setTransform(1,0,0,1,0,0);c.fillStyle=E.land;c.fillRect(Math.floor(ox),Math.floor(oy-1000*k),Math.ceil(1000*k)+1,Math.ceil(1000*k)+1)}
+    c.lineWidth=.8*px;at(t=>{for(const[f,P,z]of t.g){if(z*k<1.2)continue;c.fillStyle=c.strokeStyle=f===GC[9]?E.water:f===GC[2]?E.wood:E.land;c.fill(P,'evenodd');c.stroke(P)}});
+    at(t=>{for(const[q,P]of t.w)if((q/100|0)===5){c.strokeStyle=E.water;c.lineWidth=Math.max(q%100/10,px);c.stroke(P)}});return cv.transferToImageBitmap()}
   // the ground. A thin edge of the same colour closes the seams between the tiles
   for(const[,ox,oy]of V){c.setTransform(1,0,0,1,0,0);c.fillStyle=LAND;c.fillRect(Math.floor(ox),Math.floor(oy-1000*k),Math.ceil(1000*k)+1,Math.ceil(1000*k)+1)}
   c.lineWidth=.8*px;at(t=>{for(const[f,P,z]of t.g){if(z*k<1.2)continue;c.fillStyle=c.strokeStyle=f;c.fill(P,'evenodd');c.stroke(P)}});

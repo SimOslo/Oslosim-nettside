@@ -3,10 +3,10 @@ function SimCityOslo(X){
 const{O,S,el,card,mem,keep,tag,panel,enter,toMenu}=X,{st,pl,world,say}=O;
 const $=i=>document.getElementById(i),tr=s=>self.OSLO_LANG?.t(s)||s;
 const hyp=Math.hypot,clamp=(v,a,b)=>v<a?a:v>b?b:v;
-const{BOUNDS,ERAS,AKERSELVA,SOGNSVANNET,URBAN_BLOBS,eraForYear,mkRng,drawPine,drawCompass}=self.OSLO_ERAS;
+const{BOUNDS,ERAS,AKERSELVA,URBAN_BLOBS,eraForYear,mkRng,drawPine,drawCompass}=self.OSLO_ERAS;
 
 const ENTRY={x:-915,y:225}; // Oslo Rådhus (City Hall)
-const SAVE_KEY='oslo-simcity-save-v1';
+const SAVE_KEY='oslo-simcity-save-v1',ZMAX=.9; // points for each metre at the closest
 
 // Grid aligned to shared OSLO_ERAS.BOUNDS (57 x 68 cells at 200 m)
 const GW=57,GH=68,CS=200,N=GW*GH;
@@ -293,7 +293,7 @@ function buildGeo(){
       const wx=wxOf(gx),k=idx(gx,gy),h=hg([wx,wy]);
       elev[k]=h;
       const rd=distToRiver(wx,wy);riverDist[k]=rd;
-      const inLake=((wx-SOGNSVANNET.x)/SOGNSVANNET.rx)**2+((wy-SOGNSVANNET.y)/SOGNSVANNET.ry)**2<=1.0;
+      const inLake=self.OSLO_ERAS.isWet(wx,wy,CS); // the lakes of the city map
       if(h<=1.5){waterKind[k]=1;fjordDist[k]=0;q.push(k)}
       else if(rd<=130||inLake){waterKind[k]=2}
       if(waterKind[k]===0&&h>=55&&h<=270){
@@ -428,6 +428,9 @@ function readSaveMeta(){
   try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return null;const s=JSON.parse(raw);return s&&s.v===1&&s.grid?{year:s.year,pop:s.pop||0}:null}catch(e){return null}}
 function hasSave(){return!!readSaveMeta()}
 
+// cities saved when the river was drawn elsewhere: a road over water is a bridge, and no other road
+function fixBridges(){const g=G.grid;for(let k=0;k<N;k++)if(g.type[k]===T_ROAD)g.flags[k]=GEO.waterKind[k]===2?g.flags[k]|BIT_BRIDGE:g.flags[k]&~BIT_BRIDGE}
+
 function loadGame(){
   try{
     const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
@@ -447,15 +450,14 @@ function loadGame(){
     G.hist=(sv.hist||[]).slice();G.newsLog=(sv.newsLog||[]).slice();
     G.warnDebt=!!sv.warnDebt;G.ended=false;G.alert=null;G.alertT=0;G.modal=null;
     G.speed=1;G.prevSpeed=1;G.inspIdx=-1;G.popups=[];
-    G.panX=sv.panX??-550;G.panY=sv.panY??650;G.zoom=clamp(sv.zoom||0.14,0.045,0.48);
+    G.panX=sv.panX??-550;G.panY=sv.panY??650;G.zoom=clamp(sv.zoom||0.14,0.045,ZMAX);
     const g=mkGrid();
     g.type.set(b64ToU8(sv.grid.type));g.lvl.set(b64ToU8(sv.grid.lvl));g.flags.set(b64ToU8(sv.grid.flags));
     g.pop.set(b64ToU16(sv.grid.pop,N));g.fire.set(b64ToU8(sv.grid.fire));g.flood.set(b64ToU8(sv.grid.flood));
     g.dmg.set(b64ToU8(sv.grid.dmg));g.age.set(b64ToU16(sv.grid.age,N));
     G.grid=g;
     if(G.snowYrs>0&&!G.snow.length)initSnowFlakes();
-    self.OSLO_ERAS.getTerrain(world,curEraIdx());
-    recalcCity();rebuildCars();return true;
+    fixBridges();recalcCity();rebuildCars();return true;
   }catch(e){return false}}
 
 function saveBest(){
@@ -571,7 +573,7 @@ function decodeCityCode(str){
     const misc=raw[27];
     const autoDisasters=!!(misc&1),olympicWon=!!(misc&2),olympicYrs=(misc>>2)&7;
     const snowYrs=raw[28]/10,blackoutYrs=raw[29]/10,floodYrs=raw[30]/10;
-    const panX=clamp(dv.getInt16(31,true),BOUNDS.x0,BOUNDS.x1),panY=clamp(dv.getInt16(33,true),BOUNDS.y0,BOUNDS.y1),zoom=clamp(dv.getUint16(35,true)/1000,0.045,0.48);
+    const panX=clamp(dv.getInt16(31,true),BOUNDS.x0,BOUNDS.x1),panY=clamp(dv.getInt16(33,true),BOUNDS.y0,BOUNDS.y1),zoom=clamp(dv.getUint16(35,true)/1000,0.045,ZMAX);
     const recCount=dv.getUint16(37,true);
     const g=mkGrid(),end=raw.length-2;
     let p=39,prevK=-1;
@@ -613,8 +615,7 @@ function importCityCode(str){
   G.grid=s.grid;
   G.yrLog=blankYr();G.lastLog=blankYr();G.newsLog=[];G.popups=[];G.inspIdx=-1;G.modal=null;
   G.alert=null;G.alertT=0;G.ended=false;G.warnDebt=G.cash<-50000;G.speed=1;G.prevSpeed=1;G.accT=0;G.badgePol=0;
-  self.OSLO_ERAS.getTerrain(world,curEraIdx());
-  recalcCity();rebuildCars();
+  fixBridges();recalcCity();rebuildCars();
   G.hist=[{y:G.year,pop:G.pop,cash:G.cash,val:G.avgVal,app:G.approval}];
   saveGame(true);
   return{ok:true,year:G.year,pop:G.pop,scenario:G.scenario}}
@@ -763,8 +764,6 @@ function initCity(startYear=1900,diff='normal'){
     G.grid.type[idx(sx-2,sy)]=T_TSTATION;G.grid.flags[idx(sx-2,sy)]|=BIT_METRO|BIT_PIPE;
     seedTile(sx-3,sy-1,T_PARK,0);
   }
-
-  self.OSLO_ERAS.getTerrain(world,curEraIdx());
   recalcCity();
   G.hist=[{y:startYear,pop:G.pop,cash:G.cash,val:G.avgVal,app:G.approval}];
   rebuildCars();
@@ -1497,26 +1496,17 @@ function drawBuilding(ctx,k,gx,gy,sx,sy,sz,ei,anyFire){
 function drawMap(){
   const cv=G.cv,ctx=G.ctx;if(!cv||!ctx)return;
   buildGeo();
-  const W=cv.W,H=cv.H,ei=curEraIdx(),E=ERAS[ei],terr=self.OSLO_ERAS.getTerrain(world,ei);
-  ctx.fillStyle=E.bg;ctx.fillRect(0,0,W,H);
-  // 1. Shared Oslo era terrain canvas
-  if(terr){
-    const[x0,y1]=w2s(BOUNDS.x0,BOUNDS.y1),[x1,y0]=w2s(BOUNDS.x1,BOUNDS.y0);
-    ctx.imageSmoothingEnabled=true;
-    ctx.drawImage(terr,x0,y1,x1-x0,y0-y1)}
-  // 2. Sognsvannet & Akerselva (swells blue during Flood!)
-  {const[lx,ly]=w2s(SOGNSVANNET.x,SOGNSVANNET.y);
-    ctx.fillStyle=E.river;ctx.strokeStyle=E.edge;ctx.lineWidth=1.4;
-    ctx.beginPath();ctx.ellipse(lx,ly,SOGNSVANNET.rx*G.zoom,SOGNSVANNET.ry*G.zoom,0.25,0,Math.PI*2);ctx.fill();ctx.stroke()}
-  ctx.save();
-  const floodW=G.floodYrs>0?1.85:1.0;
-  ctx.strokeStyle=G.floodYrs>0?'#1565c0':E.edge;ctx.lineWidth=Math.max(3,5.5*G.zoom/0.09*floodW);ctx.lineCap='round';ctx.lineJoin='round';
-  ctx.beginPath();AKERSELVA.forEach(([x,y],i)=>{const[sx,sy]=w2s(x,y);i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy)});ctx.stroke();
-  ctx.strokeStyle=G.floodYrs>0?'#4fc3f7':E.river;ctx.lineWidth=Math.max(1.8,3.6*G.zoom/0.09*floodW);ctx.stroke();ctx.restore();
-  // 3. Nordmarka / hillside pines (shared trees)
+  const W=cv.W,H=cv.H,ei=curEraIdx(),E=ERAS[ei],OE=self.OSLO_ERAS,Cm=self.OSLO.Cm;
+  // 1. The ground, hills and names of the city map in the colours of the era, without the streets of today: here the player builds the city. The river swells blue during Flood!
+  OE.drawGround(ctx,G,world,ei,{key:G.floodYrs>0,paint:(c,X,Y,s)=>{
+    OE.drawRiver(c,X,Y,s,E,G.floodYrs>0);
+    const used=[],n=ei===0?'KRISTIANIAFJORDEN':'OSLOFJORDEN';c.font=`italic 700 16px ${E.font}`;c.textAlign='center';c.textBaseline='middle';const w=c.measureText(n).width;
+    c.fillStyle=ei===0?'rgba(232,220,192,.85)':'rgba(255,255,255,.88)';c.fillText(n,X(-1850),Y(-2500));used.push([X(-1850)-w/2,Y(-2500)-11,w,22]);
+    Cm.areas(c,X,Y,s,W,H,used,true,used,E);Cm.areas(c,X,Y,s,W,H,used,false,null,E)}});
+  // 2. Hillside pines, where nothing is built
   if(G.zoom>0.05){
-    const trees=self.OSLO_ERAS.sampleHeights(world).trees||[];
-    const tSz=clamp(4.2*(G.zoom/0.09),2.2,6.5);
+    const trees=OE.getTrees(world);
+    const tSz=clamp(4.2*(G.zoom/0.09),2.2,9);
     for(const t of trees){
       if(ei>t.e+1)continue;
       const gx=gxOf(t.x),gy=gyOf(t.y);
@@ -1642,20 +1632,8 @@ function drawMap(){
       const[sx,sy]=w2s(x,y);if(sx<-10||sy<-10||sx>W+10||sy>H+10)continue;
       ctx.fillStyle=c.col;ctx.fillRect(sx-2,sy-1.5,4,3)}}
 
-  // 9. Landmark nameplates & subtle Oslo district/geographic labels
+  // 9. Landmark nameplates
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
-  const geo=(txt,x,y,fSz,col,italic=false)=>{
-    const[sx,sy]=w2s(x,y);if(sx<-100||sy<-40||sx>W+100||sy>H+40)return;
-    ctx.font=`${italic?'italic ':''}700 ${fSz}px ${E.font}`;ctx.fillStyle=col;ctx.fillText(txt,sx,sy)};
-  const wCol=ei===0?'rgba(232,220,192,.82)':'rgba(255,255,255,.82)';
-  const lCol=ei<=1?'rgba(58,42,24,.56)':'rgba(40,56,70,.56)';
-  geo(ei===0?'KRISTIANIAFJORDEN':'OSLOFJORDEN',-1850,-2300,15,wCol,true);
-  geo('NORDMARKA',-2900,7200,14,lCol,true);
-  geo('Akerselva',660,2600,11,E.edge,true);
-  if(G.zoom>0.075){
-    const dCol=ei<=1?'rgba(66,46,26,.46)':'rgba(30,41,59,.42)';
-    for(const[nm,dx,dy]of[['Frogner',-1900,1080],['Grünerløkka',580,1420],['Majorstuen',-1960,2240],['Bjørvika',380,-340],['Helsfyr',2850,320],['Holmenkollen',-4650,5850],['Lambertseter',3900,-4450],['Bygdøy',-3150,-850],['Ekeberg',580,-1380]]){
-      geo(nm,dx,dy,10.5,dCol,false)}}
   // Landmark badges
   if(G.zoom>0.06){
     for(let k=0;k<N;k++)if(g.type[k]===T_LANDMARK){
@@ -1845,7 +1823,7 @@ function ensureUI(){
   const cart=el('button','');cart.id='simCartouche';cart.type='button';
   cart.title=tr('Click to see other map eras (Auto / 1896 / 1925 / 1960 / 1995)');
   cart.style.cssText='position:absolute;left:12px;top:12px;text-align:left;padding:6px 10px;border-radius:4px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);line-height:1.15;z-index:3';
-  cart.onclick=()=>{const cur=curEraIdx(),nxt=(cur+1)%4,base=eraForYear(G.year);G.eraPin=nxt===base?-1:nxt;self.OSLO_ERAS.getTerrain(world,curEraIdx());renderHud();drawMap()};
+  cart.onclick=()=>{const cur=curEraIdx(),nxt=(cur+1)%4,base=eraForYear(G.year);G.eraPin=nxt===base?-1:nxt;renderHud();drawMap()};
 
   // Overlay chips (cleanly below cartouche)
   const ovBar=el('div','');ovBar.id='simOvBar';
@@ -1859,7 +1837,7 @@ function ensureUI(){
 
   // Zoom controls (top-right)
   const zc=el('div','');zc.style.cssText='position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:4px;z-index:3';
-  for(const[lbl,fn,tt]of[['+',()=>{G.zoom=clamp(G.zoom*1.28,0.045,0.48);drawMap()},tr('Zoom in')],['−',()=>{G.zoom=clamp(G.zoom/1.28,0.045,0.48);drawMap()},tr('Zoom out')],['⌖',fitView,tr('Center map')]]){
+  for(const[lbl,fn,tt]of[['+',()=>{G.zoom=clamp(G.zoom*1.28,0.045,ZMAX);drawMap()},tr('Zoom in')],['−',()=>{G.zoom=clamp(G.zoom/1.28,0.045,ZMAX);drawMap()},tr('Zoom out')],['⌖',fitView,tr('Center map')]]){
     const b=el('button','sec',lbl);b.type='button';b.title=tt;b.style.cssText='padding:0;font-size:16px;background:rgba(20,28,36,.86);border-color:#5d9ac8';
     b.onclick=fn;zc.append(b)}
 
@@ -1923,7 +1901,7 @@ function ensureUI(){
     if(G.pointers.has(e.pointerId))G.pointers.set(e.pointerId,[sx,sy]);
     if(G.pointers.size===2){
       const[a,b]=[...G.pointers.values()],d=hyp(a[0]-b[0],a[1]-b[1]);
-      if(G.pinchD>10)G.zoom=clamp(G.zoom*(d/G.pinchD),0.045,0.48);
+      if(G.pinchD>10)G.zoom=clamp(G.zoom*(d/G.pinchD),0.045,ZMAX);
       G.pinchD=d;return}
     if(G.drag){
       const dx=sx-G.drag.sx,dy=sy-G.drag.sy;
@@ -1947,7 +1925,7 @@ function ensureUI(){
     const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
     const[wxB,wyB]=s2w(sx,sy);
     const f=e.deltaY<0?1.15:1/1.15;
-    G.zoom=clamp(G.zoom*f,0.045,0.48);
+    G.zoom=clamp(G.zoom*f,0.045,ZMAX);
     const[wxA,wyA]=s2w(sx,sy);
     G.panX+=wxB-wxA;G.panY+=wyB-wyA;
     drawMap()},{passive:false})}
@@ -2369,8 +2347,8 @@ const key=k=>{
   if(k==='ArrowRight'||k==='KeyD'){G.panX+=pan;return true}
   if(k==='ArrowUp'||k==='KeyW'){G.panY+=pan;return true}
   if(k==='ArrowDown'||k==='KeyS'){G.panY-=pan;return true}
-  if(k==='Equal'||k==='NumpadAdd'){G.zoom=clamp(G.zoom*1.2,0.045,0.48);return true}
-  if(k==='Minus'||k==='NumpadSubtract'){G.zoom=clamp(G.zoom/1.2,0.045,0.48);return true}
+  if(k==='Equal'||k==='NumpadAdd'){G.zoom=clamp(G.zoom*1.2,0.045,ZMAX);return true}
+  if(k==='Minus'||k==='NumpadSubtract'){G.zoom=clamp(G.zoom/1.2,0.045,ZMAX);return true}
   return false};
 
 if($('bSimCity'))$('bSimCity').onclick=e=>{e.currentTarget.blur();menu()};

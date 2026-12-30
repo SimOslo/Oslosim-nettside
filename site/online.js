@@ -1,7 +1,7 @@
 // Shared records on the open website. Offers the game the same three doors as Claude does (db, user, room),
 // backed by the small server in server/. Without an address here, or without contact, results stay in this browser.
 (()=>{
-const HOST=self.OSLO_HOST||'hus.oslosim.no';if(!HOST||self.claude?.use||!self.WebSocket)return;
+const HOST=self.OSLO_HOST??'hus.oslosim.no';if(!HOST||self.claude?.use||!self.WebSocket)return;
 let key='';try{key=localStorage.getItem('oslo-key')||'';if(!/^[0-9a-f]{32}$/.test(key)){key=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('oslo-key',key)}}catch(e){return}
 let ws=null,id='',board=null,wait=1000,last=null,q=0,beat=0,met,live=false,lent=false;
 const first=new Promise(r=>met=r),subs=[],asks=new Map(),psubs=[],peers=new Map(),state={};let pt=0,pTimer=0;

@@ -60,8 +60,14 @@ const fanfare=()=>{wake();for(const[f,w,d]of[[523.25,0,.14],[659.25,.12,.14],[78
 const mg=()=>{wake();burst(.045,1650,1.3,.13,'bandpass');tone(165,.04,.09,'sawtooth',0,-90)};
 const siren40=()=>{wake();tone(320,.9,.055,'triangle',0,220);tone(540,.9,.05,'triangle',.88,-220)};
 const indy=()=>{wake();for(const[f,w,d]of[[329.63,0,.14],[349.23,.16,.10],[392,.28,.12],[523.25,.42,.38],[587.33,.84,.24]]){tone(f,d,.075,'sawtooth',w);tone(f*2,d*.8,.025,'triangle',w)}};
+const radio=()=>{wake();burst(.05,2150,2.4,.07,'bandpass');tone(1220,.045,.045,'square',.018);tone(1620,.055,.045,'square',.07);burst(.035,1900,2,.045,'bandpass',.13)};
+const busted=()=>{wake();for(const[f,w,d]of[[220,0,.26],[207.65,.22,.28],[174.61,.46,.55]]){tone(f,d,.11,'sawtooth',w,-6);tone(f*.5,d,.09,'triangle',w)}};
+const noirWin=()=>{wake();for(const[f,w,d]of[[220,0,.16],[261.63,.14,.16],[329.63,.28,.18],[440,.44,.48]]){tone(f,d,.09,'triangle',w);tone(f*.5,d,.065,'sawtooth',w)}};
+const omar=(m=1)=>{wake();const v=clamp(m,.2,1);for(const[f,w,d,s]of[[783.99,0,.26,18],[1046.5,.30,.24,0],[1046.5,.58,.24,0],[1046.5,.86,.28,-12],[1174.66,1.20,.26,14],[1318.51,1.50,.52,-22]]){tone(f,d,.058*v,'sine',w,s);burst(d*.75,f,15,.011*v,'bandpass',w+.01);tone(f,d*.85,.017*v,'sine',w+.19,s)}};
 
-let stepN=0,swimN=0,clickT=0,varT=0,chopT=0,bellT=0,gullT=5,chT=14,animT=7,sirT=0,sirHi=false,lastCnt='',lastMode='',lastRide=null,lastDone=0,lastJobs=0,lastFires=0,lastPen=0,wasWet=false,wasSwim=false,lastSh=0;
+let stepN=0,swimN=0,clickT=0,varT=0,chopT=0,nChopT=0,nBassT=0,nBassI=0,nFmT=0,nFmI=0,bellT=0,gullT=5,chT=14,animT=7,sirT=0,sirHi=false,lastCnt='',lastMode='',lastRide=null,lastDone=0,lastJobs=0,lastFires=0,lastPen=0,wasWet=false,wasSwim=false,lastSh=0;
+const FM_B=[55,55,55,82.41,43.65,43.65,43.65,65.41,73.42,73.42,73.42,55,41.2,41.2,49,52],
+  FM_M=[220,0,261.63,329.63,392,0,329.63,261.63,174.61,0,261.63,349.23,440,0,349.23,261.63,293.66,0,349.23,440,523.25,0,440,349.23,164.81,0,246.94,329.63,392,329.63,293.66,246.94];
 function tick(dt,O){
   ui();if(!ctx||!on||ctx.state!=='running'||!O?.pl)return;
   const{st,pl,city,world,inp}=O,R=self.OSLO_RACE,S=R?.S,t=ctx.currentTime;
@@ -83,8 +89,33 @@ function tick(dt,O){
   else if(R?.He?.on){const r=R.He.G.rot;hg=.05*r;hf=38+14*r;lp=210;if((chopT-=dt)<=0&&r>.2){chopT=.085/r;burst(.06,120,.9,.11*r,'lowpass')}}
   else if(R?.Sp?.flying?.()&&R.Sp.G.phase!=='brief'&&R.Sp.G.phase!=='trans'&&R.Sp.G.phase!=='done'){const r=clamp((R.Sp.G.v||0)/58,.25,1.15);hg=.042*r;hf=48+34*r;lp=220+160*r;ht='sawtooth';if((chopT-=dt)<=0){chopT=.065/Math.max(.4,r);burst(.04,135,1.1,.055*r,'lowpass')}}
   if(hum.type!==ht)hum.type=ht;hum.frequency.setTargetAtTime(hf,t,.07);humF.frequency.setTargetAtTime(lp,t,.08);humG.gain.setTargetAtTime(hg,t,.07);
-  // distinct Norwegian hi-lo sirens for ambulance, fire engine and police patrol car
-  if(city.siren&&(pl.car?.amb||pl.car?.police)&&v>4.5&&!st.hold){const pol=!!pl.car.police;if((sirT-=dt)<=0){sirT=pol?.38:.46;sirHi=!sirHi;tone(pol?(sirHi?920:690):(sirHi?880:660),pol?.36:.44,pl.tun?.018:.028,pol?'sawtooth':'triangle')}}else sirT=0;
+  // distinct Norwegian hi-lo sirens for ambulance, fire engine, police patrol car, and pursuing Oslo Noir units
+  const na=O.noirAudio;
+  if(city.siren&&(pl.car?.amb||pl.car?.police)&&v>4.5&&!st.hold){const pol=!!pl.car.police;if((sirT-=dt)<=0){sirT=pol?.38:.46;sirHi=!sirHi;tone(pol?(sirHi?920:690):(sirHi?880:660),pol?.36:.44,pl.tun?.018:.028,pol?'sawtooth':'triangle')}}
+  else if(na&&na.siren<190&&!st.hold){const k=clamp(1-na.siren/190,.08,1);if((sirT-=dt)<=0){sirT=.37;sirHi=!sirHi;tone((sirHi?925:695)+na.doppler,0.35,(under?.014:.026)*k,'sawtooth')}}else sirT=0;
+  if(na&&na.heli<180&&!under&&!st.hold&&(nChopT-=dt)<=0){const k=clamp(1-na.heli/180,.15,1);nChopT=.082;burst(.055,118,.95,.075*k,'lowpass')}
+  if(na&&na.stars>=3&&!st.hold&&(nBassT-=dt)<=0){nBassT=na.stars>=5?.24:.32;const F=[55,55,65.41,55,73.42,65.41,55,49][nBassI++&7];tone(F,nBassT*.85,.028+na.stars*.004,'sawtooth',0,-2)}
+  // Oslo Noir in-vehicle Night FM (1: Oslo Darkwave, 2: Fjord Ambient, 3: Tunnel Electro; 4 is Skravleklassen podcast stream)
+  const fmCh=na?.fm|0;
+  if(fmCh>=1&&fmCh<=3&&!st.hold&&(nFmT-=dt)<=0){
+    const i=nFmI++&31,m=under?.78:1;
+    if(fmCh===1){
+      nFmT=.32;const mf=FM_M[i];
+      if(na.stars<3&&!(i&1))tone(FM_B[i>>1],.29,.028*m,'triangle',0,-1);
+      if(mf){tone(mf,.34,.022*m,'triangle');tone(mf*.5,.28,.012*m,'sine',.01)}
+      if(!(i&7))tone(FM_B[i>>1]*4,.95,.011*m,'sine',.02);
+    }else if(fmCh===2){
+      nFmT=.62;const root=[110,110,87.31,87.31,130.81,130.81,98,82.41][(i>>1)&7];
+      if(na.stars<3&&!(i&1))tone(root*.5,1.15,.026*m,'sine');
+      tone(root*2,1.1,.018*m,'sine');tone(root*3,1.05,.013*m,'triangle',.04);
+      if(i&1)tone(root*[4,4.5,6,5][(i>>2)&3],.85,.011*m,'sine',.08);
+    }else{
+      nFmT=.238;const eb=[55,110,55,110,65.41,130.81,49,98][i&7],ld=[220,0,330,220,261.63,0,293.66,196][i&7];
+      if(na.stars<3)tone(eb,.19,.027*m,'sawtooth',0,-3);
+      if(ld)tone(ld,.16,.017*m,'square',.01);
+      if(i&1)burst(.022,5200,2.2,.011*m,'highpass');
+    }
+  }
   // footsteps, swimming strokes, and bicycle freewheel clicks
   if(pl.swim&&v>.2){const k=Math.floor(pl.ph/Math.PI);if(k!==swimN){swimN=k;burst(.16,640,1.1,.052)}}
   else if(!pl.car&&!ride&&!air&&!st.hold&&v>.45&&pl.z<.35&&!pl.hurt){const k=Math.floor(pl.ph/Math.PI);if(k!==stepN){stepN=k;
@@ -119,4 +150,4 @@ function tick(dt,O){
   if(pl.shake>lastSh+.22){burst(.14,140,.8,Math.min(.18,pl.shake*.16),'lowpass');tone(85,.12,.1,'triangle',0,-35)}lastSh=pl.shake;
   if((!!pl.wet&&!wasWet)||(pl.swim&&!wasSwim)){burst(.32,720,1.1,.14);burst(.45,280,.8,.12,'lowpass',.05)}wasWet=!!pl.wet;wasSwim=!!pl.swim;
 }
-const api={tick,toggle,hush,ui,bell,horn,gull,bark,moose,church,tap,plop,boing,magic,nope,cheer,paddle,whoosh,crack,safe,buzz,slap,gun,boom,swish,grind,whistle,fanfare,mg,siren40,indy,get on(){return on}};if(typeof self!=='undefined')self.Sound=api;return api})();
+const api={tick,toggle,hush,ui,bell,horn,gull,bark,moose,church,tap,plop,boing,magic,nope,cheer,paddle,whoosh,crack,safe,buzz,slap,gun,boom,swish,grind,whistle,fanfare,mg,siren40,indy,radio,busted,noirWin,omar,get on(){return on}};if(typeof self!=='undefined')self.Sound=api;return api})();
