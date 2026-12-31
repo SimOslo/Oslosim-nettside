@@ -18,8 +18,8 @@ const BOATS=[
   {id:'rb2',n:'Rådhusbryggene',kind:'kayak',x:-1028,y:12,a:-1.55,c:[.18,.78,.86],vx:0,vy:0,om:0,wake:0},
   {id:'li1',n:'Lindøya',kind:'kayak',x:-2150,y:-1850,a:1.1,c:[.96,.72,.12],vx:0,vy:0,om:0,wake:0},
   {id:'gr1',n:'Gressholmen',kind:'boat',x:-1560,y:-2580,a:1.4,c:[.22,.46,.82],vx:0,vy:0,om:0,wake:0}];
-const BOAT_HOME=BOATS.map(b=>({x:b.x,y:b.y,a:b.a}));
-function resetBoats(){BOATS.forEach((b,i)=>Object.assign(b,BOAT_HOME[i],{vx:0,vy:0,om:0,wake:0}))}
+const BOAT_HOME=BOATS.map(b=>({x:b.x,y:b.y,a:b.a,c:b.c.slice()}));
+function resetBoats(){BOATS.forEach((b,i)=>Object.assign(b,BOAT_HOME[i],{c:BOAT_HOME[i].c.slice(),vx:0,vy:0,om:0,wake:0,maxV:0,acc:0}))}
 // The fjord race starts where the first boat is moored. A boat can only move on water (world.mat 9), so every mooring and buoy must lie there
 const FLOAT=.55; // the surface lies this far above the bottom that heights are measured from
 const START=[BOATS[0].x,BOATS[0].y,BOATS[0].a];
@@ -109,7 +109,7 @@ function use(){
 
 function step(dt){
   if(boat){
-    const kay=boat.kind==='kayak',[gas,turn]=drive(boat.a),maxV=kay?6.2:11.5,acc=kay?3.8:6.5;
+    const kay=boat.kind==='kayak',[gas,turn]=drive(boat.a),maxV=kay?6.2:(boat.maxV||11.5),acc=kay?3.8:(boat.acc||6.5);
     boat.om+=(turn*(kay?1.7:1.25)-boat.om)*Math.min(1,dt*5);boat.a+=boat.om*dt;
     const ca=Math.cos(boat.a),sa=Math.sin(boat.a);
     let vf=boat.vx*ca+boat.vy*sa,vl=-boat.vx*sa+boat.vy*ca;

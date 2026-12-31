@@ -22,7 +22,7 @@ function osloSky(mode,winter,now=new Date(),wx=winter?3:0){
   if(mode===0)return overcast(winter?{...LIGHTS[0],sun,sunC:[2.85,2.46,2.04],sky:[.76,.86,1.04],gnd:[.34,.33,.32],exp:.65}:{...LIGHTS[0],sun});
   if(mode===1)return overcast(winter?{...LIGHTS[1],sun,night:.34,exp:.86}:{...LIGHTS[1],sun,night:.24});
   const mk=.75+.5*(mi.fraction??.5),N={...LIGHTS[2],sun,sunC:LIGHTS[2].sunC.map(v=>v*mk)};
-  if(mode===2)return overcast(self.OSLO_NOIR?{...N,sky:[.055,.08,.16],gnd:[.032,.038,.058],night:1,exp:1.46,bloom:1.45,grade:[.92,.97,1.14]}:winter?N:{...N,sky:[.14,.175,.28],gnd:[.07,.075,.105],night:.88,exp:1.28});
+  if(mode===2)return overcast(self.OSLO_NOIR?(self.OSLO_VICE?{...N,sun:azAlt(305,8,6),sunC:[.85,.24,.58],sky:[.16,.065,.24],gnd:[.045,.065,.10],night:.92,exp:1.48,bloom:1.18,grade:[1.12,.94,1.16]}:{...N,sky:[.055,.08,.16],gnd:[.032,.038,.058],night:1,exp:1.46,bloom:1.45,grade:[.92,.97,1.14]}):winter?N:{...N,sky:[.14,.175,.28],gnd:[.07,.075,.105],night:.88,exp:1.28});
   const dayT=clamp((al-4)/20,0,1),nt=clamp((-al+1.5)/8.5,0,1),wD=dayT,wN=nt*(1-dayT),wE=Math.max(0,1-wD-wN),S=wD+wE+wN||1,f=k=>mix(mix(N[k],LIGHTS[1][k],(wE+wD)/S),LIGHTS[0][k],wD/(wE+wD||1));
   return overcast({n:'Live sun',sun,sunC:f('sunC'),sky:f('sky'),gnd:f('gnd'),night:nt,exp:f('exp'),bloom:f('bloom'),grade:f('grade'),alt:al})}
 const SKEY=self.OSLO_NOIR?'oslonoir-view':'oslo-simulator';

@@ -102,9 +102,9 @@ function tick(dt,O){
   else if(na&&na.siren<190&&!st.hold){const k=clamp(1-na.siren/190,.08,1);if((sirT-=dt)<=0){sirT=.37;sirHi=!sirHi;tone((sirHi?925:695)+na.doppler,0.35,(under?.014:.026)*k*cabM,'sawtooth')}}else sirT=0;
   if(na&&na.heli<180&&!under&&!st.hold&&(nChopT-=dt)<=0){const k=clamp(1-na.heli/180,.15,1);nChopT=.082;burst(.055,118,.95,.075*k*cabM,'lowpass')}
   if(na&&na.stars>=3&&!st.hold&&(nBassT-=dt)<=0){nBassT=na.stars>=5?.24:.32;const F=[55,55,65.41,55,73.42,65.41,55,49][nBassI++&7];tone(F,nBassT*.85,.028+na.stars*.004,'sawtooth',0,-2)}
-  // Oslo Noir in-vehicle Night FM (1: Oslo Darkwave, 2: Fjord Ambient, 3: Tunnel Electro; 4 is Skravleklassen podcast stream)
+  // Oslo Noir in-vehicle Night FM (1: Oslo Darkwave, 2: Fjord Ambient, 3: Tunnel Electro, 7: Oslo Vice ’86 synthwave; 4-6 are audio streams)
   const fmCh=na?.fm|0;
-  if(fmCh>=1&&fmCh<=3&&!st.hold){
+  if((fmCh>=1&&fmCh<=3||fmCh===7)&&!st.hold){
     if(fmCh!==lastFmCh){nFmT=0;lastFmCh=fmCh}
     fmOut.gain.setTargetAtTime(1,t,.02);
     if((nFmT-=dt)<=0){
@@ -119,11 +119,18 @@ function tick(dt,O){
         if(na.stars<3&&!(i&1))tone(root*.5,1.15,.026*m,'sine',0,0,fmOut);
         tone(root*2,1.1,.018*m,'sine',0,0,fmOut);tone(root*3,1.05,.013*m,'triangle',.04,0,fmOut);
         if(i&1)tone(root*[4,4.5,6,5][(i>>2)&3],.85,.011*m,'sine',.08,0,fmOut);
-      }else{
+      }else if(fmCh===3){
         nFmT=.238;const eb=[55,110,55,110,65.41,130.81,49,98][i&7],ld=[220,0,330,220,261.63,0,293.66,196][i&7];
         if(na.stars<3)tone(eb,.19,.027*m,'sawtooth',0,-3,fmOut);
         if(ld)tone(ld,.16,.017*m,'square',.01,0,fmOut);
         if(i&1)burst(.022,5200,2.2,.011*m,'highpass',0,fmOut);
+      }else{
+        nFmT=.145;const ch=(i>>3)&3,bs=[73.42,58.27,65.41,55][ch],arp=[[293.66,349.23,440,523.25],[233.08,293.66,349.23,440],[261.63,329.63,392,523.25],[220,261.63,329.63,392]][ch][i&3];
+        if(na.stars<3&&!(i&1))tone(bs*(i&2?2:1),.13,.028*m,'sawtooth',0,-2,fmOut);
+        tone(arp,.13,.017*m,'triangle',0,4,fmOut);tone(arp*.5,.11,.010*m,'sawtooth',.01,-4,fmOut);
+        if(!(i&3))tone(58,.09,.026*m,'sine',0,-18,fmOut);
+        if((i&7)===4){tone(185,.09,.022*m,'triangle',0,-5,fmOut);burst(.13,1350,.85,.022*m,'bandpass',0,fmOut)}
+        else if(i&1)burst(.018,6200,2.4,.009*m,'highpass',0,fmOut);
       }
     }
   }else if(lastFmCh){lastFmCh=0;fmOut.gain.setTargetAtTime(0,t,.02)}
