@@ -99,7 +99,7 @@ body:has(#hud:not([hidden])) #leave{display:none}
 #bal::before{content:"";position:absolute;left:0;right:0;top:41%;height:18%;background:rgba(80,214,132,.75)}#bal i{position:absolute;left:-9px;right:-9px;height:7px;margin-top:-3.5px;background:#fff;top:50%;box-shadow:0 0 0 2px rgba(8,20,38,.6)}#bal span{position:absolute;left:50%;transform:translateX(-50%);font-weight:700;font-size:14px;white-space:nowrap;text-shadow:0 1px 6px #000}#bal span:first-of-type{top:-26px}#bal span:last-of-type{bottom:-26px}
 #tools{position:absolute;right:clamp(10px,2vw,28px);top:clamp(10px,2vw,28px);display:flex;gap:6px;pointer-events:auto}
 #tools button{border:0;background:rgba(8,20,38,.66);padding:0 13px;height:44px;font-weight:600;font-size:15px;cursor:pointer}#tools button:hover{background:rgba(8,20,38,.9)}
-@media(max-width:900px){#tools{top:calc(clamp(10px,2vw,28px) + 58px);left:clamp(10px,2vw,28px);right:auto}#tools button{padding:0 11px;font-size:14px}#beat{margin-top:58px}}
+@media(max-width:900px){.strap{flex-wrap:wrap}#tools{position:static;margin-top:8px;flex-wrap:wrap}#tools button{padding:0 11px;font-size:14px;height:40px}}
 @media(max-width:700px){.strap b{font-size:26px;min-width:42px;padding:8px 10px 6px}.strap .nm,.strap .nat{font-size:22px;padding:10px 9px 6px}.strap .nat{padding-left:0}.strap .rest{font-size:14px;gap:9px;padding:0 9px}#hint{font-size:15px;width:max-content}#msg{white-space:normal;width:calc(100vw - 20px)}}
 </style>
 <div id="hud" hidden>

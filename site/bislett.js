@@ -93,7 +93,7 @@ const setHash=h=>{try{self.OSLO_RETRO?OSLO_RETRO.setHash(h):history.replaceState
 // ---- Hub menu & Pentathlon
 function menu(){
   if(!st.ready)return;
-  G.tour=false;G.tourIdx=0;G.tourScores=[];G.fx=[];G.actHeld=false;G.spaceHeld=false;
+  clearTimeout(cdT);cdT=0;G.tour=false;G.tourIdx=0;G.tourScores=[];G.fx=[];G.actHeld=false;G.spaceHeld=false;
   setHash('bislett');ensureSummer();S.mode='bgmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
   enter();document.body.classList.remove('race');panel(null);st.hold=true;pl.reset();
   const p=biW(0,-12),fl=biFloor();pl.x=p.x;pl.y=p.y;pl.z=grassZ(p.x,p.y,fl);pl.jump=true;
@@ -148,7 +148,7 @@ function brief(ev){
 
 function startEvent(ev){
   if(!st.ready)return;
-  card(null);G.ev=ev;G.fx=[];G.actHeld=false;G.spaceHeld=false;G.lastMsg='';G.msgT=0;
+  clearTimeout(cdT);cdT=0;card(null);G.ev=ev;G.fx=[];G.actHeld=false;G.spaceHeld=false;G.lastMsg='';G.msgT=0;
   G.t=0;G.pts=0;G.cd=0;G.cdPrev='';G.lastStride='';G.stumbleT=0;G.z=0;G.vu=0;G.vz=0;
   ensureSummer();S.mode='bgplay';st.hold=true;pl.reset();
   const fl=biFloor();
@@ -229,7 +229,7 @@ function finishEvent(pts,mark,summary){
     if(G.tour){
       const nx=el('button','pri',tr('Next event')+': '+tr(INFO[EVENTS[G.tourIdx+1]].n));
       nx.onclick=()=>{G.tourIdx++;brief(EVENTS[G.tourIdx])};
-      B.append(nx,shareBtn('bislett',tr('Bislett Pentathlon')+' · Oslo Simulator',tourTot))}
+      B.append(nx,shareBtn('bislett/'+G.ev,tr('Bislett Pentathlon')+': '+tr(INFO[G.ev].n)+(mark>0?' · '+fmtMark(G.ev,mark):''),G.pts))}
     else{
       const ag=el('button','pri',tr('Try again')),hub=el('button','sec',tr('Events'));
       ag.onclick=()=>startEvent(G.ev);hub.onclick=menu;B.append(ag,hub,shareBtn('bislett/'+G.ev,tr('Bislett Pentathlon')+': '+tr(INFO[G.ev].n)+(mark>0?' · '+fmtMark(G.ev,mark):''),G.pts))}
@@ -330,7 +330,7 @@ function tickCountdown(dt,marksAt,setAt){
   else lbl=tr('Go!');
   const ct=$('count');if(ct){ct.textContent=lbl;ct.style.opacity=1}
   if(lbl!==G.cdPrev){G.cdPrev=lbl;self.Sound?.tap?.()}
-  if(G.cd<=0){G.phase='run';(self.Sound?.gun||self.Sound?.crack)?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;const c=$('count');if(c)c.style.opacity=0},450)}}
+  if(G.cd<=0){G.phase='run';(self.Sound?.gun||self.Sound?.crack)?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;if(S.mode!=='bgplay')return;const c=$('count');if(c)c.style.opacity=0},450)}}
 
 function tickSprint(dt,fl){
   if(G.phase==='cd'){tickCountdown(dt,tr('On your marks…'),1.8);if(G.phase==='run')G.stumbleT=G.falseStarts>1?.7:0;return}
@@ -387,7 +387,8 @@ function tickLongJump(dt,fl){
       G.chargeT+=dt;G.angle+=G.angDir*58*dt;
       if(G.angle>=60){G.angle=60;G.angDir=-1}
       else if(G.angle<=15){G.angle=15;G.angDir=1}
-      if(G.u>=4.0){launchLongJump();return}}
+      if(G.u>=4.0){launchLongJump();return}
+      self.OSLO_RETRO?.gauge(true,(G.angle-15)/(60-15)*100,Math.round(G.angle)+'°',(36-15)/(60-15)*100,(42-15)/(60-15)*100,'#ffd23c')}
     if(G.u>4.35){ljFoul();return}
     const p=biW(G.u,G.v);pl.x=p.x;pl.y=p.y;pl.z=grassZ(p.x,p.y,fl);pl.a=BI_A;pl.ph+=G.vu*dt*2.7}
   else if(G.phase==='fly'){
@@ -420,7 +421,8 @@ function tickJavelin(dt,fl){
       G.chargeT+=dt;G.angle+=G.angDir*62*dt;
       if(G.angle>=68){G.angle=68;G.angDir=-1}
       else if(G.angle<=18){G.angle=18;G.angDir=1}
-      if(G.u>=-24.0){launchJavelin();return}}
+      if(G.u>=-24.0){launchJavelin();return}
+      self.OSLO_RETRO?.gauge(true,(G.angle-18)/(68-18)*100,Math.round(G.angle)+'°',(36-18)/(68-18)*100,(44-18)/(68-18)*100,'#ff7a59')}
     if(G.u>-23.6){javFoul();return}
     G.ju=G.u+.5;G.jv=0;G.jz=1.8;G.jPitch=.18;
     const p=biW(G.u,G.v);pl.x=p.x;pl.y=p.y;pl.z=grassZ(p.x,p.y,fl);pl.a=BI_A;pl.ph+=G.vu*dt*2.5}
@@ -447,7 +449,8 @@ function tickHighJump(dt,fl){
     if(inp.up)G.vu=Math.min(7.8,G.vu+3.5*dt);
     else G.vu=Math.max(5.2,G.vu-1.0*dt);
     G.prog+=dt*(G.vu/14.5);
-    if(G.prog>=1.0){G.prog=1.0;G.hjClear=false;G.hjPhase='land';G.barFall=.1;G.landT=1.1;G.misses++;G.hjLog.push('X');self.Sound?.buzz?.();flashMsg(tr('X · Ran past the bar!'),1100);return}
+    if(G.prog>=1.0){G.prog=1.0;G.hjClear=false;G.hjPhase='land';G.barFall=.1;G.landT=1.1;G.misses++;G.hjLog.push('X');self.OSLO_RETRO?.gauge(false);self.Sound?.buzz?.();flashMsg(tr('X · Ran past the bar!'),1100);return}
+    self.OSLO_RETRO?.gauge(true,G.prog*100,G.prog>=.76&&G.prog<=.98?tr('JUMP NOW!'):tr('Takeoff zone'),76,98,G.prog>=.76&&G.prog<=.98?'#37d67a':'#ffd23c');
     const c=hjCurve(G.prog),p=biW(c.u,c.v);
     G.hjU=c.u;G.hjV=c.v;G.hjA=c.a;G.hjZ=0;G.hjRoll=0;
     pl.x=p.x;pl.y=p.y;pl.z=grassZ(p.x,p.y,fl);pl.a=c.a;pl.ph+=G.vu*dt*2.4}
@@ -479,7 +482,7 @@ function tickHighJump(dt,fl){
         if(G.hjClear){G.hIdx++;G.barH=HJ_HEIGHTS[G.hIdx];G.hjLog=[]}
         startHjTry(fl)}}}}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   stepFx(dt);
   if(G.msgT>0)G.msgT-=dt;
   if(S.mode!=='bgplay')return;
@@ -633,13 +636,13 @@ const hint=()=>{
     if(G.ev==='longjump')return'W / A-D  '+tr('Run')+' · '+tr('Hold & release Space to jump');
     if(G.ev==='javelin')return'W / A-D  '+tr('Run')+' · '+tr('Hold & release Space to throw');
     return'W  '+tr('Run')+' · Space  '+tr('Jump!')}
-  if(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12)return'E  Bislett Pentathlon';
+  if(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12)return'E  Bislett Pentathlon';
   return''};
 
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Pentathlon':'';
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Pentathlon':'';
 function use(){
   if(S.mode==='bgplay')return onPress();
-  if(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12){menu();return true}
+  if(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12){menu();return true}
   return false}
 function key(k){
   if(S.mode==='bgplay'&&k==='Space'){if(!G.spaceHeld){G.spaceHeld=true;return onPress()}return true}
@@ -653,6 +656,7 @@ addEventListener('keydown',e=>{
   if(S.mode==='bgplay'&&!e.repeat&&(e.code==='KeyA'||e.code==='KeyD'||e.code==='ArrowLeft'||e.code==='ArrowRight'))onStrideKey(e.code)});
 addEventListener('keyup',e=>{
   if(e.code==='Space'&&G.spaceHeld){G.spaceHeld=false;if(S.mode==='bgplay')onRelease()}});
+addEventListener('blur',()=>{const ch=S.mode==='bgplay'&&G.phase==='charge'&&(G.spaceHeld||G.actHeld);G.spaceHeld=G.actHeld=false;if(ch)onRelease()});
 
 if($('bBislett'))$('bBislett').onclick=e=>{e.currentTarget.blur();menu()};
 let cdT=0;

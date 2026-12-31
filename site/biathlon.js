@@ -1,13 +1,13 @@
 // Holmenkollen Biathlon: rhythm cross-country skiing + BPM-driven shooting range with wind flags.
 // Zero external libraries, localStorage persistence, ?beat= challenge links, keyboard + mobile touch UX.
 function BiathlonOslo(X){
-const{O,S,el,card,mem,keep,toMenu}=X,{st,say}=O,$=i=>document.getElementById(i);
+const{O,S,el,card,mem,keep,panel,toMenu}=X,{st,say}=O,$=i=>document.getElementById(i);
 const tr=s=>self.OSLO_LANG?.t(s)||s,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const setHash=h=>self.OSLO_RETRO?.setHash?.(h),shareBtn=(h,t,s)=>self.OSLO_RETRO?.shareBtn?.(h,t,s,'p',el)||el('button','sec','');
 const ENTRY={x:-4750,y:5613};
 
 const EVENTS=[
-  {id:'sprint',n:'Sprint',desc:'3 laps, 2 shoots (Prone + Standing), penalty loops.',laps:3,shoots:2,penSec:14},
+  {id:'sprint',n:'10 km Sprint',desc:'3 laps, 2 shoots (Prone + Standing), penalty loops.',laps:3,shoots:2,penSec:14},
   {id:'pursuit',n:'Pursuit',desc:'5 laps, 4 shoots head-to-head against rivals.',laps:5,shoots:4,penSec:12},
   {id:'individual',n:'Individual',desc:'4 laps, 4 shoots with +10 s time penalty per miss.',laps:4,shoots:4,penSec:10}
 ];
@@ -28,7 +28,7 @@ function setupEvent(id){
   G.rivals=[{n:'Erik',p:0,sp:6.2},{n:'Ingrid',p:0,sp:5.9},{n:'Mikkel',p:0,sp:6.5}];
 }
 function enterRange(){
-  G.phase='shoot';G.shootIdx++;G.shotsLeft=5;G.targets=[0,0,0,0,0];G.aimX=0.5;G.aimY=0.5;G.hold=false;G.wind=(Math.random()-.5)*2.8;
+  G.phase='shoot';G.shootIdx++;G.shotsLeft=5;G.targets=[0,0,0,0,0];G.aimX=0.5;G.aimY=0.5;G.tuck=false;G.hold=false;G.wind=(Math.random()-.5)*2.8;
   G.msg=(G.shootIdx%2===1?tr('Prone'):tr('Standing'))+' — '+tr('aim & fire!');G.msgT=2.2;
   self.Sound?.whistle?.();renderHud();
 }
@@ -52,7 +52,7 @@ function fireShot(){
     const tx=0.22+i*0.14,ty=0.50;
     if(Math.hypot(hitX-tx,hitY-ty)<0.068){hit=i;break}
   }
-  if(hit>=0){G.targets[hit]=1;G.hits++;G.msg=tr('Hit!');G.msgT=0.7;self.Sound?.safe?.()}
+  if(hit>=0){G.targets[hit]=1;G.hits++;G.msg=tr('Target hit!');G.msgT=0.7;self.Sound?.safe?.()}
   else{G.misses++;G.penTime+=G.ev.penSec;G.msg=tr('Miss!')+' +'+G.ev.penSec+' s';G.msgT=0.9;self.Sound?.gun?.()}
   if(G.shotsLeft<=0){
     clearTimeout(shotT);shotT=setTimeout(()=>{shotT=0;
@@ -70,6 +70,7 @@ function finishGame(){
   const r=store();if(G.score>r.best)r.best=G.score;r.runs=(r.runs||0)+1;keep();
   self.OSLO_RETRO?.checkDaily?.('biathlon',G.ev.id,G.score);self.Sound?.fanfare?.();
   if(G.uiEl)G.uiEl.style.display='none';S.mode='bidone';
+  const t0=performance.now();
   card(c=>{
     c.append(el('p','over',tr('Holmenkollen Biathlon')+' · '+tr(G.ev.n)),el('h2','',G.score+' p'));
     const L=el('div','res one');
@@ -77,10 +78,10 @@ function finishGame(){
       const row=el('div','who');row.append(el('b','','·'),el('span','',k),el('em','',String(v)));L.append(row)}
     c.append(L);
     self.OSLO_RETRO?.appendBeat?.(c,el,'biathlon',G.ev.id,G.score,false,'p');
-    const B=el('div','btns'),ag=el('button','pri',tr('Race again')),me=el('button','sec',tr('Menu'));
+    const B=el('div','btns'),ag=el('button','pri',tr('Ski again')),me=el('button','sec',tr('Menu'));
     ag.onclick=()=>startEvent(G.ev.id);me.onclick=toMenu;
     B.append(ag,shareBtn('biathlon/'+G.ev.id,'Holmenkollen Biathlon',G.score),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){ag.click();return true}}});
+    return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)ag.click();return true}}});
 }
 
 function step(dt){
@@ -157,28 +158,29 @@ function draw(){
     ctx.fillStyle='#c8102e';ctx.beginPath();ctx.arc(G.tuck?10:4,G.tuck?-16.5:-24.5,4.2,Math.PI,0);ctx.fill();
     ctx.restore();
     // Rivals progress bar
-    ctx.fillStyle='rgba(15,23,42,.75)';ctx.beginPath();ctx.roundRect(W*.05,H*.10,W*.9,32,8);ctx.fill();
+    const topY=H<280?6:H*.10,bh=H<280?24:32;
+    ctx.fillStyle='rgba(15,23,42,.75)';ctx.beginPath();ctx.roundRect(W*.05,topY,W*.9,bh,8);ctx.fill();
     const myTot=(G.lap-1)*G.lapLen+G.dist,maxTot=G.ev.laps*G.lapLen;
-    ctx.fillStyle='#38bdf8';ctx.fillRect(W*.06,H*.10+11,W*.88*clamp(myTot/maxTot,0,1),10);
-    for(const rv of G.rivals){ctx.fillStyle='#ffd23c';ctx.beginPath();ctx.arc(W*.06+W*.88*clamp(rv.p/maxTot,0,1),H*.10+16,5,0,7);ctx.fill()}
+    ctx.fillStyle='#38bdf8';ctx.fillRect(W*.06,topY+(bh-10)/2,W*.88*clamp(myTot/maxTot,0,1),10);
+    for(const rv of G.rivals){ctx.fillStyle='#ffd23c';ctx.beginPath();ctx.arc(W*.06+W*.88*clamp(rv.p/maxTot,0,1),topY+bh/2,5,0,7);ctx.fill()}
     // BPM heart-rate gauge bar
-    const bw=Math.min(240,W*.62),bx=(W-bw)/2,by=H*.10+42,frac=clamp((G.bpm-80)/110,0,1);
+    const bw=Math.min(240,W*.62),bx=(W-bw)/2,by=topY+bh+(H<280?6:10),frac=clamp((G.bpm-80)/110,0,1);
     const bCol=G.bpm<130?'#22c55e':G.bpm<160?'#f59e0b':'#ef4444';
     ctx.fillStyle='rgba(15,23,42,.72)';ctx.beginPath();ctx.roundRect(bx,by,bw,16,8);ctx.fill();
     ctx.fillStyle=bCol;ctx.beginPath();ctx.roundRect(bx+2,by+2,Math.max(8,(bw-4)*frac),12,6);ctx.fill();
     ctx.fillStyle='#fff';ctx.font='700 10px Overpass,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText('♥ '+Math.round(G.bpm)+' BPM',W/2,by+8.5);
-    ctx.fillStyle='#0f172a';ctx.font='800 16px Overpass,sans-serif';ctx.textAlign='center';
-    ctx.fillText(slopeAt(G.dist)>0.2?tr('Uphill — pole hard!'):slopeAt(G.dist)<-0.2?tr('Downhill — tuck to recover BPM!'):tr('Flat — keep rhythm'),W/2,H*.36);
+    ctx.fillStyle='#0f172a';ctx.font='800 '+Math.round(clamp(W*.042,13,16))+'px Overpass,sans-serif';ctx.textAlign='center';
+    ctx.fillText(slopeAt(G.dist)>0.2?tr('Uphill — pole hard!'):slopeAt(G.dist)<-0.2?tr('Downhill — tuck to recover BPM!'):tr('Flat — keep rhythm'),W/2,Math.max(by+28,H*.36),W-16);
   }else{
     // 50 m Holmenkollen shooting range backdrop
     ctx.fillStyle='#1e293b';ctx.fillRect(W*.08,H*.38,W*.84,H*.24);
     // Wind flag
-    const fx=W*.5,fy=H*.18,wlen=G.wind*26;
-    ctx.strokeStyle='#cbd5e1';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx,fy+52);ctx.stroke();
-    ctx.fillStyle='#ef4444';ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx+wlen,fy+10);ctx.lineTo(fx,fy+20);ctx.closePath();ctx.fill();
+    const fx=W*.5,fy=H<280?18:H*.18,ph=Math.max(24,Math.min(52,H*.36-fy)),wlen=G.wind*26;
+    ctx.strokeStyle='#cbd5e1';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx,fy+ph);ctx.stroke();
+    ctx.fillStyle='#ef4444';ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx+wlen,fy+Math.min(10,ph*.25));ctx.lineTo(fx,fy+Math.min(20,ph*.5));ctx.closePath();ctx.fill();
     ctx.fillStyle='#0f172a';ctx.font='700 12px Overpass,sans-serif';ctx.textAlign='center';
-    ctx.fillText(tr('Wind')+': '+(G.wind>=0?'→ ':'← ')+Math.abs(G.wind).toFixed(1)+' m/s',fx,fy-10);
+    ctx.fillText(tr('Wind')+': '+(G.wind>=0?'→ ':'← ')+Math.abs(G.wind).toFixed(1)+' m/s',fx,Math.max(10,fy-8));
     // 5 biathlon targets
     for(let i=0;i<5;i++){
       const tx=(0.22+i*0.14)*W,ty=0.50*H,r=Math.min(W*.048,H*.072);
@@ -221,7 +223,9 @@ function ensureUI(){
       #biMid{position:relative;flex:1;overflow:hidden;touch-action:none}
       #biBot{display:flex;justify-content:center;gap:10px;padding:8px max(10px,env(safe-area-inset-left)) max(28px,calc(26px + env(safe-area-inset-bottom)));background:#091e38;border-top:2px solid #ffd23c}
       #biBot button{min-height:44px;min-width:120px;font-size:14px;font-weight:800}
-      @media(max-width:720px){#biTop{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}#biTop>button{flex:0 0 auto}#biStats{flex:1 1 0;min-width:0;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}#biStats::-webkit-scrollbar{display:none}}`;
+      @media(max-width:720px){#biTop{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}#biTop>button{flex:0 0 auto}#biStats{flex:1 1 0;min-width:0;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}#biStats::-webkit-scrollbar{display:none}}
+      @media(max-width:600px){#biBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))}#biBot button{min-width:104px;font-size:13px}}
+      @media(max-height:500px){#biTop{padding:3px 8px}#biBot{padding-top:4px;padding-bottom:max(24px,calc(22px + env(safe-area-inset-bottom)))}#biBot button{min-height:38px}}`;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='biWrap';
   const top=el('div','');top.id='biTop';const stats=el('div','');stats.id='biStats';
@@ -245,20 +249,23 @@ function ensureUI(){
   const resize=()=>{const r=mid.getBoundingClientRect();self.OSLO_RETRO?self.OSLO_RETRO.fit(cv,r.width,r.height):(cv.W=cv.width=Math.max(1,Math.floor(r.width)),cv.H=cv.height=Math.max(1,Math.floor(r.height)));draw()};
   addEventListener('resize',resize);G.resize=resize;
 }
+addEventListener('blur',()=>{G.tuck=false;G.hold=false});
 
 function startEvent(id){
+  if(!st.ready)return;
+  O.begin();document.body.classList.remove('race');panel?.(null);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
   card(null);ensureUI();setupEvent(id);S.mode='biplay';st.hold=true;setHash('biathlon/'+id);
   G.uiEl.style.display='flex';G.resize?.();renderHud();draw();
 }
 function menu(){
-  if(!st.ready)return;setHash('biathlon');S.mode='bimenu';O.begin();document.body.classList.remove('race');st.hold=true;if(G.uiEl)G.uiEl.style.display='none';
+  if(!st.ready)return;setHash('biathlon');S.mode='bimenu';O.begin();document.body.classList.remove('race');panel?.(null);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;st.hold=true;if(G.uiEl)G.uiEl.style.display='none';
   const r=store();
   card(c=>{
     c.append(el('p','over',tr('Holmenkollen Biathlon')),el('h2','',tr('Ski & Shoot at Holmenkollen')),
       el('p','rules',tr('Pole hard up the hills, tuck on the descents to lower your heart rate, then hit all 5 steel targets against the Oslo wind!')),
       el('p','dim',r.best?tr('Best score')+': '+r.best+' p':''));
     const grid=el('div','');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;margin:8px 0';
-    for(const ev of EVENTS){const b=el('button','sec',tr(ev.n));b.type='button';b.onclick=()=>startEvent(ev.id);grid.append(b)}
+    for(const ev of EVENTS){const b=el('button','sec');b.type='button';b.style.cssText='text-align:left;padding:8px 10px';const t=el('b','',tr(ev.n)),s=el('small','',tr(ev.desc));t.style.display=s.style.display='block';s.style.cssText='font-weight:500;opacity:.85;margin-top:2px';b.append(t,s);b.onclick=()=>startEvent(ev.id);grid.append(b)}
     c.append(grid);
     self.OSLO_RETRO?.appendBeat?.(c,el,'biathlon','',0,false,'p');
     const B=el('div','btns'),go=el('button','pri',tr('Start')),me=el('button','sec',tr('Menu'));

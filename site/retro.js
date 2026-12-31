@@ -68,7 +68,7 @@ function gauge(show,pct=0,label='',sweetMin=-1,sweetMax=-1,col='#ffd23c'){
   if(!show){if(g)g.style.display='none';return}
   if(!g){
     g=document.createElement('div');g.id='rGauge';
-    g.style.cssText='margin-top:6px;width:220px;max-width:70vw;margin-left:auto;margin-right:auto;text-align:center';
+    g.style.cssText='margin-top:6px;width:min(220px,100%);max-width:100%;box-sizing:border-box;margin-left:auto;margin-right:auto;text-align:center';
     const track=document.createElement('div');track.id='rGaugeTr';
     track.style.cssText='position:relative;height:12px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;border:1px solid rgba(255,255,255,.45)';
     const sweet=document.createElement('div');sweet.id='rGaugeSw';

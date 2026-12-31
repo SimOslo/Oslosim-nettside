@@ -45,8 +45,8 @@ const G={
 const active=()=>/^cg(menu|brief|play|done)$/.test(S.mode);
 const flying=()=>active();
 const store=()=>{if(!mem.calgames)mem.calgames={dive:0,surf:0,hacky:0,frisbee:0,total:0};return mem.calgames};
-const steerX=()=>Math.abs(touch.x)>.08?clamp(touch.x,-1,1):(inp.right?1:0)-(inp.left?1:0);
-const steerY=()=>Math.abs(touch.y)>.08?clamp(touch.y,-1,1):(inp.up?1:0)-(inp.down?1:0);
+const steerX=()=>touch.x||touch.y?(Math.abs(touch.x)>.08?clamp(touch.x,-1,1):0):(inp.right?1:0)-(inp.left?1:0);
+const steerY=()=>touch.x||touch.y?(Math.abs(touch.y)>.08?clamp(touch.y,-1,1):0):(inp.up?1:0)-(inp.down?1:0);
 const flashMsg=(m,ms=1400)=>{G.lastMsg=m;G.msgT=ms/1000;say(m,ms)};
 const snapCam=(x,y,z,h,yaw,tilt)=>{G.cx=x;G.cy=y;G.cz=z;G.ch=h;G.cyaw=yaw;G.ctilt=tilt;G.camSnap=true};
 
@@ -85,7 +85,7 @@ function menu(){
 function brief(ev){
   if(!st.ready)return;
   G.ev=ev;setHash('calgames/'+ev);ensureSummer();S.mode='cgbrief';st.hold=true;G.fx=[];
-  enter();document.body.classList.remove('race');panel(null);setupEvent(ev);
+  enter();document.body.classList.remove('race');panel(null);self.OSLO_RETRO?.gauge?.(false);pl.reset();S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;setupEvent(ev);
   const rec=store()[ev]||0;
   const ctrl={
     dive:'Space to jump · W/S flips · Straighten before splash!',
@@ -144,7 +144,7 @@ function finishEvent(summary=''){
     c.append(el('p','',(summary?summary+' · ':'')+(best&&score>0?tr('New personal best!'):tr('Your best score')+': '+Math.max(old,score)+' p')));
     self.OSLO_RETRO?.appendBeat(c,el,'calgames',G.ev,score);
     const B=el('div','btns');
-    if(G.tour){const nx=el('button','pri',tr('Next event')+': '+tr(INFO[EVENTS[G.tourIdx+1]].n));nx.onclick=()=>{G.tourIdx++;brief(EVENTS[G.tourIdx])};B.append(nx,shareBtn('calgames',tr('Fjord Fun'),tot))}
+    if(G.tour){const nx=el('button','pri',tr('Next event')+': '+tr(INFO[EVENTS[G.tourIdx+1]].n));nx.onclick=()=>{G.tourIdx++;brief(EVENTS[G.tourIdx])};B.append(nx,shareBtn('calgames/'+G.ev,tr('Fjord Fun')+': '+tr(INFO[G.ev].n)+' · '+score+' p',score))}
     else{const ag=el('button','pri',tr('Play again')),hub=el('button','sec',tr('Events'));ag.onclick=()=>startEvent(G.ev);hub.onclick=menu;B.append(ag,hub,shareBtn('calgames/'+G.ev,tr('Fjord Fun')+': '+tr(INFO[G.ev].n)+' · '+score+' p',score))}
     const m=el('button','sec',tr('Menu'));m.onclick=toMenu;B.append(m);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)B.firstChild.click();return true}}})}
@@ -163,7 +163,7 @@ function onRelease(){
     const rad=ang*Math.PI/180;G.fvu=22*Math.cos(rad)+6;G.fvz=14*Math.sin(rad)+2;G.fvv=0;
     self.Sound?.safe?.();flashMsg(Math.round(ang)+'° · '+tr('GLIDE!'),800)}}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   stepFx(dt);if(G.msgT>0)G.msgT-=dt;if(S.mode!=='cgplay')return;
   G.t+=dt;const sx=steerX(),sy=steerY();
   if(G.ev==='dive'){
@@ -178,7 +178,7 @@ function tick(dt){
         flashMsg(err<.35?tr('PERFECT ENTRY!')+' (+'+gain+')':err<.9?tr('Nice dive!')+' (+'+gain+')':tr('BELLY FLOP!')+' (+'+gain+')',1100)}}
     else if(G.phase==='splash'){G.endT-=dt;if(G.endT<=0){if(G.diveIdx>=3)finishEvent('3/3 '+tr('dives'));else{G.diveIdx++;G.du=3.3;G.dv=11;G.dz=6.0;G.pitch=G.spin=G.flipAcc=0;G.flips=0;G.phase='ready'}}}}
   else if(G.ev==='surf'){
-    G.vu=clamp(G.vu+(inp.up?6:2)*dt-G.vu*.15*dt,10,22);G.s+=G.vu*dt;G.v=clamp(G.v-sx*13*dt,-10,10);
+    G.vu=clamp(G.vu+(sy>.08?6:2)*dt-G.vu*.15*dt,10,22);G.s+=G.vu*dt;G.v=clamp(G.v-sx*13*dt,-10,10);
     if(G.z>0||G.vz>0){G.vz-=14*dt;G.z=Math.max(0,G.z+G.vz*dt);if(G.z===0)G.vz=0}
     for(const b of G.buoys)if(!b.hit&&G.z<1.0&&Math.abs(G.s-b.s)<2.2&&Math.abs(G.v-b.v)<2.2){b.hit=true;G.vu*=.7;self.Sound?.buzz?.();flashMsg(tr('BUOY!'),600)}
     for(const r of G.rings)if(!r.got&&Math.abs(G.s-r.s)<3.5&&Math.abs(G.v-r.v)<3.5){r.got=true;G.pts+=150;self.Sound?.magic?.();const p=surfW(r.s,r.v);burst(p.x,p.y,1.5,8,[1,.86,.18],5,25);flashMsg(tr('RING!')+' (+150)',700)}
@@ -192,7 +192,7 @@ function tick(dt){
       if(G.drops>=3){finishEvent(G.drops+' '+tr('drops'));return}
       G.hu=G.pu;G.hz=3.2;G.hvz=2.2;G.hvu=(Math.random()-.5)*1.4}}
   else{
-    if(G.phase==='charge'){G.chargeT+=dt;G.ang+=G.angDir*52*dt;if(G.ang>=56){G.ang=56;G.angDir=-1}else if(G.ang<=12){G.ang=12;G.angDir=1}}
+    if(G.phase==='charge'){G.chargeT+=dt;G.ang+=G.angDir*52*dt;if(G.ang>=56){G.ang=56;G.angDir=-1}else if(G.ang<=12){G.ang=12;G.angDir=1}self.OSLO_RETRO?.gauge(true,(G.ang-12)/(56-12)*100,Math.round(G.ang)+'°',(26-12)/(56-12)*100,(36-12)/(56-12)*100,'#00d2ff')}
     else if(G.phase==='fly'){
       G.fu+=G.fvu*dt;G.fvv=clamp(G.fvv-sx*9*dt,-8,8);G.fv=clamp(G.fv+G.fvv*dt,-10,10);
       G.fvz-=2.4*dt;G.fz+=G.fvz*dt;
@@ -244,11 +244,12 @@ function hud(){
 function mini(c,X,Y){if(!active())return;const x=X(ENTRY.x),y=Y(ENTRY.y);c.save();c.fillStyle='#00d2ff';c.beginPath();c.arc(x,y,6,0,7);c.fill();c.restore()}
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#00a8cc';c.strokeStyle='#16181c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
 const actLabel=()=>S.mode==='cgplay'?tr(G.ev==='dive'?'Dive!':G.ev==='surf'?'Jump!':G.ev==='hacky'?'Kick!':G.phase==='charge'?'Release!':'Throw!'):'';
-const hint=()=>S.mode==='cgplay'?'A/D · Space  '+actLabel():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  Fjord Fun':'');
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Fjord Fun':'';
-const use=()=>S.mode==='cgplay'?onPress():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
+const hint=()=>S.mode==='cgplay'?'A/D · Space  '+actLabel():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  Fjord Fun':'');
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Fjord Fun':'';
+const use=()=>S.mode==='cgplay'?onPress():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
 const key=k=>S.mode==='cgplay'&&k==='Space'?(!G.spaceHeld?(G.spaceHeld=true,onPress()):true):false;
 function setAct(v){const b=!!v;if(b&&!G.actHeld){G.actHeld=true;onPress()}else if(!b&&G.actHeld){G.actHeld=false;onRelease()}}
 addEventListener('keyup',e=>{if(e.code==='Space'&&G.spaceHeld){G.spaceHeld=false;if(S.mode==='cgplay')onRelease()}});
+addEventListener('blur',()=>{const ch=S.mode==='cgplay'&&G.ev==='frisbee'&&G.phase==='charge'&&(G.spaceHeld||G.actHeld);G.spaceHeld=G.actHeld=false;if(ch)onRelease()});
 if($('bCalGames'))$('bCalGames').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct,use,key,stop(){G.actHeld=false;G.spaceHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}
+return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct,use,key,stop(){if(active()){pl.z=0;pl.vx=pl.vy=0}G.actHeld=false;G.spaceHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}

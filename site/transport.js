@@ -384,7 +384,7 @@ function loadGame(){
     G.lines=(sv.lines||[]).map(l=>({...l,freq:l.freq||'Normal',service:l.service||'Standard'}));
     G.vehicles=sv.vehicles||[];
     G.panX=sv.panX??0;G.panY=sv.panY??500;G.zoom=clamp(sv.zoom||0.082,0.035,0.32);
-    G.tool='inspect';G.lineStart=null;G.modal=null;G.alert=null;G.speed=1;
+    G.tool='inspect';G.lineStart=null;G.pointers.clear();G.drag=null;G.pinchD=0;G.modal=null;G.alert=null;G.speed=1;
     recalcNetwork();return true;
   }catch(e){return false}}
 
@@ -493,15 +493,18 @@ function ensureUI(){
         #rtTop{padding:4px 6px;gap:3px 6px;font-size:11px}
       }
       #rtWrap{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-      #rtModal,#rtEventModal{max-width:calc(100vw - 16px)!important;max-height:85dvh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+      #rtModal,#rtEventModal{max-width:calc(100vw - 16px)!important;max-height:min(85dvh,calc(100% - 12px))!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
       @media(max-width:720px){
-        #rtTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important}
+        #rtTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important;gap:3px!important}
+        #rtTop button{padding:2px 5px!important;font-size:10.5px!important;min-width:0!important;min-height:28px!important}
+        #rtSpd{gap:2px!important}
         #rtTop>*:not(#rtStats){flex:0 0 auto}
         #rtStats{flex:1 1 0!important;min-width:0!important;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #rtStats::-webkit-scrollbar{display:none}
         #rtBot{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;padding:4px 6px max(28px,calc(26px + env(safe-area-inset-bottom)))!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
       }
-      @media(pointer:coarse){#rtWrap button{min-height:36px!important}}
+      @media(max-width:600px){#rtBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}
+      @media(pointer:coarse){#rtBot button,#rtModal button{min-height:36px!important}}
       `;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='rtWrap';
@@ -540,7 +543,7 @@ function ensureUI(){
   wrap.append(top,scenBar,mid,bot);document.body.append(wrap);
   G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
   renderAlert();
-  const resize=()=>{self.OSLO_RETRO.fit(cv);if(active())drawMap()};
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;self.OSLO_RETRO.fit(cv);if(active())drawMap()};
   if(!G.resize)addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
 
   cv.addEventListener('pointerdown',e=>{
@@ -664,43 +667,48 @@ function renderModal(){
       const q=G.hubQueue[h.id];
       const qStr=q!==undefined?` · <small style="color:${q>100?'#dc2626':'#475569'}">${q}%</small>`:'';
       const r=el('div','');r.style.cssText='display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.1);font-size:12px';
-      r.innerHTML=`<span>${isKnutepunkt(h.id)?'⭐ ':''}${h.n}${qStr}</span><b>${sts}</b>`;
+      r.innerHTML=`<span>${isKnutepunkt(h.id)?'⭐ ':''}${tr(h.n)}${qStr}</span><b>${sts}</b>`;
       m.append(r)}}}
 
 function finishScenario(won){
   const sc=scenarioById(G.scenario);if(!sc)return finishGame(false);
+  G.ended=true;
   if(G.uiEl)G.uiEl.style.display='none';S.mode='rtdone';st.hold=true;
+  const nw=netWorth();if(won){self.OSLO_RETRO?.checkDaily('transport',sc.id,nw);self.OSLO_RETRO?.checkDaily('transport','',nw)}
   if(won)self.Sound?.fanfare?.();else self.Sound?.buzz?.();
   card(c=>{
     c.append(el('p','over',`${sc.icon} ${tr(sc.title)} · ${G.year}`),el('h2','',won?'🏆 '+tr('Scenario won!'):'⏳ '+tr('Time expired')));
     const chk=el('div','res one');for(const it of sc.checks()){const r=el('div','who');r.append(el('b','',it.ok?'✅':'✕'),el('span','',tr(it.lbl)),el('em','',it.short));chk.append(r)}c.append(chk);
+    self.OSLO_RETRO?.appendBeat(c,el,'transport',sc.id,nw,false,'kr');
     const B=el('div','btns'),sb=el('button','pri',tr('Continue in sandbox'));
     sb.onclick=()=>{G.scenario=null;G.scenDone=null;G.ended=false;card(null);S.mode='rtplay';G.speed=1;if(G.uiEl)G.uiEl.style.display='flex';setHash('transport');G.resize?.();renderHud();drawMap()};
     const rt=el('button','sec',tr('Retry scenario'));rt.onclick=()=>startScenario(sc.id);
     const me=el('button','sec',tr('Menu'));me.onclick=toMenu;
-    B.append(sb,rt,shareBtn('transport','Transit Boss',netWorth()),me);c.append(B);
+    B.append(sb,rt,shareBtn('transport',tr('Transit Boss'),nw),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){sb.click();return true}}})}
 
 function finishGame(bankrupt=false){
   saveGame(true);G.ended=true;
   if(G.uiEl)G.uiEl.style.display='none';S.mode='rtdone';st.hold=true;
   const nw=netWorth(),wonDaily=self.OSLO_RETRO?.checkDaily('transport','',nw);
-  if(!bankrupt&&(nw>=1500000||wonDaily))self.Sound?.fanfare?.();else self.Sound?.cheer?.();
+  if(bankrupt)self.Sound?.buzz?.();else if(nw>=1500000||wonDaily)self.Sound?.fanfare?.();else self.Sound?.cheer?.();
   card(c=>{
     c.append(el('p','over',tr('Transit Boss')+' · '+G.year),el('h2','',fmtKr(nw)));
     const L=el('div','res one'),row=(k,v)=>{const r=el('div','who');r.append(el('b','','·'),el('span','',k),el('em','',String(v)));L.append(r)};
     row(tr('Share'),G.transitShare+'%');row(tr('Rating'),G.rating);row(tr('Cargo'),G.cargoTons+' t');row(tr('Vehicles'),G.vehicles.length);c.append(L);
     self.OSLO_RETRO?.appendBeat(c,el,'transport','',nw,false,'kr');
-    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button','sec',tr('New game')),me=el('button','sec',tr('Menu'));
+    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button',bankrupt?'pri':'sec',tr('New game')),me=el('button','sec',tr('Menu'));
     ct.onclick=()=>{card(null);G.ended=false;S.mode='rtplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
     ng.onclick=()=>startScenario('ruter1995');me.onclick=toMenu;
-    B.append(ct,ng,shareBtn('transport','Transit Boss',nw),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){ct.click();return true}}})}
+    if(!bankrupt)B.append(ct);
+    B.append(ng,shareBtn('transport',tr('Transit Boss'),nw),me);c.append(B);
+    return k=>{if(k==='Enter'||k==='Space'){(bankrupt?ng:ct).click();return true}}})}
 
 function menu(){
   if(!st.ready)return;
+  if(st.map)O.act.map(false);
   setHash('transport');S.mode='rtmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
-  enter();document.body.classList.remove('race');panel(null);st.hold=true;
+  enter();document.body.classList.remove('race');panel(null);pl.reset?.();st.hold=true;
   if(G.uiEl)G.uiEl.style.display='none';
   const rec=store(),sv=readSaveMeta();
   card(c=>{
@@ -718,13 +726,15 @@ function menu(){
     self.OSLO_RETRO?.appendBeat(c,el,'transport','',0,false,'kr');
     const B=el('div','btns'),go=el('button','pri'),me=el('button','sec',tr('Menu'));
     go.append(el('kbd','','Enter'),el('span','',tr('Start')));go.onclick=()=>startScenario('ruter1995');
-    if(sv){const res=el('button','sec',tr('Continue')+' ('+sv.year+', '+sv.lines+' lines)');res.onclick=()=>{if(loadGame()){card(null);ensureUI();S.mode='rtplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawMap()}};B.append(res)}
+    if(sv){const res=el('button','sec',`${tr('Continue')} (${sv.year}, ${sv.lines} ${tr('lines')})`);res.onclick=()=>{if(loadGame()){card(null);ensureUI();S.mode='rtplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawMap()}};B.append(res)}
     me.onclick=toMenu;
-    B.append(go,shareBtn('transport','Transit Boss',rec.best||0),me);c.append(B);
+    B.append(go,shareBtn('transport',tr('Transit Boss'),rec.best||0),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){startScenario('ruter1995');return true}}})}
 
 function startScenario(id){
   const sc=scenarioById(id)||SCENARIOS[0];if(!st.ready)return false;
+  if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
+  enter();document.body.classList.remove('race');panel(null);pl.reset?.();
   card(null);ensureUI();sc.setup();recalcNetwork();
   G.scenario=sc.endYear?sc.id:null;G.scenDone=null;G.ended=false;
   S.mode='rtplay';st.hold=true;setHash('transport/'+sc.id);
@@ -749,20 +759,23 @@ function frame({add,see}){
     add(11,ENTRY.x,ENTRY.y,.3,0,[.9,.1,.1],0);
     if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<55)tag('rthi','E  '+tr('Transit Boss'),ENTRY.x,ENTRY.y,2.8,'stop','#e60000')}}
 
-const hint=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?'E  '+tr('Transit Boss'):'';
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?'Transit Boss':'';
-const use=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?(menu(),true):false;
+const hint=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?'E  '+tr('Transit Boss'):'';
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?'Transit Boss':'';
+const use=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?(menu(),true):false;
 const key=k=>{
   if(S.mode!=='rtplay')return false;
-  if(k==='Escape'){if(G.modal){closeModal();return true}if(G.tool!=='inspect'){G.tool='inspect';G.lineStart=null;renderHud();return true}return false}
+  if(k==='Escape'){if(G.modal){closeModal();return true}if(G.tool!=='inspect'){G.tool='inspect';G.lineStart=null;renderHud();return true}return true}
   if(G.modal)return true;
   if(k==='Space'){if(G.speed>0){G.prevSpeed=G.speed;G.speed=0}else G.speed=G.prevSpeed>0?G.prevSpeed:1;renderHud();return true}
+  if(k==='Digit1'||k==='Digit2'||k==='Digit3'||k==='Digit4'){G.speed=[0,1,2,4][+k.slice(5)-1];if(G.speed>0)G.prevSpeed=G.speed;renderHud();return true}
+  if(k==='Equal'||k==='NumpadAdd'){G.zoom=clamp(G.zoom*1.15,0.035,0.32);drawMap();return true}
+  if(k==='Minus'||k==='NumpadSubtract'){G.zoom=clamp(G.zoom/1.15,0.035,0.32);drawMap();return true}
   if(k==='KeyF'){G.modal='rt';G.modalTab='finance';renderModal();return true}
   if(k==='ArrowLeft'||k==='KeyA'){G.panX-=90/G.zoom;return true}
   if(k==='ArrowRight'||k==='KeyD'){G.panX+=90/G.zoom;return true}
   if(k==='ArrowUp'||k==='KeyW'){G.panY+=90/G.zoom;return true}
   if(k==='ArrowDown'||k==='KeyS'){G.panY-=90/G.zoom;return true}
-  return false};
+  return true};
 
 if($('bRuter'))$('bRuter').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,HUBS,MODES,SCENARIOS,MILESTONES,active,flying,menu,start:startScenario,startScenario,openHash,buildStation,buildLine,buyVehicle,sellVehicle,setLineConfig,setPolicy,stepMonth,stepVehicles,netWorth,recalcNetwork,saveGame,loadGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='rtplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#e60000';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.alert=null}}}
+return{G,ENTRY,HUBS,MODES,SCENARIOS,MILESTONES,active,flying,menu,start:startScenario,startScenario,openHash,buildStation,buildLine,buyVehicle,sellVehicle,setLineConfig,setPolicy,stepMonth,stepVehicles,netWorth,recalcNetwork,saveGame,loadGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='rtplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#e60000';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.alert=null;G.tool='inspect';G.lineStart=null;G.pointers.clear();G.drag=null;G.pinchD=0}}}

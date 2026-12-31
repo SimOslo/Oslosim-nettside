@@ -261,6 +261,7 @@ function initHospital(cash,scenId,tempOverride){
   G.emergency=null;
   G.epidemic=null;G.vipPending=null;G.eventModal=null;
   G.tool='inspect';G.sel=null;G.modal=null;G.alert=null;G.newsLog=[];
+  G.pointers.clear();G.drag=null;G.pinchD=0;
   G.camX=0;G.camY=255;G.zoom=innerWidth<520?0.6:0.9;
   G.spawnT=0;G.paT=26;G.epiCooldown=45;G.vipCooldown=70;G.emCooldown=55;
   recalcHospital()}
@@ -707,6 +708,7 @@ function loadGame(){
     G.patients=[];spawnInitialPatients(6);
     G.camX=sv.camX??0;G.camY=sv.camY??255;G.zoom=clamp(sv.zoom||0.9,0.5,1.7);
     G.emergency=null;G.epidemic=null;G.eventModal=null;G.sel=null;G.modal=null;G.alert=null;G.speed=1;
+    G.tool='inspect';G.pointers.clear();G.drag=null;G.pinchD=0;
     recalcHospital();return true;
   }catch(e){return false}}
 
@@ -909,16 +911,21 @@ function ensureUI(){
         #hoTop{padding:4px 6px;gap:3px 6px;font-size:11px}
       }
       #hoWrap{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-      #hoModal,#hoEventModal{max-width:calc(100vw - 16px)!important;max-height:85dvh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+      #hoModal,#hoEventModal{max-width:calc(100vw - 16px)!important;max-height:min(85dvh,calc(100% - 12px))!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
       @media(max-width:720px){
-        #hoTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important}
+        #hoTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important;gap:3px!important}
+        #hoTop button{padding:2px 5px!important;font-size:10.5px!important;min-width:0!important;min-height:28px!important}
+        #hoSpd{gap:2px!important}
         #hoTop>*:not(#hoStats){flex:0 0 auto}
         #hoStats{flex:1 1 0!important;min-width:0!important;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #hoStats::-webkit-scrollbar{display:none}
         #hoBot{padding:4px 6px max(28px,calc(26px + env(safe-area-inset-bottom)))!important}
         #hoSubTools,#hoMainTools{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
       }
-      @media(pointer:coarse){#hoWrap button{min-height:36px!important}}
+      @media(max-width:380px){#hoCodeBtn{display:none!important}}
+      @media(max-width:600px){#hoBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}
+      @media(max-height:500px){#hoInsp{right:52px!important;left:auto!important;top:8px!important;max-height:calc(100% - 16px);overflow-y:auto}}
+      @media(pointer:coarse){#hoBot button,#hoModal button,#hoEventModal button{min-height:36px!important}}
       `;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='hoWrap';
@@ -973,7 +980,7 @@ function ensureUI(){
   G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
   renderSubTools();renderAlert();renderEventModal();
 
-  const resize=()=>{self.OSLO_RETRO.fit(cv);if(active())drawFloor()};
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;self.OSLO_RETRO.fit(cv);if(active())drawFloor()};
   if(!G.resize)addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
 
   cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1016,7 +1023,7 @@ function renderScenarioBar(){
   const wasOn=bar.style.display==='flex';
   if(!sc||!sc.endYear){bar.style.display='none';if(wasOn)G.resize?.();return}
   bar.style.display='flex';bar.textContent='';
-  const hd=el('b','',`${sc.icon} ${tr(sc.title)} · ⏳ ${tr('Dec')} Y${sc.endYear}`);
+  const hd=el('b','',`${sc.icon} ${tr(sc.title)} · ⏳ ${tr('Dec Y'+sc.endYear)}`);
   hd.style.cssText='color:#38bdf8;white-space:nowrap;flex:0 0 auto';bar.append(hd);
   for(const it of sc.checks()){
     const sp=el('span','',`${it.ok?'✅':'○'} ${it.short}`);sp.title=tr(it.lbl);
@@ -1030,7 +1037,7 @@ function renderAlert(){
   bar.style.display='flex';bar.textContent='';
   bar.style.borderLeftColor=G.alert.kind==='warn'?'#c8102e':'#0284c7';
   const txt=el('div','');txt.style.cssText='flex:1;min-width:0;line-height:1.25;font-size:11.5px';
-  txt.innerHTML=`<small style="opacity:.7;font-weight:700">📢 ${G.alert.date}</small> <b>${tr(G.alert.title)}</b><br><span>${tr(G.alert.body)}</span>`;
+  txt.innerHTML=`<small style="opacity:.7;font-weight:700">📢 ${tr(G.alert.date)}</small> <b>${tr(G.alert.title)}</b><br><span>${tr(G.alert.body)}</span>`;
   bar.append(txt);
   const x=el('button','sec','✕');x.type='button';x.style.cssText='padding:0;background:transparent;color:#0f172a;border:1px solid #94a3b8';
   x.onclick=()=>{G.alert=null;bar.style.display='none'};bar.append(x)}
@@ -1074,7 +1081,7 @@ function renderInspector(){
 function renderHud(){
   const hud=$('hoStats');if(!hud)return;hud.textContent='';
   const chip=(l,v,c)=>{const s=el('span','');s.style.whiteSpace='nowrap';s.innerHTML=`<small style="opacity:.75">${l}</small> <b style="color:${c||'#38bdf8'}">${v}</b>`;hud.append(s)};
-  chip('',`${tr(MONTHS[G.month])} ${G.day}, Y${G.year}`,'#fff');
+  chip('',`${tr(`${MONTHS[G.month]} ${G.day}, Y${G.year}`)}`,'#fff');
   chip(tr('Cash'),fmtKr(G.cash),G.cash>=0?'#37d67a':'#f87171');
   chip(tr('Rep.'),G.rep,G.rep>=700?'#37d67a':G.rep>=500?'#ffd23c':'#f87171');
   chip(tr('Cured'),G.cured,'#86efac');
@@ -1134,7 +1141,7 @@ function renderModal(){
     for(const ST of Object.values(STAFF_TYPES)){
       const cnt=G.staff.filter(s=>s.type===ST.id).length;
       const row=el('div','');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid rgba(0,0,0,.12);font-size:12px';
-      row.innerHTML=`<div><b>${tr(ST.n)} (${cnt})</b><br><small>${tr(ST.desc)} · ${fmtKr(ST.wage)}/mo</small></div>`;
+      row.innerHTML=`<div><b>${tr(ST.n)} (${cnt})</b><br><small>${tr(ST.desc)} · ${fmtKr(ST.wage)}${tr('/mo')}</small></div>`;
       row.append(btn(tr('Hire'),()=>{hireStaff(ST.id);renderModal()},true));
       m.append(row)}
     m.append(el('h4','',`${tr('Roster')}${hasMentor?' · ⭐ Mentor −50%':''}`));
@@ -1165,42 +1172,46 @@ function renderModal(){
 
 function finishScenario(won){
   const sc=scenarioById(G.scenario);if(!sc)return finishGame(false);
+  G.ended=true;
   if(G.uiEl)G.uiEl.style.display='none';
   S.mode='hodone';st.hold=true;
+  if(won){self.OSLO_RETRO?.checkDaily('hospital',sc.id,G.rep);self.OSLO_RETRO?.checkDaily('hospital','',G.rep)}
   if(won)self.Sound?.fanfare?.();else self.Sound?.buzz?.();
   card(c=>{
-    c.append(el('p','over',`${sc.icon} ${tr(sc.title)} · Y${G.year}`),el('h2','',won?'🏆 '+tr('Scenario won!'):'⏳ '+tr('Time expired')));
+    c.append(el('p','over',`${sc.icon} ${tr(sc.title)} · ${tr('Y'+G.year)}`),el('h2','',won?'🏆 '+tr('Scenario won!'):'⏳ '+tr('Time expired')));
     const chk=el('div','res one');
     for(const it of sc.checks()){const r=el('div','who');r.append(el('b','',it.ok?'✅':'✕'),el('span','',tr(it.lbl)),el('em','',it.short));chk.append(r)}
     c.append(chk);
+    self.OSLO_RETRO?.appendBeat(c,el,'hospital',sc.id,G.rep,false,'p');
     const B=el('div','btns'),sb=el('button','pri',tr('Continue in sandbox'));
     sb.onclick=()=>{G.scenario=null;G.scenDone=null;G.ended=false;card(null);S.mode='hoplay';G.speed=1;if(G.uiEl)G.uiEl.style.display='flex';setHash('hospital');G.resize?.();renderHud();drawFloor()};
     const rt=el('button','sec',tr('Retry scenario'));rt.onclick=()=>startScenario(sc.id);
     const me=el('button','sec',tr('Menu'));me.onclick=toMenu;
-    B.append(sb,rt,shareBtn('hospital','Hospital Boss',G.rep),me);c.append(B);
+    B.append(sb,rt,shareBtn('hospital',tr('Hospital Boss'),G.rep),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){sb.click();return true}}})}
 
 function finishGame(bankrupt=false){
   recalcHospital();saveGame(true);G.ended=true;
   if(G.uiEl)G.uiEl.style.display='none';S.mode='hodone';st.hold=true;
   const wonDaily=self.OSLO_RETRO?.checkDaily('hospital','',G.rep);
-  if(!bankrupt&&(G.rep>=700||wonDaily))self.Sound?.fanfare?.();else self.Sound?.cheer?.();
+  if(bankrupt)self.Sound?.buzz?.();else if(G.rep>=700||wonDaily)self.Sound?.fanfare?.();else self.Sound?.cheer?.();
   card(c=>{
-    c.append(el('p','over',tr('Hospital Boss')+' · Y'+G.year),el('h2','',tr('Reputation')+' '+G.rep));
+    c.append(el('p','over',tr('Hospital Boss')+' · '+tr('Y'+G.year)),el('h2','',tr('Reputation')+' '+G.rep));
     const L=el('div','res one'),row=(k,v)=>{const r=el('div','who');r.append(el('b','','·'),el('span','',k),el('em','',String(v)));L.append(r)};
     row(tr('Cured'),G.cured);row(tr('Lost patients'),G.lost);row(tr('Cash'),fmtKr(G.cash));row(tr('Value'),fmtKr(hospitalValue()));
     c.append(L);
     self.OSLO_RETRO?.appendBeat(c,el,'hospital','',G.rep,false,'p');
-    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button','sec',tr('New game')),cc=el('button','sec',tr('Code')),me=el('button','sec',tr('Menu'));
+    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button',bankrupt?'pri':'sec',tr('New game')),cc=el('button','sec',tr('Code')),me=el('button','sec',tr('Menu'));
     ct.onclick=()=>{card(null);G.ended=false;S.mode='hoplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
     ng.onclick=()=>startScenario('ulleval1997');cc.onclick=()=>copyText(encodeHospitalCode(),'Hospital code copied!');me.onclick=toMenu;
-    B.append(ct,ng,cc,shareBtn('hospital','Hospital Boss',G.rep),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){ct.click();return true}}})}
+    if(!bankrupt)B.append(ct);
+    B.append(ng,cc,shareBtn('hospital',tr('Hospital Boss'),G.rep),me);c.append(B);
+    return k=>{if(k==='Enter'||k==='Space'){(bankrupt?ng:ct).click();return true}}})}
 
 function menu(){
   if(!st.ready)return;
-  setHash('hospital');S.mode='homenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
-  enter();document.body.classList.remove('race');panel(null);st.hold=true;
+  if(st.map)O.act.map(false);setHash('hospital');S.mode='homenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
+  enter();document.body.classList.remove('race');panel(null);pl.reset?.();st.hold=true;
   if(G.uiEl)G.uiEl.style.display='none';
   const rec=store(),sv=readSaveMeta();
   card(c=>{
@@ -1226,13 +1237,14 @@ function menu(){
     self.OSLO_RETRO?.appendBeat(c,el,'hospital','',0,false,'p');
     const B=el('div','btns'),go=el('button','pri'),me=el('button','sec',tr('Menu'));
     go.append(el('kbd','','Enter'),el('span','',tr('Start')));go.onclick=()=>startScenario('ulleval1997');
-    if(sv){const res=el('button','sec',tr('Continue')+' (Y'+sv.year+', '+tr('Rep.')+' '+sv.rep+')');res.onclick=()=>{if(loadGame()){card(null);ensureUI();S.mode='hoplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawFloor()}};B.append(res)}
+    if(sv){const res=el('button','sec',tr('Continue')+' ('+tr('Y'+sv.year)+', '+tr('Rep.')+' '+sv.rep+')');res.onclick=()=>{if(loadGame()){card(null);ensureUI();S.mode='hoplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawFloor()}};B.append(res)}
     me.onclick=toMenu;
-    B.append(go,shareBtn('hospital','Hospital Boss',rec.best||0),me);c.append(B);
+    B.append(go,shareBtn('hospital',tr('Hospital Boss'),rec.best||0),me);c.append(B);
     return k=>{if(document.activeElement===cInp)return false;if(k==='Enter'||k==='Space'){startScenario('ulleval1997');return true}}})}
 
 function startScenario(id){
   const sc=scenarioById(id)||SCENARIOS[0];if(!st.ready)return false;
+  if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;enter();document.body.classList.remove('race');panel(null);pl.reset?.();
   card(null);ensureUI();sc.setup();recalcHospital();
   G.scenario=sc.endYear?sc.id:null;G.scenDone=null;G.ended=false;
   S.mode='hoplay';st.hold=true;setHash('hospital/'+sc.id);
@@ -1243,7 +1255,7 @@ function openHash(ev){
   const hc=qp.get('hosp');
   if(hc){
     const r=importHospitalCode(hc);
-    if(r.ok){card(null);ensureUI();S.mode='hoplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawFloor();say(tr('Hospital imported!'),1800);return}
+    if(r.ok){if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;enter();document.body.classList.remove('race');panel(null);pl.reset?.();card(null);ensureUI();S.mode='hoplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawFloor();say(tr('Hospital imported!'),1800);return}
     say(r.err,2400)}
   if(ev&&scenarioById(ev)){startScenario(ev);return}
   menu()}
@@ -1274,13 +1286,15 @@ function frame({add,see}){
     add(11,ENTRY.x,ENTRY.y,.3,0,[.1,.55,.88],0);
     if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<55)tag('hohi','E  '+tr('Hospital Boss'),ENTRY.x,ENTRY.y,2.8,'stop','#0284c7')}}
 
-const hint=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<16?'E  '+tr('Hospital Boss'):'';
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<16?'Ullevål Sim':'';
-const use=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<16?(menu(),true):false;
+const hint=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<16?'E  '+tr('Hospital Boss'):'';
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<16?'Ullevål Sim':'';
+const use=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<16?(menu(),true):false;
 const key=k=>{
   if(S.mode!=='hoplay')return false;
-  if(k==='Escape'){if(G.eventModal)return true;if(G.modal){closeModal();return true}if(G.tool!=='inspect'){selectTool('inspect');return true}return false}
+  if(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){if(k==='Escape'){document.activeElement.blur?.();closeModal();return true}return false}
+  if(k==='Escape'){if(G.eventModal)return true;if(G.modal){closeModal();return true}if(G.tool!=='inspect'){selectTool('inspect');return true}G.sel=null;renderInspector();return true}
   if(G.modal||G.eventModal)return true;
+  if(k==='KeyL'){G.modal='hosp';G.modalTab='code';renderModal();return true}
   if(k==='Space'){if(G.speed>0){G.prevSpeed=G.speed;G.speed=0}else G.speed=G.prevSpeed>0?G.prevSpeed:1;renderHud();return true}
   if(k==='Digit1'){G.speed=0;renderHud();return true}
   if(k==='Digit2'){G.speed=1;renderHud();return true}
@@ -1293,7 +1307,9 @@ const key=k=>{
   if(k==='ArrowRight'||k==='KeyD'){G.camX+=70/G.zoom;return true}
   if(k==='ArrowUp'||k==='KeyW'){G.camY-=70/G.zoom;return true}
   if(k==='ArrowDown'||k==='KeyS'){G.camY+=70/G.zoom;return true}
-  return false};
+  if(k==='Equal'||k==='NumpadAdd'){G.zoom=clamp(G.zoom*1.18,0.45,1.7);return true}
+  if(k==='Minus'||k==='NumpadSubtract'){G.zoom=clamp(G.zoom/1.18,0.45,1.7);return true}
+  return true};
 
 if($('bHospital'))$('bHospital').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,GW,GH,ROOMS,FIXTURES,ILLNESSES,SCENARIOS,active,flying,menu,start:startScenario,startScenario,openHash,placeRoom,placeFixture,unlockWing,hireStaff,trainStaff,fireStaff,setResearchFocus,fundResearch,triggerEmergency,resolveEmergency,triggerEpidemic,resolveEpidemic,triggerVip,encodeHospitalCode,decodeHospitalCode,importHospitalCode,stepDay,stepPatients,stepStaff,recalcHospital,saveGame,loadGame,hasSave,applyTool,selectTool,air:()=>null,tick,frame,hud:()=>S.mode==='hoplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#0284c7';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.eventModal=null;G.alert=null}}}
+return{G,ENTRY,GW,GH,ROOMS,FIXTURES,ILLNESSES,SCENARIOS,active,flying,menu,start:startScenario,startScenario,openHash,placeRoom,placeFixture,unlockWing,hireStaff,trainStaff,fireStaff,setResearchFocus,fundResearch,triggerEmergency,resolveEmergency,triggerEpidemic,resolveEpidemic,triggerVip,encodeHospitalCode,decodeHospitalCode,importHospitalCode,stepDay,stepPatients,stepStaff,recalcHospital,saveGame,loadGame,hasSave,applyTool,selectTool,air:()=>null,tick,frame,hud:()=>S.mode==='hoplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#0284c7';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.eventModal=null;G.alert=null;G.tool='inspect';G.pointers.clear();G.drag=null;G.pinchD=0}}}

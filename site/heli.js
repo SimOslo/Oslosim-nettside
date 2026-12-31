@@ -38,7 +38,7 @@ function board(h=near()){
 const sync=()=>{pl.puff=1;pl.x=G.x;pl.y=G.y;pl.a=G.a;pl.z=Math.max(0,G.z-world.hg(G.x,G.y));pl.vx=Math.cos(G.a)*G.v;pl.vy=Math.sin(G.a)*G.v;Object.assign(on,{x:G.x,y:G.y,z:G.z,a:G.a,r:G.rot})};
 // the flight is over and the helicopter is back where it belongs
 function drop(){if(on)away.delete(on.k);on=null;pl.z=0;pl.vx=pl.vy=0;document.body.classList.remove('hdown');ui()}
-function stop(){if(!on)return;const{x,y}=G;drop();pl.place(x,y)}
+function stop(){pick=want=null;if(!on)return;const{x,y}=G;drop();pl.place(x,y)}
 // a click on the map, a visit to a house or a game that begins moves the player: then nobody is at the controls any more
 const left=()=>!okMode()||pl.x!==G.x||pl.y!==G.y;
 // why it cannot stand here, or nothing

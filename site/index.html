@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="oslo-ver" content="3cab0554">
+<meta name="oslo-ver" content="4ea9b9ee">
 <title>Oslo Simulator</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/apple.png">
@@ -205,7 +205,7 @@ body.sledrace :is(#pE,#pF,#bSnow){display:none!important}
 @media(pointer:coarse) and (max-width:420px){#mini{width:92px;height:92px;top:calc(max(14px,env(safe-area-inset-top)) + 74px)}#speed{right:12px;bottom:calc(162px + env(safe-area-inset-bottom))}#speed b{font-size:28px}#jstrip{top:calc(max(14px,env(safe-area-inset-top)) + 170px);width:min(calc(100vw - 132px),200px);max-height:108px;overflow-y:auto;padding:4px 7px;font-size:12.5px}#jstrip .js{padding:1.5px 0}#rh{bottom:calc(168px + env(safe-area-inset-bottom));padding:4px 10px 3px}#rhT{font-size:22px}}
 @media(max-height:640px) and (max-width:700px){#tools{gap:3px;width:102px}#tools button{min-height:33px;padding:2px 8px 1px;font-size:12.5px}#tools :is(#bEco,#bReal){display:none}}
 @media(max-height:500px){#start{padding:14px 18px calc(36px + env(safe-area-inset-bottom))}#start h1{font-size:clamp(32px,7vw,52px);margin-bottom:8px}#place{top:max(8px,env(safe-area-inset-top));max-width:min(42vw,290px)}#street{font-size:15px;padding:4px 10px 2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#area{font-size:12px;margin-top:3px}#mini{width:84px;height:84px;top:calc(max(8px,env(safe-area-inset-top)) + 56px);bottom:auto}#tools{top:max(8px,env(safe-area-inset-top));gap:3px;width:108px}#tools button{min-height:31px;padding:2px 8px 1px;font-size:12.5px}#tools kbd,#tools :is(#bEco,#bReal,#bView){display:none}#tools:has(#bJobs:not([style*="none"])) #bSound{display:none}#rh{top:max(8px,env(safe-area-inset-top));bottom:auto;padding:4px 12px 3px;min-width:180px}#rhT{font-size:24px}#rank{display:none!important}#card{bottom:calc(32px + env(safe-area-inset-bottom));max-height:calc(100dvh - 44px);padding:14px 16px}#speed{left:max(18px,env(safe-area-inset-left));bottom:calc(32px + env(safe-area-inset-bottom))}#speed b{font-size:30px}}
-@media(pointer:coarse) and (max-height:500px){#stick{left:max(12px,env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));width:104px;height:104px}#stick i{left:32px;top:32px;width:36px;height:36px}#pads{right:max(12px,env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:146px;gap:5px}#pads button{width:66px;height:46px;font-size:13.5px;border-radius:11px}body.car #pads #pB,#pads #pAct{width:138px!important;height:50px!important;font-size:16px!important}body.heli #pads :is(#pB,#pF){height:48px}#speed,body.actgame:not(.actrun) #speed{left:calc(max(12px,env(safe-area-inset-left)) + 118px);right:auto;bottom:calc(32px + env(safe-area-inset-bottom));text-align:left}#speed b{font-size:26px}#puff{margin-left:0}#hint{left:52%;right:auto;transform:translateX(-50%);bottom:calc(32px + env(safe-area-inset-bottom));max-width:calc(100vw - 420px);white-space:normal;text-align:center;font-size:13px;padding:6px 10px 4px}}
+@media(pointer:coarse) and (max-height:500px){#stick{left:max(12px,env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));width:104px;height:104px}#stick i{left:32px;top:32px;width:36px;height:36px}#pads{right:max(12px,env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:146px;gap:5px}#pads button{width:66px;height:46px;font-size:13.5px;border-radius:11px}body.car #pads #pB,#pads #pAct{width:138px!important;height:50px!important;font-size:16px!important}body.heli #pads :is(#pB,#pF){height:48px}#speed,body.actgame:not(.actrun) #speed{left:calc(max(12px,env(safe-area-inset-left)) + 118px);right:auto;bottom:calc(32px + env(safe-area-inset-bottom));text-align:left}#speed b{font-size:26px}#puff{margin-left:0}#hint{left:52%;right:auto;transform:translateX(-50%);bottom:calc(32px + env(safe-area-inset-bottom));max-width:calc(100vw - 420px);white-space:normal;text-align:center;font-size:13px;padding:6px 10px 4px}body.play:not(.air):not(.heli) #toast{top:auto;left:52%;right:auto;transform:translateX(-50%);bottom:calc(82px + env(safe-area-inset-bottom));max-width:calc(100vw - 320px);font-size:13px;padding:6px 10px 4px;text-align:center}}
 @media(pointer:coarse) and (min-width:701px) and (min-height:501px){#rank{top:calc(max(18px,env(safe-area-inset-top)) + 208px)}}
 #dailyCard{background:linear-gradient(135deg,rgba(255,210,60,.18),rgba(0,168,204,.16));border:1px solid rgba(255,210,60,.55);border-radius:10px;padding:10px 14px;margin:8px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:680px}#dailyCard b{display:block;font-size:15px}#dailyCard small{display:block;font-size:13px;opacity:.85}#recentGames{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px}#recentGames span{font-size:12px;color:#c3ccd6;font-weight:700}#recentGames button{min-height:34px;padding:3px 11px 1px;border-radius:999px;border:1px solid rgba(255,210,60,.5);background:rgba(255,210,60,.12);font-weight:700;font-size:13px}#gameTabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}#gameTabs button{min-height:36px;padding:4px 12px 2px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:var(--panel);font-weight:700;font-size:13px;flex:0 0 auto}#gameTabs button.on{background:var(--hot);color:#16181c;border-color:var(--hot)}.game.hide{display:none!important}@media(max-width:600px){#gameTabs{flex-wrap:wrap;gap:5px}#gameTabs button{min-height:34px;padding:3px 10px 1px;font-size:12.5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -361,61 +361,61 @@ body.sledrace :is(#pE,#pF,#bSnow){display:none!important}
   <p>The game is plain HTML, CSS and JavaScript with no build step. Pick a <a href="https://github.com/SimOslo/Oslosim-nettside/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22" target="_blank" rel="noopener">good first issue</a> or read <a href="https://github.com/SimOslo/Oslosim-nettside#readme" target="_blank" rel="noopener">how to help</a>.</p>
 </div>
 </div></div>
-<script src="suncalc.js?v=3cab0554"></script>
-<script src="flatqueue.js?v=3cab0554"></script>
-<script src="common.js?v=3cab0554"></script>
-<script src="gfx.js?v=3cab0554"></script>
-<script src="sim.js?v=3cab0554"></script>
-<script src="transit.js?v=3cab0554"></script>
-<script src="rounds.js?v=3cab0554"></script>
-<script src="courier.js?v=3cab0554"></script>
-<script src="ambulance.js?v=3cab0554"></script>
-<script src="fire.js?v=3cab0554"></script>
-<script src="police.js?v=3cab0554"></script>
-<script src="hunt.js?v=3cab0554"></script>
-<script src="taxi.js?v=3cab0554"></script>
-<script src="fun.js?v=3cab0554"></script>
-<script src="slaball.js?v=3cab0554"></script>
-<script src="stadium.js?v=3cab0554"></script>
-<script src="retro.js?v=3cab0554"></script>
-<script src="skiordie.js?v=3cab0554"></script>
-<script src="bislett.js?v=3cab0554"></script>
-<script src="skate.js?v=3cab0554"></script>
-<script src="calgames.js?v=3cab0554"></script>
-<script src="cannon.js?v=3cab0554"></script>
-<script src="paperboy.js?v=3cab0554"></script>
-<script src="ullevaal.js?v=3cab0554"></script>
-<script src="osloarcade.js?v=3cab0554"></script>
-<script src="northug.js?v=3cab0554"></script>
-<script src="tycoon.js?v=3cab0554"></script>
-<script src="simtower.js?v=3cab0554"></script>
-<script src="simcity.js?v=3cab0554"></script>
-<script src="kollenhopp.js?v=3cab0554"></script>
-<script src="coaster.js?v=3cab0554"></script>
-<script src="hospital.js?v=3cab0554"></script>
-<script src="harbor.js?v=3cab0554"></script>
-<script src="transport.js?v=3cab0554"></script>
-<script src="manager.js?v=3cab0554"></script>
-<script src="festival.js?v=3cab0554"></script>
-<script src="nordmarka.js?v=3cab0554"></script>
-<script src="biathlon.js?v=3cab0554"></script>
-<script src="newgame.js?v=3cab0554"></script>
+<script src="suncalc.js?v=4ea9b9ee"></script>
+<script src="flatqueue.js?v=4ea9b9ee"></script>
+<script src="common.js?v=4ea9b9ee"></script>
+<script src="gfx.js?v=4ea9b9ee"></script>
+<script src="sim.js?v=4ea9b9ee"></script>
+<script src="transit.js?v=4ea9b9ee"></script>
+<script src="rounds.js?v=4ea9b9ee"></script>
+<script src="courier.js?v=4ea9b9ee"></script>
+<script src="ambulance.js?v=4ea9b9ee"></script>
+<script src="fire.js?v=4ea9b9ee"></script>
+<script src="police.js?v=4ea9b9ee"></script>
+<script src="hunt.js?v=4ea9b9ee"></script>
+<script src="taxi.js?v=4ea9b9ee"></script>
+<script src="fun.js?v=4ea9b9ee"></script>
+<script src="slaball.js?v=4ea9b9ee"></script>
+<script src="stadium.js?v=4ea9b9ee"></script>
+<script src="retro.js?v=4ea9b9ee"></script>
+<script src="skiordie.js?v=4ea9b9ee"></script>
+<script src="bislett.js?v=4ea9b9ee"></script>
+<script src="skate.js?v=4ea9b9ee"></script>
+<script src="calgames.js?v=4ea9b9ee"></script>
+<script src="cannon.js?v=4ea9b9ee"></script>
+<script src="paperboy.js?v=4ea9b9ee"></script>
+<script src="ullevaal.js?v=4ea9b9ee"></script>
+<script src="osloarcade.js?v=4ea9b9ee"></script>
+<script src="northug.js?v=4ea9b9ee"></script>
+<script src="tycoon.js?v=4ea9b9ee"></script>
+<script src="simtower.js?v=4ea9b9ee"></script>
+<script src="simcity.js?v=4ea9b9ee"></script>
+<script src="kollenhopp.js?v=4ea9b9ee"></script>
+<script src="coaster.js?v=4ea9b9ee"></script>
+<script src="hospital.js?v=4ea9b9ee"></script>
+<script src="harbor.js?v=4ea9b9ee"></script>
+<script src="transport.js?v=4ea9b9ee"></script>
+<script src="manager.js?v=4ea9b9ee"></script>
+<script src="festival.js?v=4ea9b9ee"></script>
+<script src="nordmarka.js?v=4ea9b9ee"></script>
+<script src="biathlon.js?v=4ea9b9ee"></script>
+<script src="newgame.js?v=4ea9b9ee"></script>
 <!-- new games, one line each: docs/lag-et-spill.md -->
-<script src="game-tresteder.js?v=3cab0554"></script>
-<script src="flight.js?v=3cab0554"></script>
-<script src="heli.js?v=3cab0554"></script>
-<script src="seaplane.js?v=3cab0554"></script>
-<script src="rules.js?v=3cab0554"></script>
-<script src="online.js?v=3cab0554"></script>
-<script src="house.js?v=3cab0554"></script>
-<script src="trace.js?v=3cab0554"></script>
-<script src="build.js?v=3cab0554"></script>
-<script src="photo.js?v=3cab0554"></script>
-<script src="sound.js?v=3cab0554"></script>
-<script src="race.js?v=3cab0554"></script>
-<script src="citymap.js?v=3cab0554"></script>
-<script src="main.js?v=3cab0554"></script>
-<script src="lang.js?v=3cab0554"></script>
-<script src="app.js?v=3cab0554"></script>
+<script src="game-tresteder.js?v=4ea9b9ee"></script>
+<script src="flight.js?v=4ea9b9ee"></script>
+<script src="heli.js?v=4ea9b9ee"></script>
+<script src="seaplane.js?v=4ea9b9ee"></script>
+<script src="rules.js?v=4ea9b9ee"></script>
+<script src="online.js?v=4ea9b9ee"></script>
+<script src="house.js?v=4ea9b9ee"></script>
+<script src="trace.js?v=4ea9b9ee"></script>
+<script src="build.js?v=4ea9b9ee"></script>
+<script src="photo.js?v=4ea9b9ee"></script>
+<script src="sound.js?v=4ea9b9ee"></script>
+<script src="race.js?v=4ea9b9ee"></script>
+<script src="citymap.js?v=4ea9b9ee"></script>
+<script src="main.js?v=4ea9b9ee"></script>
+<script src="lang.js?v=4ea9b9ee"></script>
+<script src="app.js?v=4ea9b9ee"></script>
 </body>
 </html>

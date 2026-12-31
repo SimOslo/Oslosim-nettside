@@ -32,7 +32,7 @@ const G={
 const active=()=>/^ul(menu|brief|play|done)$/.test(S.mode);
 const flying=()=>active();
 const store=()=>{if(!mem.ullevaal)mem.ullevaal={freekick:0,keeper:0,corners:0,keepie:0,total:0};return mem.ullevaal};
-const steerX=()=>Math.abs(touch.x)>.08?clamp(touch.x,-1,1):(inp.right?1:0)-(inp.left?1:0);
+const steerX=()=>touch.x||touch.y?(Math.abs(touch.x)>.08?clamp(touch.x,-1,1):0):(inp.right?1:0)-(inp.left?1:0);
 const flashMsg=(m,ms=1300)=>{G.lastMsg=m;G.msgT=ms/1000;say(m,ms)};
 const snapCam=(x,y,z,h,yaw,tilt)=>{G.cx=x;G.cy=y;G.cz=z;G.ch=h;G.cyaw=yaw;G.ctilt=tilt;G.camSnap=true};
 
@@ -62,13 +62,13 @@ function menu(){
     const grid=el('div','games');grid.style.maxWidth='none';grid.style.marginTop='10px';
     EVENTS.forEach(ev=>{const b=el('button','game'),sc=rec[ev]||0;b.append(el('b','',tr(INFO[ev].n)+(sc?' · '+sc+' p':'')),el('span','',tr(INFO[ev].d)));b.onclick=()=>{G.tour=false;brief(ev)};grid.append(b)});
     c.append(grid);
-    const B=el('div','btns'),me=el('button','sec',tr('Menu'));me.onclick=toMenu;B.append(shareBtn('ullevaal','Penalty King · Oslo Simulator',rec.total||0),me);c.append(B);
+    const B=el('div','btns'),me=el('button','sec',tr('Menu'));me.onclick=toMenu;B.append(shareBtn('ullevaal',tr('Penalty King')+' · Oslo Simulator',rec.total||0),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){tb.click();return true}}})}
 
 function brief(ev){
   if(!st.ready)return;
   G.ev=ev;setHash('ullevaal/'+ev);ensureSummer();S.mode='ulbrief';st.hold=true;
-  const p0=ulFloor();pl.reset();pl.x=UL_O.x;pl.y=UL_O.y;pl.z=grassZ(UL_O.x,UL_O.y,p0);pl.jump=true; // a link opens the event without the menu
+  const p0=ulFloor();pl.reset();S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;pl.x=UL_O.x;pl.y=UL_O.y;pl.z=grassZ(UL_O.x,UL_O.y,p0);pl.jump=true; // a link opens the event without the menu
   enter();document.body.classList.remove('race');panel(null);setupEvent(ev);
   const rec=store()[ev]||0;
   const ctrl={freekick:'A/D aim over the wall · Space shoot!',keeper:'A/D dive left/right · Space lunge!',corners:'A/D aim at the glowing target · Space shoot!',keepie:'A/D move under ball · Space kick!'}[ev];
@@ -80,7 +80,7 @@ function brief(ev){
     c.append(el('p','rules',tr(ctrl)));
     const B=el('div','btns'),go=el('button','pri'),bk=el('button','sec',tr('Events'));
     go.append(el('kbd','','Enter'),el('span','',tr('Start event')));go.onclick=()=>startEvent(ev);bk.onclick=menu;
-    B.append(go,bk,shareBtn('ullevaal/'+ev,'Penalty King: '+tr(INFO[ev].n),rec));c.append(B);
+    B.append(go,bk,shareBtn('ullevaal/'+ev,tr('Penalty King')+': '+tr(INFO[ev].n),rec));c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){startEvent(ev);return true}}})}
 
 function setupEvent(ev){
@@ -108,16 +108,17 @@ function finishEvent(summary=''){
     if(doneTour){
       c.append(el('p','over',tr('Ullevaal Cup complete!')),el('h2','',tot+' p'),el('p','',tr(rankOf(tot))));
       const L=el('div','res');EVENTS.forEach((ev,i)=>{const r=el('div','who');r.append(el('b','',i+1),el('span','',tr(INFO[ev].n)),el('em','',(G.tourScores[i]||0)+' p'));L.append(r)});c.append(L);
+      self.OSLO_RETRO?.appendBeat?.(c,el,'ullevaal','',tot);
       const B=el('div','btns'),ag=el('button','pri',tr('Play again')),hub=el('button','sec',tr('Events')),m=el('button','sec',tr('Menu'));
       ag.onclick=()=>{G.tour=true;G.tourIdx=0;G.tourScores=[];brief(EVENTS[0])};hub.onclick=menu;m.onclick=toMenu;
-      B.append(ag,hub,shareBtn('ullevaal','Penalty King',tot),m);c.append(B);
+      B.append(ag,hub,shareBtn('ullevaal',tr('Penalty King'),tot),m);c.append(B);
       return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)ag.click();return true}}}
     c.append(el('p','over',tr(INFO[G.ev].n)),el('h2','',score+' p'));
     self.OSLO_RETRO?.appendBeat?.(c,el,'ullevaal',G.ev,score,false,'p');
     c.append(el('p','',(summary?summary+' · ':'')+(best&&score>0?tr('New personal best!'):tr('Your best score')+': '+Math.max(old,score)+' p')));
     const B=el('div','btns');
-    if(G.tour){const nx=el('button','pri',tr('Next event')+': '+tr(INFO[EVENTS[G.tourIdx+1]].n));nx.onclick=()=>{G.tourIdx++;brief(EVENTS[G.tourIdx])};B.append(nx,shareBtn('ullevaal','Penalty King'))}
-    else{const ag=el('button','pri',tr('Play again')),hub=el('button','sec',tr('Events'));ag.onclick=()=>startEvent(G.ev);hub.onclick=menu;B.append(ag,hub,shareBtn('ullevaal/'+G.ev,'Penalty King: '+tr(INFO[G.ev].n),score))}
+    if(G.tour){const nx=el('button','pri',tr('Next event')+': '+tr(INFO[EVENTS[G.tourIdx+1]].n));nx.onclick=()=>{G.tourIdx++;brief(EVENTS[G.tourIdx])};B.append(nx,shareBtn('ullevaal/'+G.ev,tr('Penalty King')+': '+tr(INFO[G.ev].n),score))}
+    else{const ag=el('button','pri',tr('Play again')),hub=el('button','sec',tr('Events'));ag.onclick=()=>startEvent(G.ev);hub.onclick=menu;B.append(ag,hub,shareBtn('ullevaal/'+G.ev,tr('Penalty King')+': '+tr(INFO[G.ev].n),score))}
     const m=el('button','sec',tr('Menu'));m.onclick=toMenu;B.append(m);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)B.firstChild.click();return true}}})}
 
@@ -134,7 +135,7 @@ function action(){
       G.combo++;const g=40*Math.min(6,G.combo);G.pts+=g;self.Sound?.safe?.();flashMsg(tr('KEEP UP!')+' ×'+G.combo+' (+'+g+')',600);return true}}
   return false}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   if(G.msgT>0)G.msgT-=dt;if(S.mode!=='ulplay')return;
   const sx=steerX();
   if(G.ev==='freekick'||G.ev==='corners'){
@@ -196,10 +197,10 @@ function hud(){
   $('rhS').textContent=G.msgT>0?G.lastMsg:tr('A/D · Space');return true}
 function mini(c,X,Y){if(!active())return;c.save();c.fillStyle='#1d4f8a';c.beginPath();c.arc(X(ENTRY.x),Y(ENTRY.y),6,0,7);c.fill();c.restore()}
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#1d4f8a';c.strokeStyle='#16181c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
-const actLabel=()=>S.mode==='ulplay'?tr(G.ev==='keeper'?'Dive!':G.ev==='keepie'?'Kick!':'Shoot!'):'';
-const hint=()=>S.mode==='ulplay'?'A/D · Space  '+actLabel():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  '+tr('Penalty King'):'');
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Penalty King':'';
-const use=()=>S.mode==='ulplay'?action():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
+const actLabel=()=>S.mode==='ulplay'?tr(G.ev==='keeper'?'Lunge!':G.ev==='keepie'?'Kick!':'Shoot!'):'';
+const hint=()=>S.mode==='ulplay'?'A/D · Space  '+actLabel():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  '+tr('Penalty King'):'');
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Penalty King':'';
+const use=()=>S.mode==='ulplay'?action():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
 const key=k=>S.mode==='ulplay'&&k==='Space'?action():false;
 if($('bUllevaal'))$('bUllevaal').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:()=>{},use,key,stop(){G.tour=false;restoreWeather()}}}
+return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:()=>{},use,key,stop(){if(active()){pl.z=0;pl.vx=pl.vy=0}G.tour=false;restoreWeather()}}}

@@ -37,7 +37,7 @@ function spawnShips(){
 function menu(){
   if(!st.ready)return;
   setHash('cannon');ensureSummer();S.mode='cnmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
-  enter();document.body.classList.remove('race');panel(null);st.hold=true;pl.reset();
+  enter();document.body.classList.remove('race');panel(null);self.OSLO_RETRO?.gauge?.(false);st.hold=true;pl.reset();
   pl.x=FT.x;pl.y=FT.y;pl.z=1;pl.jump=true;spawnShips();
   const fp=ftW(65,0);G.cx=fp.x;G.cy=fp.y;G.cz=4;G.ch=105;G.cyaw=AIM_A;G.ctilt=.76;G.camSnap=true;
   const rec=store();
@@ -49,7 +49,7 @@ function menu(){
     c.append(el('p','rules',tr('W/S angle · A/D power · Space fire cannon!')));
     const B=el('div','btns'),go=el('button','pri'),me=el('button','sec',tr('Menu'));
     go.append(el('kbd','','Enter'),el('span','',tr('Start duel')));go.onclick=start;me.onclick=toMenu;
-    B.append(go,shareBtn('cannon','Fortress Duel · Oslo Simulator',rec.best||0),me);c.append(B);
+    B.append(go,shareBtn('cannon',tr('Fortress Duel')+' · Oslo Simulator',rec.best||0),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){start();return true}}})}
 
 function start(){
@@ -76,15 +76,15 @@ function endGame(won){
     self.OSLO_RETRO?.appendBeat?.(c,el,'cannon','',G.pts,false,'p');
     c.append(el('p','',G.sunk+' '+tr('ships sunk')+(best&&G.pts>0?' · '+tr('New personal best!'):'')));
     const B=el('div','btns'),ag=el('button','pri',tr('Play again')),me=el('button','sec',tr('Menu'));
-    ag.onclick=start;me.onclick=toMenu;B.append(ag,shareBtn('cannon','Fortress Duel',G.pts),me);c.append(B);
+    ag.onclick=start;me.onclick=toMenu;B.append(ag,shareBtn('cannon',tr('Fortress Duel'),G.pts),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)start();return true}}})}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   stepFx(dt);if(G.msgT>0)G.msgT-=dt;
   if(S.mode!=='cnplay')return;
   if(G.reload>0)G.reload-=dt;
-  const sx=Math.abs(touch.x)>.08?touch.x:(inp.right?1:0)-(inp.left?1:0);
-  const sy=Math.abs(touch.y)>.08?touch.y:(inp.up?1:0)-(inp.down?1:0);
+  const sx=touch.x||touch.y?(Math.abs(touch.x)>.08?clamp(touch.x,-1,1):0):(inp.right?1:0)-(inp.left?1:0);
+  const sy=touch.x||touch.y?(Math.abs(touch.y)>.08?clamp(touch.y,-1,1):0):(inp.up?1:0)-(inp.down?1:0);
   G.ang=clamp(G.ang+sy*36*dt,10,75);
   G.pwr=clamp(G.pwr+sx*42*dt,25,100);
   for(const sh of G.ships){
@@ -100,9 +100,9 @@ function tick(dt){
         const hp=ftW(sh.s,sh.v);burst(hp.x,hp.y,3,22,[1,.55,.15],9,26);self.Sound?.boom?self.Sound.boom():self.Sound?.cheer?.();
         flashMsg(tr('DIRECT HIT!')+' (+'+(250+Math.round(sh.s*2))+')',1300);
         G.wind=Math.round((Math.random()-.5)*14);
-        if(G.ships.every(x=>!x.alive)){if(G.sunk>=9)endGame(true);else spawnShips()}
-        return}}
-    if(b.z<=0||b.s>210){const sp=ftW(b.s,b.v);burst(sp.x,sp.y,.5,14,[.85,.95,1],6,26);self.Sound?.plop?self.Sound.plop():self.Sound?.buzz?.();flashMsg(tr('SPLASH!'),900);G.ball=null}}
+        if(G.ships.every(x=>!x.alive)){if(G.sunk>=9){endGame(true);return}spawnShips()}
+        break}}
+    if(G.ball&&(b.z<=0||b.s>210)){const sp=ftW(b.s,b.v);burst(sp.x,sp.y,.5,14,[.85,.95,1],6,26);self.Sound?.plop?self.Sound.plop():self.Sound?.buzz?.();flashMsg(tr('SPLASH!'),900);G.ball=null}}
   for(let i=G.enemyBalls.length-1;i>=0;i--){
     const b=G.enemyBalls[i];b.vz-=9.8*dt;b.s+=b.vs*dt;b.v+=b.vv*dt;b.z+=b.vz*dt;
     if(b.s<=2&&b.z<=14){G.enemyBalls.splice(i,1);G.lives--;pl.shake=.55;self.Sound?.boom?self.Sound.boom():self.Sound?.buzz?.();burst(FT.x,FT.y,9,14,[1,.35,.15],7,26);flashMsg(tr('WALL HIT!')+' ('+G.lives+' '+tr('left')+')',1200);if(G.lives<=0){endGame(false);return}}
@@ -134,7 +134,7 @@ function frame({add,who,li,see}){
 function hud(){
   if(S.mode!=='cnplay'){return false}
   $('rh').style.display='';
-  const wStr=G.wind===0?'0 m/s':(G.wind>0?'→ ':'← ')+Math.abs(G.wind)+' m/s';
+  const wStr=G.wind===0?'0 m/s':(G.wind>0?'↑ +':'↓ ')+G.wind+' m/s';
   $('rhLeg').textContent=tr('Angle')+' '+Math.round(G.ang)+'° · '+wStr;
   $('rhT').textContent=G.pts+' p';
   $('rhS').textContent=tr('Sunk')+': '+G.sunk+'/9 · '+tr('Lives')+': '+'♥'.repeat(Math.max(0,G.lives))+(G.msgT>0?' · '+G.lastMsg:'');
@@ -143,9 +143,9 @@ function hud(){
 function mini(c,X,Y){if(!active())return;c.save();c.fillStyle='#c0392b';for(const sh of G.ships)if(sh.alive){const p=ftW(sh.s,sh.v);c.beginPath();c.arc(X(p.x),Y(p.y),4,0,7);c.fill()}c.restore()}
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#c0392b';c.strokeStyle='#16181c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
 const actLabel=()=>S.mode==='cnplay'?tr('Fire!'):'';
-const hint=()=>S.mode==='cnplay'?'W/S '+tr('Angle')+' · A/D '+tr('Shot power')+' · Space  '+tr('Fire!'):(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  '+tr('Fortress Duel'):'');
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Fortress Duel':'';
-const use=()=>S.mode==='cnplay'?fire():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
+const hint=()=>S.mode==='cnplay'?'W/S '+tr('Angle')+' · A/D '+tr('Shot power')+' · Space  '+tr('Fire!'):(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  '+tr('Fortress Duel'):'');
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Fortress Duel':'';
+const use=()=>S.mode==='cnplay'?fire():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
 const key=k=>S.mode==='cnplay'&&k==='Space'?fire():false;
 if($('bCannon'))$('bCannon').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,active,flying,menu,start,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:()=>{},use,key,stop(){G.fx=[];restoreWeather()}}}
+return{G,ENTRY,active,flying,menu,start,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:()=>{},use,key,stop(){if(active()){pl.z=0;pl.vx=pl.vy=0}G.fx=[];restoreWeather()}}}

@@ -46,7 +46,7 @@ const G={
   snowmen:[],moguls:[],stars:[],gates:[],kickers:[],boosts:[],rocks:[],pickups:[],
   forts:[],enemies:[],balls:[],fx:[],
   // snowball blast
-  aimU:259,aimV:0,duck:false,throwCd:0,spawnT:0,streak:0,stunT:0,hits:0,splats:0,
+  aimU:259,aimV:0,aimDir:-1,duck:false,throwCd:0,spawnT:0,streak:0,stunT:0,hits:0,splats:0,
   // inner-tube thrash
   rival:{s:0,v:-2.4,vu:0,vv:0,z:0,vz:0,spin:0,spinT:0,air:false},bashT:0,bashCd:0,smashes:0,bashes:0,
   // camera smoothing
@@ -57,8 +57,8 @@ const G={
 const active=()=>/^sd(menu|brief|play|done)$/.test(S.mode);
 const flying=()=>active();
 const store=()=>{if(!mem.skiordie)mem.skiordie={acro:0,pipe:0,downhill:0,snowball:0,tube:0,total:0};return mem.skiordie};
-const steerX=()=>Math.abs(touch.x)>.08?clamp(touch.x,-1,1):(inp.right?1:0)-(inp.left?1:0);
-const steerY=()=>Math.abs(touch.y)>.08?clamp(touch.y,-1,1):(inp.up?1:0)-(inp.down?1:0);
+const steerX=()=>touch.x||touch.y?(Math.abs(touch.x)>.08?clamp(touch.x,-1,1):0):(inp.right?1:0)-(inp.left?1:0);
+const steerY=()=>touch.x||touch.y?(Math.abs(touch.y)>.08?clamp(touch.y,-1,1):0):(inp.up?1:0)-(inp.down?1:0);
 const grabHeld=()=>!!((inp.brake&&!touch.b)||G.actHeld);
 const flashMsg=(m,ms=1800)=>{G.lastMsg=m;G.msgT=ms/1000;say(m,ms)};
 const snapCam=(x,y,z,h,yaw,tilt)=>{G.cx=x;G.cy=y;G.cz=z;G.ch=h;G.cyaw=yaw;G.ctilt=tilt;G.camSnap=true};
@@ -117,7 +117,7 @@ const setHash=h=>{try{self.OSLO_RETRO?OSLO_RETRO.setHash(h):history.replaceState
 // ---- Hub menu & Tournament
 function menu(){
   if(!st.ready)return;
-  G.tour=false;G.tourIdx=0;G.tourScores=[];G.fx=[];G.actHeld=false;
+  clearTimeout(cdT);cdT=0;G.tour=false;G.tourIdx=0;G.tourScores=[];G.fx=[];G.actHeld=false;
   setHash('skidie');ensureSnow();S.mode='sdmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
   enter();document.body.classList.remove('race');panel(null);st.hold=true;pl.reset();
   const p=hkW(95,0);pl.x=p.x;pl.y=p.y;pl.z=0;pl.jump=true;
@@ -176,7 +176,7 @@ function startEvent(ev){
   else if(ev==='tube')flashMsg(tr('Beat Ragnar down Holmenkollen!'),2600)}
 
 function setupEvent(ev,preview){
-  G.t=0;G.pts=0;G.endT=0;G.crash=false;G.wipeT=0;G.fx=[];G.lastMsg='';G.msgT=0;G.cd=preview?0:1.2;
+  clearTimeout(cdT);cdT=0;G.t=0;G.pts=0;G.endT=0;G.crash=false;G.wipeT=0;G.fx=[];G.lastMsg='';G.msgT=0;G.cd=preview?0:1.2;
   G.snowmen=[];G.moguls=[];G.stars=[];G.gates=[];G.kickers=[];G.boosts=[];G.rocks=[];G.pickups=[];G.forts=[];G.enemies=[];G.balls=[];
   resetTricks();
   if(ev==='acro'){
@@ -202,7 +202,7 @@ function setupEvent(ev,preview){
     const p=dhW(0,0);pl.x=p.x;pl.y=p.y;pl.jump=true;
     snapCam(p.x,p.y,world.hg(p.x,p.y)+2,36,DH_A,.78)}
   else if(ev==='snowball'){
-    G.u=276;G.v=0;G.z=0;G.t=45;G.aimU=259;G.aimV=0;G.duck=false;G.throwCd=0;G.spawnT=.5;G.streak=0;G.stunT=0;G.hits=0;G.splats=0;
+    G.u=276;G.v=0;G.z=0;G.t=45;G.aimU=259;G.aimV=0;G.aimDir=-1;G.duck=false;G.throwCd=0;G.spawnT=.5;G.streak=0;G.stunT=0;G.hits=0;G.splats=0;
     const rows=[{u:266,vs:[-7,0,7],pts:75},{u:259,vs:[-9,-3,3,9],pts:100},{u:252,vs:[-6,0,6],pts:150}];
     for(let r=0;r<rows.length;r++)for(const v of rows[r].vs)G.forts.push({u:rows[r].u,v,row:r,pts:rows[r].pts,busy:false});
     const p=hkW(264,0);pl.x=p.x;pl.y=p.y;pl.jump=true;
@@ -255,7 +255,7 @@ function finishEvent(summary=''){
     const B=el('div','btns');
     if(G.tour){
       const nx=EVENTS[G.tourIdx+1],nb=el('button','pri',tr('Next event')+': '+tr(INFO[nx].n)),evb=el('button','sec',tr('Events')),m=el('button','sec',tr('Menu'));
-      nb.onclick=()=>{G.tourIdx++;brief(nx)};evb.onclick=menu;m.onclick=toMenu;B.append(nb,evb,shareBtn('skidie',tr('Kollen Chaos')+' · Oslo Simulator',G.tourScores.reduce((a,b)=>a+b,0)),m);c.append(B);
+      nb.onclick=()=>{G.tourIdx++;brief(nx)};evb.onclick=menu;m.onclick=toMenu;B.append(nb,evb,shareBtn('skidie/'+G.ev,tr('Kollen Chaos')+': '+tr(INFO[G.ev].n)+' · '+score+' p',score),m);c.append(B);
       return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700){G.tourIdx++;brief(nx)}return true}}}
     const ag=el('button','pri',tr('Play again')),evb=el('button','sec',tr('Events')),m=el('button','sec',tr('Menu'));
     ag.onclick=()=>startEvent(G.ev);evb.onclick=menu;m.onclick=toMenu;B.append(ag,evb,shareBtn('skidie/'+G.ev,tr('Kollen Chaos')+': '+tr(INFO[G.ev].n)+' · '+score+' p',score),m);c.append(B);
@@ -447,8 +447,8 @@ function tickSnowball(dt){
   const sx=steerX(),sy=steerY();
   // Camera yaw = HK_A + Math.PI -> screen right is +v
   G.duck=(sy<-.35||!!touch.b)&&G.stunT<=0;
-  if(G.stunT<=0&&!G.duck){G.v=clamp(G.v+sx*13*dt,-10,10);G.aimV=G.v}
-  if(sy>.25)G.aimU=clamp(G.aimU-22*dt,252,266);
+  if(G.stunT<=0&&!G.duck&&Math.abs(sx)>.01){G.v=clamp(G.v+sx*13*dt,-10,10);G.aimV=G.v}
+  if(sy>.25){G.aimU+=G.aimDir*18*dt;if(G.aimU<=252){G.aimU=252;G.aimDir=1}else if(G.aimU>=266){G.aimU=266;G.aimDir=-1}}
   // Spawn enemies
   G.spawnT-=dt;const maxEn=G.t<15?4:G.t<30?3:2;
   if(G.spawnT<=0&&G.enemies.length<maxEn){
@@ -533,7 +533,7 @@ function tickTube(dt){
     const won=G.s>=ls.s,placeP=won?400:150,tb=Math.max(0,Math.round((55-G.t)*20));G.pts+=placeP+tb;
     finishEvent(tr(won?'1st place!':'2nd place')+' (+'+placeP+') · '+tr('Time bonus')+': +'+tb+' p')}}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   stepFx(dt);
   if(G.msgT>0)G.msgT-=dt;
   if(S.mode!=='sdplay')return;
@@ -541,7 +541,7 @@ function tick(dt){
     const prev=Math.ceil(G.cd);G.cd-=dt;const n=Math.ceil(G.cd);
     if(n!==prev&&n>0)self.Sound?.tap?.();
     const ct=$('count');if(ct){ct.textContent=n>0?n:tr('Go!');ct.style.opacity=1}
-    if(G.cd<=0){self.Sound?.crack?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;const ct=$('count');if(ct)ct.style.opacity=0},450)}
+    if(G.cd<=0){self.Sound?.crack?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;if(S.mode!=='sdplay')return;const ct=$('count');if(ct)ct.style.opacity=0},450)}
     return}
   if(G.ev==='acro')tickAcro(dt);
   else if(G.ev==='pipe')tickPipe(dt);
@@ -703,18 +703,19 @@ const hint=()=>{
     if(G.ev==='downhill')return'A/D  '+tr('Carve')+' · Space  '+tr('Jump!');
     if(G.ev==='snowball')return'A/D  '+tr('Move')+' · S  '+tr('Duck!')+' · Space  '+tr('Throw!');
     return'A/D  '+tr('Steer')+' · Space  '+tr('Bash!')}
-  if(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12)return'E  Kollen Chaos';
+  if(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12)return'E  Kollen Chaos';
   return''};
 
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Kollen Chaos':'';
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Kollen Chaos':'';
 function use(){
   if(S.mode==='sdplay')return doPrimary();
-  if(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12){menu();return true}
+  if(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12){menu();return true}
   return false}
 function key(k){
   if(S.mode==='sdplay'&&k==='Space')return doPrimary();
   return false}
 
+addEventListener('blur',()=>{G.actHeld=false});
 if($('bSkiDie'))$('bSkiDie').onclick=e=>{e.currentTarget.blur();menu()};
 let cdT=0;
 return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:v=>{G.actHeld=!!v},onClick,use,key,stop(){clearTimeout(cdT);cdT=0;G.actHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}

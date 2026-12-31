@@ -1,10 +1,11 @@
 // Festival Boss: 3-day Oslo music festival sim set in Tøyenparken / Ekebergsletta.
 // Zero external libraries, localStorage persistence, shareable FEST1 codes, mobile-first HUD.
 function FestivalOslo(X){
-const{O,S,el,card,mem,keep,toMenu}=X,{st,say}=O,$=i=>document.getElementById(i);
+const{O,S,el,card,mem,keep,tag,panel,enter,toMenu}=X,{st,pl,say}=O,$=i=>document.getElementById(i);
 const tr=s=>self.OSLO_LANG?.t(s)||s,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 const setHash=h=>self.OSLO_RETRO?.setHash?.(h),shareBtn=(h,t,s)=>self.OSLO_RETRO?.shareBtn?.(h,t,s,'p',el)||el('button','sec','');
 const fmtKr=n=>Math.round(n).toLocaleString('nb-NO')+' kr';
+const beginSim=()=>{if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;enter();document.body.classList.remove('race');panel(null);pl.reset?.();st.hold=true};
 const ENTRY={x:1069,y:776};
 const GRID_W=14,GRID_H=9,MAX_DAYS=3;
 
@@ -32,21 +33,22 @@ const SCENARIOS=[
   {id:'sandbox',n:'Sandbox',desc:'Build freely with a big budget and no game over.',cash:999000,bg:'#1f4a2f',gridCol:'#285e3c',rainDay:0,target:0,sandbox:true}
 ];
 
-const G={uiEl:null,cv:null,ctx:null,scen:SCENARIOS[0],day:1,hour:13,min:0,speed:1,cash:320000,score:0,happy:78,crowd:0,fines:0,rain:false,curfewOn:true,
+const G={uiEl:null,cv:null,ctx:null,scen:SCENARIOS[0],day:1,hour:13,min:0,speed:1,prevSpeed:1,cash:320000,score:0,happy:78,crowd:0,peakCrowd:0,fines:0,rain:false,curfewOn:true,
   tool:'main',grid:[],slots:{},guests:[],alert:'',alertT:0,bleed:0,mud:0,ended:false,modal:null,rafT:0,last:0,saveKey:'oslo-festival-v1'};
 
 function store(){if(!mem.festival)mem.festival={best:0,runs:0};return mem.festival}
 function emptyGrid(){return Array.from({length:GRID_H},()=>Array(GRID_W).fill(null))}
 function setupScenario(id){
   const sc=SCENARIOS.find(s=>s.id===id)||SCENARIOS[0];
-  G.scen=sc;G.day=1;G.hour=12;G.min=0;G.speed=1;G.cash=sc.cash;G.happy=80;G.crowd=0;G.fines=0;G.rain=false;G.curfewOn=true;
+  G.scen=sc;G.day=1;G.hour=12;G.min=0;G.speed=1;G.prevSpeed=1;G.cash=sc.cash;G.happy=80;G.crowd=0;G.fines=0;G.rain=false;G.curfewOn=true;
   G.tool='main';G.grid=emptyGrid();G.slots={1:['fjord','aker'],2:['gruner','nord'],3:['vinter','sol']};
   G.guests=[];G.alert='';G.alertT=0;G.bleed=0;G.mud=0;G.ended=false;G.modal=null;
+  const m=$('feModal');if(m)m.style.display='none';
   // Starter layout so the grounds immediately come alive
   placeRaw(3,2,'main');placeRaw(10,5,'tent');placeRaw(6,6,'food');placeRaw(7,6,'bar');placeRaw(2,7,'wc');placeRaw(11,7,'water');placeRaw(6,2,'aid');
   G.cash=sc.cash;
   for(let i=0;i<36;i++)spawnGuest();
-  G.crowd=145;
+  G.crowd=145;G.peakCrowd=G.crowd;G.bleed=calcBleed();
   computeScore();
 }
 function placeRaw(x,y,t){if(y>=0&&y<GRID_H&&x>=0&&x<GRID_W)G.grid[y][x]=t}
@@ -78,14 +80,15 @@ function encodeCode(){
 function importCode(raw){
   const m=/FEST1-([A-Za-z0-9_-]+)/.exec(String(raw||''));if(!m)return{ok:false,err:tr('Invalid festival code')};
   try{
-    const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
-    setupScenario(j.s||'toyen');G.grid=emptyGrid();
-    for(const e of j.c||[]){const[x,y,t]=e.split(',');if(ITEMS[t])placeRaw(+x,+y,t)}
-    renderHud();draw();return{ok:true};
+    let b64=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b64.length%4)b64+='=';
+    const j=JSON.parse(decodeURIComponent(escape(atob(b64))));
+    setupScenario(j.s||'toyen');if(j.d)G.day=clamp(+j.d||1,1,MAX_DAYS);G.rain=G.scen.rainDay===G.day;G.grid=emptyGrid();
+    for(const e of j.c||[]){const[x,y,t]=String(e).split(',');if(ITEMS[t])placeRaw(+x,+y,t)}
+    G.bleed=calcBleed();computeScore();renderHud();draw();return{ok:true};
   }catch(e){return{ok:false,err:tr('Invalid festival code')}}
 }
-function saveLocal(){try{localStorage.setItem(G.saveKey,JSON.stringify({s:G.scen.id,d:G.day,h:G.hour,cash:G.cash,happy:G.happy,score:G.score,grid:G.grid,slots:G.slots}))}catch(e){}}
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(G.saveKey)||'null');if(!j)return false;setupScenario(j.s);G.day=j.d||1;G.hour=j.h||12;G.cash=j.cash||300000;G.happy=j.happy||75;G.grid=j.grid||emptyGrid();G.slots=j.slots||G.slots;return true}catch(e){return false}}
+function saveLocal(){try{localStorage.setItem(G.saveKey,JSON.stringify({s:G.scen.id,d:G.day,h:G.hour,cash:G.cash,happy:G.happy,peakCrowd:G.peakCrowd,score:G.score,grid:G.grid,slots:G.slots}))}catch(e){}}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(G.saveKey)||'null');if(!j)return false;setupScenario(j.s);G.day=j.d||1;G.hour=j.h||12;G.cash=j.cash??300000;G.happy=j.happy??75;G.grid=j.grid||emptyGrid();G.slots=j.slots||G.slots;G.rain=G.scen.rainDay===G.day;G.bleed=calcBleed();G.peakCrowd=j.peakCrowd||G.crowd;computeScore();return true}catch(e){return false}}
 
 function simStep(dt){
   if(G.ended||G.speed<=0||S.mode!=='feplay')return;
@@ -110,6 +113,7 @@ function simStep(dt){
     const peak=G.hour>=16&&G.hour<=22.5?1.35:0.75;
     const wantCrowd=Math.round((stages>0?70:15)+hype*2.4*peak*(G.rain?0.78:1.0));
     G.crowd=Math.round(G.crowd+(wantCrowd-G.crowd)*0.35);
+    G.peakCrowd=Math.max(G.peakCrowd||0,G.crowd);
     G.bleed=calcBleed();
     const wcOk=cnt('wc')*90>=G.crowd*0.8,waOk=cnt('water')*140>=G.crowd*0.65,foodOk=cnt('food')*65>=G.crowd*0.5,aidOk=cnt('aid')>0;
     let dh=0;
@@ -148,19 +152,21 @@ function simStep(dt){
 }
 
 function finishGame(){
-  G.ended=true;computeScore();const r=store();if(G.score>r.best)r.best=G.score;r.runs=(r.runs||0)+1;keep();
-  self.OSLO_RETRO?.checkDaily?.('festival','',G.score);self.Sound?.fanfare?.();
+  G.ended=true;G.peakCrowd=Math.max(G.peakCrowd||0,G.crowd);computeScore();const r=store();if(G.score>r.best)r.best=G.score;r.runs=(r.runs||0)+1;keep();
+  self.OSLO_RETRO?.checkDaily?.('festival',G.scen.id,G.score);self.Sound?.fanfare?.();
+  const m=$('feModal');if(m)m.style.display='none';
   if(G.uiEl)G.uiEl.style.display='none';S.mode='fedone';
   card(c=>{
     c.append(el('p','over',tr('Festival Boss')),el('h2','',G.score+' p'));
     c.append(el('p','',G.score>=(G.scen.target||0)?tr('Oslo loved the festival!'):tr('Good effort — try reducing sound bleed and queues.')));
     const L=el('div','res one');
-    for(const[k,v]of[[tr('Happiness'),Math.round(G.happy)+' %'],[tr('Peak crowd'),G.crowd],[tr('Cash'),fmtKr(G.cash)],[tr('Curfew fines'),fmtKr(G.fines)]]){
+    for(const[k,v]of[[tr('Happiness'),Math.round(G.happy)+' %'],[tr('Peak crowd'),G.peakCrowd||G.crowd],[tr('Cash'),fmtKr(G.cash)],[tr('Curfew fines'),fmtKr(G.fines)]]){
       const row=el('div','who');row.append(el('b','','·'),el('span','',k),el('em','',String(v)));L.append(row)}
     c.append(L);
+    self.OSLO_RETRO?.appendBeat(c,el,'festival',G.scen.id,G.score,false,'p');
     const B=el('div','btns'),ag=el('button','pri',tr('Play again')),me=el('button','sec',tr('Menu'));
     ag.onclick=()=>startScenario(G.scen.id);me.onclick=toMenu;
-    B.append(ag,shareBtn('festival','Festival Boss',G.score),me);c.append(B);
+    B.append(ag,shareBtn('festival',tr('Festival Boss'),G.score),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){ag.click();return true}}});
 }
 
@@ -253,6 +259,7 @@ function renderHud(){
   for(const t of[tr('Day')+' '+G.day+'/'+MAX_DAYS+' '+hh,fmtKr(G.cash),tr('Crowd')+': '+G.crowd,tr('Happy')+': '+Math.round(G.happy)+'%',tr('Bleed')+': '+G.bleed+'%',G.score+' p']){
     const sp=el('span','',t);sp.style.cssText='padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.1)';s.append(sp)}
   if(G.rain){const r=el('span','',tr('Rain'));r.style.cssText='padding:2px 6px;border-radius:5px;background:#0284c7;color:#fff';s.append(r)}
+  const sb=$('feSpdBtn');if(sb)sb.textContent=G.speed===0?'❚❚':G.speed+'×';
   const al=$('feAlert');if(al){al.style.display=G.alert?'block':'none';al.textContent=G.alert}
   document.querySelectorAll('#feBot button[data-tool]').forEach(b=>b.style.outline=b.dataset.tool===G.tool?'2px solid #ffd23c':'');
 }
@@ -296,21 +303,22 @@ function ensureUI(){
       #feMid{position:relative;flex:1;overflow:hidden;touch-action:none}
       #feBot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 8px max(28px,calc(26px + env(safe-area-inset-bottom)));background:#0b1e13;border-top:2px solid #ffd23c}
       #feAlert{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;background:#fef08a;color:#111827;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;display:none;max-width:calc(100vw - 24px)}
-      #feModal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#0f172a;color:#f8fafc;border:2px solid #ffd23c;border-radius:10px;padding:12px;display:none;width:min(460px,calc(100vw - 16px));max-height:85dvh;overflow-y:auto;z-index:8;font-size:12px}
+      #feModal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#0f172a;color:#f8fafc;border:2px solid #ffd23c;border-radius:10px;padding:12px;display:none;width:min(460px,calc(100vw - 16px));max-height:min(85dvh,calc(100% - 12px))!important;overflow-y:auto;z-index:8;font-size:12px}
       @media(max-width:720px){
-        #feTop{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
-        #feTop>button{flex:0 0 auto}
+        #feTop{flex-wrap:nowrap;overflow:hidden;white-space:nowrap;gap:3px!important;padding:4px 6px!important}
+        #feTop>button{flex:0 0 auto;padding:2px 6px!important;font-size:10.5px!important;min-width:0!important;min-height:28px!important}
         #feStats{flex:1 1 0;min-width:0;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #feStats::-webkit-scrollbar{display:none}
         #feBot{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:max(28px,calc(26px + env(safe-area-inset-bottom)));scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #feBot button{flex:0 0 auto}
       }
-      @media(pointer:coarse){#feWrap button{min-height:36px}}`;
+      @media(max-width:600px){#feBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}
+      @media(pointer:coarse){#feBot button,#feModal button{min-height:36px}}`;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='feWrap';
   const top=el('div','');top.id='feTop';
   const stats=el('div','');stats.id='feStats';
-  const spd=el('button','sec','1×');spd.type='button';spd.onclick=()=>{G.speed=G.speed===0?1:G.speed===1?2:G.speed===2?4:0;spd.textContent=G.speed===0?'❚❚':G.speed+'×'};
+  const spd=el('button','sec','1×');spd.id='feSpdBtn';spd.type='button';spd.onclick=()=>{G.speed=G.speed===0?1:G.speed===1?2:G.speed===2?4:0;if(G.speed>0)G.prevSpeed=G.speed;renderHud()};
   const ln=el('button','sec',tr('Lineup'));ln.type='button';ln.onclick=openLineup;
   const mn=el('button','sec',tr('Menu'));mn.type='button';mn.onclick=()=>{saveLocal();toMenu()};
   top.append(stats,spd,ln,mn);
@@ -322,25 +330,26 @@ function ensureUI(){
   for(const[k,it]of Object.entries(ITEMS)){
     const b=el('button','sec',it.icon+' '+tr(it.n)+' '+Math.round(it.c/1000)+'k');b.dataset.tool=k;b.type='button';b.style.cssText='font-size:11px;padding:3px 7px';
     b.onclick=()=>{G.tool=k;renderHud()};bot.append(b)}
-  const rm=el('button','sec','🗑 '+tr('Clear'));rm.dataset.tool='clear';rm.type='button';rm.style.cssText='font-size:11px;padding:3px 7px';rm.onclick=()=>{G.tool='clear';renderHud()};bot.append(rm);
+  const rm=el('button','sec','🗑 '+tr('Remove'));rm.dataset.tool='clear';rm.type='button';rm.style.cssText='font-size:11px;padding:3px 7px';rm.onclick=()=>{G.tool='clear';renderHud()};bot.append(rm);
   cv.addEventListener('pointerdown',e=>{
     if(S.mode!=='feplay')return;const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
     const hit=fromScreen(gridGeom(),sx,sy);if(!hit)return;const[gx,gy]=hit;
-    if(G.tool==='clear'){if(G.grid[gy][gx]){G.grid[gy][gx]=null;G.cash+=4000;self.Sound?.nope?.()}renderHud();draw();return}
+    if(G.tool==='clear'){if(G.grid[gy][gx]){G.grid[gy][gx]=null;G.cash+=4000;self.Sound?.nope?.()}G.bleed=calcBleed();computeScore();renderHud();draw();return}
     const it=ITEMS[G.tool];if(!it||G.grid[gy][gx])return;
     if(G.cash<it.c){say(tr('Not enough cash'),1800);self.Sound?.buzz?.();return}
-    G.cash-=it.c;G.grid[gy][gx]=G.tool;self.Sound?.tap?.();G.bleed=calcBleed();renderHud();draw()});
+    G.cash-=it.c;G.grid[gy][gx]=G.tool;self.Sound?.tap?.();G.bleed=calcBleed();computeScore();renderHud();draw()});
   wrap.append(top,mid,bot);document.body.append(wrap);G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
-  const resize=()=>{const r=mid.getBoundingClientRect();self.OSLO_RETRO?self.OSLO_RETRO.fit(cv,r.width,r.height):(cv.W=cv.width=Math.max(1,Math.floor(r.width)),cv.H=cv.height=Math.max(1,Math.floor(r.height)));draw()};
-  addEventListener('resize',resize);G.resize=resize;
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;const r=mid.getBoundingClientRect();self.OSLO_RETRO?self.OSLO_RETRO.fit(cv,r.width,r.height):(cv.W=cv.width=Math.max(1,Math.floor(r.width)),cv.H=cv.height=Math.max(1,Math.floor(r.height)));draw()};
+  addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
 }
 
 function startScenario(id){
-  card(null);ensureUI();setupScenario(id);S.mode='feplay';st.hold=true;setHash('festival/'+id);
+  if(!st.ready)return;
+  beginSim();card(null);ensureUI();setupScenario(id);S.mode='feplay';setHash('festival/'+id);
   G.uiEl.style.display='flex';G.resize?.();renderHud();draw();
 }
 function menu(){
-  if(!st.ready)return;setHash('festival');S.mode='femenu';O.begin();document.body.classList.remove('race');st.hold=true;if(G.uiEl)G.uiEl.style.display='none';
+  if(!st.ready)return;setHash('festival');S.mode='femenu';beginSim();if(G.uiEl)G.uiEl.style.display='none';
   const r=store();
   card(c=>{
     c.append(el('p','over',tr('Festival Boss')),el('h2','',tr('Tøyen Park & Ekeberg')),
@@ -349,18 +358,47 @@ function menu(){
     const grid=el('div','');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:6px;margin:8px 0';
     for(const sc of SCENARIOS){const b=el('button','sec',tr(sc.n));b.type='button';b.onclick=()=>startScenario(sc.id);grid.append(b)}
     c.append(grid);
+    const impRow=el('div','');impRow.style.cssText='display:flex;gap:6px;margin:8px 0';
+    const cInp=el('input','');cInp.id='feMenuCodeIn';cInp.type='text';cInp.placeholder=tr('Paste FEST1-... code or link');
+    cInp.style.cssText='flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.25);color:#fff;font-family:monospace;font-size:11px';
+    const cBtn=el('button','sec',tr('Import'));cBtn.type='button';cBtn.onclick=()=>{
+      ensureUI();const rx=importCode(cInp.value);
+      if(rx.ok){beginSim();card(null);S.mode='feplay';G.uiEl.style.display='flex';G.resize?.();renderHud();draw();say(tr('Festival imported!'),1800)}
+      else say(rx.err,2400)};
+    cInp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cBtn.click()}};
+    impRow.append(cInp,cBtn);c.append(impRow);
+    self.OSLO_RETRO?.appendBeat(c,el,'festival','',0,false,'p');
     const B=el('div','btns'),go=el('button','pri',tr('Start')),me=el('button','sec',tr('Menu'));
     go.onclick=()=>startScenario('toyen');me.onclick=toMenu;
-    if(localStorage.getItem(G.saveKey)){const cn=el('button','sec',tr('Continue'));cn.onclick=()=>{if(loadLocal()){card(null);ensureUI();S.mode='feplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();draw()}};B.append(cn)}
-    B.append(go,shareBtn('festival','Festival Boss',r.best||0),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){startScenario('toyen');return true}}});
+    if(localStorage.getItem(G.saveKey)){const cn=el('button','sec',tr('Continue'));cn.onclick=()=>{if(loadLocal()){beginSim();card(null);ensureUI();S.mode='feplay';G.uiEl.style.display='flex';G.resize?.();renderHud();draw()}};B.append(cn)}
+    B.append(go,shareBtn('festival',tr('Festival Boss'),r.best||0),me);c.append(B);
+    return k=>{if(document.activeElement===cInp)return false;if(k==='Enter'||k==='Space'){startScenario('toyen');return true}}});
 }
 function openHash(ev){
+  if(!st.ready)return;
   const m=/[?&]code=(FEST1-[A-Za-z0-9_-]+)/.exec(location.hash||'');
-  if(m){ensureUI();const r=importCode(m[1]);if(r.ok){card(null);S.mode='feplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();draw();return}}
+  if(m){ensureUI();const r=importCode(m[1]);if(r.ok){beginSim();card(null);S.mode='feplay';G.uiEl.style.display='flex';G.resize?.();renderHud();draw();return}say(r.err,2400)}
   if(ev&&SCENARIOS.some(s=>s.id===ev)){startScenario(ev);return}menu();
 }
 function tick(real){if(S.mode==='feplay'){simStep(Math.min(.05,real));draw()}}
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-30||y<-30||x>innerWidth+30||y>innerHeight+30)return;c.fillStyle='#c8102e';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
 const active=()=>/^fe(menu|play|done)$/.test(S.mode),flying=()=>active();
-return{G,ENTRY,active,flying,menu,openHash,start:startScenario,tick,frame:()=>{},hud:()=>S.mode==='feplay',mini:()=>{},map,hint:()=>'',word:()=>'',actLabel:()=>'',setAct:()=>{},use:()=>false,key:k=>{if(S.mode==='feplay'&&k==='Escape'){toMenu();return true}return false},stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null}}}
+const nearDoor=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<16;
+function frame({add,see}){
+  if(!active()&&see(ENTRY.x,ENTRY.y)){
+    add(11,ENTRY.x,ENTRY.y,.3,0,[.78,.06,.18],0);
+    if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<55)tag('fehi','E  '+tr('Festival Boss'),ENTRY.x,ENTRY.y,2.8,'stop','#c8102e')}}
+const hint=()=>nearDoor()?'E  '+tr('Festival Boss'):'';
+const word=()=>nearDoor()?'Festival Boss':'';
+const use=()=>nearDoor()?(menu(),true):false;
+const key=k=>{
+  if(S.mode!=='feplay')return false;
+  const m=$('feModal');
+  if(k==='Escape'){if(m?.style.display==='block'){m.style.display='none';return true}saveLocal();toMenu();return true}
+  if(k==='Space'){G.speed=G.speed>0?(G.prevSpeed=G.speed,0):(G.prevSpeed||1);renderHud();return true}
+  if(k==='Digit1'){G.speed=0;renderHud();return true}
+  if(k==='Digit2'){G.speed=G.prevSpeed=1;renderHud();return true}
+  if(k==='Digit3'){G.speed=G.prevSpeed=2;renderHud();return true}
+  if(k==='Digit4'){G.speed=G.prevSpeed=4;renderHud();return true}
+  return true};
+return{G,ENTRY,active,flying,menu,openHash,start:startScenario,encodeCode,importCode,tick,frame,hud:()=>S.mode==='feplay',mini:()=>{},map,hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){const m=$('feModal');if(m)m.style.display='none';if(G.uiEl)G.uiEl.style.display='none';G.modal=null}}}

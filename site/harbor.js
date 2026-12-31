@@ -612,15 +612,18 @@ function ensureUI(){
         #haTop{padding:4px 6px;gap:3px 6px;font-size:11px}
       }
       #haWrap{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-      #haModal,#haEventModal,#haArrModal{max-width:calc(100vw - 16px)!important;max-height:85dvh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+      #haModal,#haEventModal,#haArrModal{max-width:calc(100vw - 16px)!important;max-height:min(85dvh,calc(100% - 12px))!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
       @media(max-width:720px){
-        #haTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important}
+        #haTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important;gap:3px!important}
+        #haTop button{padding:2px 5px!important;font-size:10.5px!important;min-width:0!important;min-height:28px!important}
+        #haSpd{gap:2px!important}
         #haTop>*:not(#haStats){flex:0 0 auto}
         #haStats{flex:1 1 0!important;min-width:0!important;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #haStats::-webkit-scrollbar{display:none}
         #haBot{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;padding:4px 6px max(28px,calc(26px + env(safe-area-inset-bottom)))!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
       }
-      @media(pointer:coarse){#haWrap button{min-height:36px!important}}
+      @media(max-width:600px){#haBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}
+      @media(pointer:coarse){#haBot button,#haModal button,#haEventModal button,#haArrModal button,#haDockBar button{min-height:36px!important}}
       `;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='haWrap';
@@ -635,7 +638,7 @@ function ensureUI(){
   const svb=el('button','sec',tr('Save'));svb.type='button';svb.style.cssText='padding:2px 8px;font-size:11.5px;border-color:#ffd23c';svb.onclick=()=>saveGame(false);
   const mb=el('button','sec',tr('Menu'));mb.type='button';mb.style.cssText='padding:2px 8px;font-size:11.5px';mb.onclick=()=>{saveGame(true);toMenu()};
   top.append(hud,spd,svb,mb);
-  const scenBar=el('div','');scenBar.id='haScenBar';
+  const scenBar=el('div','');scenBar.id='haScenBar';scenBar.onclick=()=>{G.modal='ha';G.modalTab='finance';renderModal()};
   const mid=el('div','');mid.style.cssText='position:relative;flex:1;overflow:hidden;touch-action:none';
   const cv=el('canvas','');cv.id='haCanvas';cv.style.cssText='width:100%;height:100%;display:block';
   const al=el('div','');al.id='haAlert';
@@ -660,7 +663,7 @@ function ensureUI(){
   wrap.append(top,scenBar,mid,bot);document.body.append(wrap);
   G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
   renderAlert();renderDockControls();renderEventModal();renderArrival();
-  const resize=()=>{self.OSLO_RETRO.fit(cv);if(active())drawCanvas()};
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;self.OSLO_RETRO.fit(cv);if(active())drawCanvas()};
   if(!G.resize)addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize}
 
 function renderDockControls(){
@@ -695,7 +698,7 @@ function renderAlert(){
   if(!G.alert||G.view==='dock'){bar.style.display='none';return}
   bar.style.display='flex';bar.textContent='';
   const txt=el('div','');txt.style.cssText='flex:1;min-width:0;font-size:11.5px;line-height:1.25';
-  txt.innerHTML=`<small style="opacity:.7">${G.alert.date}</small> <b>${tr(G.alert.title)}</b><br>${tr(G.alert.body)}`;
+  txt.innerHTML=`<small style="opacity:.7">${tr(G.alert.date)}</small> <b>${tr(G.alert.title)}</b><br>${tr(G.alert.body)}`;
   const x=el('button','sec','✕');x.type='button';x.style.cssText='padding:0;color:#0f172a;background:transparent;border:1px solid #94a3b8';
   x.onclick=()=>{G.alert=null;bar.style.display='none'};bar.append(txt,x)}
 
@@ -727,7 +730,7 @@ function renderHud(){
   const hud=$('haStats');if(!hud)return;hud.textContent='';
   const chip=(l,v,c)=>{const s=el('span','');s.style.whiteSpace='nowrap';s.innerHTML=`<small data-notr style="opacity:.75">${l}</small> <b style="color:${c||'#ffd23c'}">${v}</b>`;hud.append(s)};
   const W=WX_INFO[G.weather]||WX_INFO.calm;
-  chip('',`${tr(MONTHS[G.month])} ${G.day}, Y${G.year} ${W.icon}`,'#fff');
+  chip('',`${tr(`${MONTHS[G.month]} ${G.day}, Y${G.year}`)} ${W.icon}`,'#fff');
   chip(tr('Cash'),fmtKr(G.cash),G.cash>=0?'#37d67a':'#f87171');
   chip(tr('Net'),fmtKr(netWorth()),'#7dd3fc');
   chip(tr('Ships'),G.fleet.length,'#fbbf24');
@@ -771,9 +774,15 @@ function renderModal(){
         row.innerHTML=`<div><b>${cg.icon} ${portById(ch.from).n} → ${portById(ch.to).n}</b> (${ch.runsLeft}/${ch.totalRuns})<br><small>${fmtKr(ch.payout)}/run + ${fmtKr(ch.bonus)} bonus</small></div>`;
         row.append(match?btn(tr('Sail'),()=>{if(acceptContract(sel.id,ch.id,true))closeModal()},true):el('small','',tr('Wrong port')));
         m.append(row)}}
-    const list=G.contracts.filter(c=>c.from===sel.port);
-    if(!list.length)rollContracts();
-    for(const ct of G.contracts.slice(0,8)){
+    if(!G.contracts.some(c=>c.from===sel.port)){
+      rollContracts();
+      if(!G.contracts.some(c=>c.from===sel.port)&&G.contracts.length){
+        const c0=G.contracts[G.contracts.length-1],cands=PORTS.filter(p=>p.id!==sel.port);
+        c0.from=sel.port;if(c0.to===sel.port)c0.to=cands[Math.floor(Math.random()*cands.length)].id;
+        const d=routeDist(c0.from,c0.to),cg=CARGO_TYPES.find(x=>x.id===c0.cargo)||CARGO_TYPES[0],hz=d>0.55?1.25:G.weather==='ice'?1.2:1;
+        c0.days=Math.max(4,Math.round(d*24+4));c0.hazard=hz>1;c0.payout=Math.round(c0.tons*cg.rate*(0.55+d*1.4)*hz*(G.marketMult[cg.id]||1)/500)*500}}
+    const ordered=[...G.contracts].sort((a,b)=>(b.from===sel.port)-(a.from===sel.port));
+    for(const ct of ordered.slice(0,8)){
       const cg=CARGO_TYPES.find(x=>x.id===ct.cargo)||CARGO_TYPES[0];
       const match=ct.from===sel.port;
       const row=el('div','');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid rgba(0,0,0,.12);font-size:12px';
@@ -800,7 +809,7 @@ function renderModal(){
       r.innerHTML=`<div><b>${ST.n}</b> · ${ST.cap}t · ${fmtKr(ST.cost)}<br><small>${tr(ST.desc)}</small></div>`;
       r.append(btn(tr('Buy'),()=>{buyShip(ST.id);renderModal()},true));m.append(r)}}
   else{
-    m.insertAdjacentHTML('beforeend',`<div style="font-size:12.5px;margin-bottom:8px"><b>${tr('Cash')}:</b> ${fmtKr(G.cash)} · <b>${tr('Loan')}:</b> ${fmtKr(G.loan)} / kr 1 500 000<br><b>${tr('Net worth')}:</b> ${fmtKr(netWorth())} · <b>${tr('Fuel price')}:</b> kr ${G.fuelPrice}/u<br><b>${tr('Contracts')}:</b> ${G.contractsDone} · <b>${tr('Manual docks')}:</b> ${G.manualDocks}</div>`);
+    m.insertAdjacentHTML('beforeend',`<div style="font-size:12.5px;margin-bottom:8px"><b>${tr('Cash')}:</b> ${fmtKr(G.cash)} · <b>${tr('Loan')}:</b> ${fmtKr(G.loan)} / kr 1 500 000<br><b>${tr('Net worth')}:</b> ${fmtKr(netWorth())} · <b>${tr('Fuel price')}:</b> kr ${G.fuelPrice}${tr('/u')}<br><b>${tr('Contracts')}:</b> ${G.contractsDone} · <b>${tr('Manual docks')}:</b> ${G.manualDocks}</div>`);
     const lr=el('div','');lr.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px';
     lr.append(btn(tr('Borrow')+' +200k',()=>{if(G.loan<1500000){G.loan+=200000;G.cash+=200000;renderModal();renderHud()}},true),
       btn(tr('Repay')+' −200k',()=>{if(G.loan>=200000&&G.cash>=200000){G.loan-=200000;G.cash-=200000;renderModal();renderHud()}}));
@@ -812,38 +821,43 @@ function renderModal(){
 
 function finishScenario(won){
   const sc=scenarioById(G.scenario);if(!sc)return finishGame(false);
+  G.ended=true;
   if(G.uiEl)G.uiEl.style.display='none';S.mode='hadone';st.hold=true;
+  const nw=netWorth();if(won){self.OSLO_RETRO?.checkDaily('harbor',sc.id,nw);self.OSLO_RETRO?.checkDaily('harbor','',nw)}
   if(won)self.Sound?.fanfare?.();else self.Sound?.buzz?.();
   card(c=>{
-    c.append(el('p','over',`${sc.icon} ${tr(sc.title)} · Y${G.year}`),el('h2','',won?'🏆 '+tr('Scenario won!'):'⏳ '+tr('Time expired')));
+    c.append(el('p','over',`${sc.icon} ${tr(sc.title)} · ${tr('Y'+G.year)}`),el('h2','',won?'🏆 '+tr('Scenario won!'):'⏳ '+tr('Time expired')));
     const chk=el('div','res one');for(const it of sc.checks()){const r=el('div','who');r.append(el('b','',it.ok?'✅':'✕'),el('span','',tr(it.lbl)),el('em','',it.short));chk.append(r)}c.append(chk);
+    self.OSLO_RETRO?.appendBeat(c,el,'harbor',sc.id,nw,false,'kr');
     const B=el('div','btns'),sb=el('button','pri',tr('Continue in sandbox'));
     sb.onclick=()=>{G.scenario=null;G.scenDone=null;G.ended=false;card(null);S.mode='haplay';G.speed=1;if(G.uiEl)G.uiEl.style.display='flex';setHash('harbor');G.resize?.();renderHud();drawCanvas()};
     const rt=el('button','sec',tr('Retry scenario'));rt.onclick=()=>startScenario(sc.id);
     const me=el('button','sec',tr('Menu'));me.onclick=toMenu;
-    B.append(sb,rt,shareBtn('harbor','Harbour Boss',netWorth()),me);c.append(B);
+    B.append(sb,rt,shareBtn('harbor',tr('Harbour Boss'),nw),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){sb.click();return true}}})}
 
 function finishGame(bankrupt=false){
   saveGame(true);G.ended=true;
   if(G.uiEl)G.uiEl.style.display='none';S.mode='hadone';st.hold=true;
   const nw=netWorth(),wonDaily=self.OSLO_RETRO?.checkDaily('harbor','',nw);
-  if(!bankrupt&&(nw>=1500000||wonDaily))self.Sound?.fanfare?.();else self.Sound?.cheer?.();
+  if(bankrupt)self.Sound?.buzz?.();else if(nw>=1500000||wonDaily)self.Sound?.fanfare?.();else self.Sound?.cheer?.();
   card(c=>{
-    c.append(el('p','over',tr('Harbour Boss')+' · Y'+G.year),el('h2','',fmtKr(nw)));
+    c.append(el('p','over',tr('Harbour Boss')+' · '+tr('Y'+G.year)),el('h2','',fmtKr(nw)));
     const L=el('div','res one'),row=(k,v)=>{const r=el('div','who'),ks=el('span','',k);ks.setAttribute('data-notr','');r.append(el('b','','·'),ks,el('em','',String(v)));L.append(r)};
     row(tr('Cash'),fmtKr(G.cash));row(tr('Ships'),G.fleet.length);row(tr('Contracts'),G.contractsDone);row(tr('Manual docks'),G.manualDocks);c.append(L);
     self.OSLO_RETRO?.appendBeat(c,el,'harbor','',nw,false,'kr');
-    const B=el('div','btns'),ct=el('button','pri',tr('Continue sailing')),ng=el('button','sec',tr('New game')),me=el('button','sec',tr('Menu'));
+    const B=el('div','btns'),ct=el('button','pri',tr('Continue sailing')),ng=el('button',bankrupt?'pri':'sec',tr('New game')),me=el('button','sec',tr('Menu'));
     ct.onclick=()=>{card(null);G.ended=false;S.mode='haplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
     ng.onclick=()=>startScenario('filipstad1987');me.onclick=toMenu;
-    B.append(ct,ng,shareBtn('harbor','Harbour Boss',nw),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){ct.click();return true}}})}
+    if(!bankrupt)B.append(ct);
+    B.append(ng,shareBtn('harbor',tr('Harbour Boss'),nw),me);c.append(B);
+    return k=>{if(k==='Enter'||k==='Space'){(bankrupt?ng:ct).click();return true}}})}
 
 function menu(){
   if(!st.ready)return;
+  if(st.map)O.act.map(false);
   setHash('harbor');S.mode='hamenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
-  enter();document.body.classList.remove('race');panel(null);st.hold=true;
+  enter();document.body.classList.remove('race');panel(null);pl.reset?.();st.hold=true;
   if(G.uiEl)G.uiEl.style.display='none';
   const rec=store(),sv=readSaveMeta();
   card(c=>{
@@ -861,13 +875,15 @@ function menu(){
     self.OSLO_RETRO?.appendBeat(c,el,'harbor','',0,false,'kr');
     const B=el('div','btns'),go=el('button','pri'),me=el('button','sec',tr('Menu'));
     go.append(el('kbd','','Enter'),el('span','',tr('Start')));go.onclick=()=>startScenario('filipstad1987');
-    if(sv){const res=el('button','sec',tr('Continue')+' (Y'+sv.year+', '+sv.ships+' ships)');res.onclick=()=>{if(loadGame()){card(null);ensureUI();S.mode='haplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawCanvas()}};B.append(res)}
+    if(sv){const res=el('button','sec',`${tr('Continue')} (${tr('Y'+sv.year)}, ${sv.ships} ${tr('ships')})`);res.onclick=()=>{if(loadGame()){card(null);ensureUI();S.mode='haplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawCanvas()}};B.append(res)}
     me.onclick=toMenu;
-    B.append(go,shareBtn('harbor','Harbour Boss',rec.best||0),me);c.append(B);
+    B.append(go,shareBtn('harbor',tr('Harbour Boss'),rec.best||0),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){startScenario('filipstad1987');return true}}})}
 
 function startScenario(id){
   const sc=scenarioById(id)||SCENARIOS[0];if(!st.ready)return false;
+  if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
+  enter();document.body.classList.remove('race');panel(null);pl.reset?.();
   card(null);ensureUI();sc.setup();
   G.scenario=sc.endYear?sc.id:null;G.scenDone=null;G.ended=false;
   S.mode='haplay';st.hold=true;setHash('harbor/'+sc.id);
@@ -892,18 +908,19 @@ function frame({add,see}){
     add(11,ENTRY.x,ENTRY.y,.3,0,[.08,.35,.75],0);
     if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<55)tag('hahi','E  '+tr('Harbour Boss'),ENTRY.x,ENTRY.y,2.8,'stop','#0c3354')}}
 
-const hint=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?'E  '+tr('Harbour Boss'):'';
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?'Harbour Boss':'';
-const use=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?(menu(),true):false;
+const hint=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?'E  '+tr('Harbour Boss'):'';
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?'Harbour Boss':'';
+const use=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<18?(menu(),true):false;
 const key=k=>{
   if(S.mode!=='haplay')return false;
   G.keys[k]=true;
-  if(k==='Escape'){if(G.eventModal||G.arrival)return true;if(G.modal){closeModal();return true}if(G.view==='dock'){finishDocking(false);return true}return false}
+  if(k==='Escape'){if(G.eventModal||G.arrival)return true;if(G.modal){closeModal();return true}if(G.view==='dock'){finishDocking(false);return true}return true}
   if(G.view==='dock')return true;
   if(G.modal||G.eventModal||G.arrival)return true;
   if(k==='Space'){if(G.speed>0){G.prevSpeed=G.speed;G.speed=0}else G.speed=G.prevSpeed>0?G.prevSpeed:1;renderHud();return true}
+  if(k==='Digit1'||k==='Digit2'||k==='Digit3'||k==='Digit4'){G.speed=[0,1,2,4][+k.slice(5)-1];if(G.speed>0)G.prevSpeed=G.speed;renderHud();return true}
   if(k==='KeyF'){G.modal='ha';G.modalTab='market';renderModal();return true}
-  return false};
+  return true};
 
 if($('bHarbor'))$('bHarbor').onclick=e=>{e.currentTarget.blur();menu()};
 return{G,ENTRY,PORTS,HARBOR_MAPS,SHIPS,SHIP_UPGRADES,SCENARIOS,active,flying,menu,start:startScenario,startScenario,openHash,acceptContract,buyShip,sellShip,repairShip,refuelShip,upgradeShip,updateCommodityMarket,dispatchSalvage,startDocking,finishDocking,stepDay,stepDock,netWorth,triggerEvent,resolveEvent,saveGame,loadGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='haplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#0c3354';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.eventModal=null;G.arrival=null;G.alert=null;G.keys={}}}}

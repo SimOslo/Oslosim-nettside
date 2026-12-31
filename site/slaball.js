@@ -119,9 +119,10 @@ function tick(dt){
     else if(b.state==='held'){
       const f=G.fielders[b.holder];if(f){b.x=f.x;b.y=f.y;b.z=1.1}}
     else if(b.state==='throw'){
-      b.x+=b.vx*dt;b.y+=b.vy*dt;b.z=1.2;
+      b.x+=b.vx*dt;b.y+=b.vy*dt;b.z=1.2;b.throwT=(b.throwT||0)+dt;
       if(dist(b,pl)<1.4){out();nextPitch(tr('Tagged out!')+' ('+G.outs+'/3 '+tr('outs')+')');return}
-      if(dist(b,BASES[G.target])<1.6&&dist(pl,BASES[G.target])>2.8){out();nextPitch(tr('Out at base!')+' ('+G.outs+'/3 '+tr('outs')+')');return}}
+      if(dist(b,BASES[G.target])<1.6&&dist(pl,BASES[G.target])>2.8){out();nextPitch(tr('Out at base!')+' ('+G.outs+'/3 '+tr('outs')+')');return}
+      if(b.throwT>2.2||dist(b,HOME)>75){b.state='ground';b.z=.24;b.vx*=.25;b.vy*=.25}}
     // Fielders chase ball or throw at runner / target base (scale up slightly with runs & difficulty)
     const boost=Math.min(1.1,G.runs*.2);
     G.fielders.forEach((f,i)=>{
@@ -134,7 +135,7 @@ function tick(dt){
         b.state='held';b.holder=i;f.has=true;
         const t=dist(pl,BASES[G.target])<dist(pl,f)?BASES[G.target]:pl;
         const tx=t.x-f.x,ty=t.y-f.y,tl=hyp(tx,ty)||1;
-        b.vx=tx/tl*14.5*df[3];b.vy=ty/tl*14.5*df[3];b.state='throw';self.Sound?.tap?.()}
+        b.vx=tx/tl*14.5*df[3];b.vy=ty/tl*14.5*df[3];b.state='throw';b.throwT=0;self.Sound?.tap?.()}
       if(b.state==='held'&&b.holder===i&&dist(f,pl)<1.5){
         out();nextPitch(tr('Tagged out!')+' ('+G.outs+'/3 '+tr('outs')+')')}});
     // Check base progress
@@ -208,12 +209,12 @@ function hud(){
 
 const hint=()=>{
   if(S.mode==='slaball')return G.phase==='pitch'?'Space  '+tr('Hit!'):'';
-  if(!active()&&!pl.car&&!pl.ride&&dist(HOME,pl)<9)return'E  Slåball (Frognerparken)';
+  if(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&dist(HOME,pl)<9)return'E  Slåball (Frognerparken)';
   return''};
-const word=()=>!active()&&!pl.car&&!pl.ride&&dist(HOME,pl)<9?'Slåball':'';
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&dist(HOME,pl)<9?'Slåball':'';
 function use(){
   if(S.mode==='slaball'&&G.phase==='pitch')return swing();
-  if(!active()&&!pl.car&&!pl.ride&&dist(HOME,pl)<9){brief();return true}
+  if(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&dist(HOME,pl)<9){brief();return true}
   return false}
 function key(k){if(S.mode==='slaball'&&k==='Space'){return swing()}return false}
 if($('bSlaball'))$('bSlaball').onclick=e=>{e.currentTarget.blur();brief()};

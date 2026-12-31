@@ -40,6 +40,7 @@ function setup(){
 
 function menu(){
   if(!st.ready)return;
+  clearTimeout(cdT);cdT=0;if($('count'))$('count').style.opacity=0;
   setHash('paperboy');ensureSummer();S.mode='pbmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
   enter();document.body.classList.remove('race');panel(null);st.hold=true;pl.reset();setup();
   pl.x=S0.x;pl.y=S0.y;pl.z=0;pl.jump=true;G.cx=S0.x;G.cy=S0.y;G.cz=world.hg(S0.x,S0.y)+2;G.ch=38;G.cyaw=A;G.ctilt=.76;G.camSnap=true;
@@ -57,6 +58,7 @@ function menu(){
 
 function start(){
   if(!st.ready)return;
+  clearTimeout(cdT);cdT=0;if($('count'))$('count').style.opacity=0;
   card(null);ensureSummer();S.mode='pbplay';st.hold=true;
   Object.assign(G,{s:0,v:0,vu:11,pts:0,lives:3,delivered:0,missed:0,cd:1.0,lastMsg:'',msgT:0});
   setup();self.Sound?.tap?.()}
@@ -82,11 +84,11 @@ function endGame(finished){
     ag.onclick=start;me.onclick=toMenu;B.append(ag,shareBtn('paperboy',tr('Paper Route Oslo'),G.pts),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)start();return true}}})}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   stepFx(dt);if(G.msgT>0)G.msgT-=dt;if(S.mode!=='pbplay')return;
-  if(G.cd>0){G.cd-=dt;return}
-  const sx=Math.abs(touch.x)>.08?touch.x:(inp.right?1:0)-(inp.left?1:0);
-  const sy=Math.abs(touch.y)>.08?touch.y:(inp.up?1:0)-(inp.down?1:0);
+  if(G.cd>0){G.cd-=dt;const ct=$('count');if(ct){ct.textContent=G.cd>.2?Math.ceil(G.cd):tr('Go!');ct.style.opacity=1}if(G.cd<=0){self.Sound?.crack?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;if(S.mode!=='pbplay')return;const c=$('count');if(c)c.style.opacity=0},400)}return}
+  const sx=touch.x||touch.y?(Math.abs(touch.x)>.08?clamp(touch.x,-1,1):0):(inp.right?1:0)-(inp.left?1:0);
+  const sy=touch.x||touch.y?(Math.abs(touch.y)>.08?clamp(touch.y,-1,1):0):(inp.up?1:0)-(inp.down?1:0);
   G.vu=clamp(G.vu+sy*10*dt,6,20);G.s+=G.vu*dt;G.v=clamp(G.v-sx*11*dt,-7.2,7.2);
   for(const t of G.traffic){t.s+=t.spd*dt;if(t.s<10)t.s=L-20;else if(t.s>L-10)t.s=20;
     if(Math.abs(G.s-t.s)<(t.ty===5?7.5:3.2)&&Math.abs(G.v-t.v)<2.1){G.lives--;t.s+=40;pl.shake=.5;self.Sound?.buzz?.();flashMsg(tr('CRASH!')+' ('+G.lives+' '+tr('left')+')',1000);if(G.lives<=0){endGame(false);return}}}
@@ -125,9 +127,10 @@ function hud(){
 function mini(c,X,Y){if(!active())return;c.save();c.strokeStyle='#ffd23c';c.lineWidth=3;c.beginPath();c.moveTo(X(S0.x),Y(S0.y));c.lineTo(X(E0.x),Y(E0.y));c.stroke();c.restore()}
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#d4a017';c.strokeStyle='#16181c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
 const actLabel=()=>S.mode==='pbplay'?tr('Toss!'):'';
-const hint=()=>S.mode==='pbplay'?'A/D '+tr('Steer')+' · Space  '+tr('Toss!'):(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  Paper Route Oslo':'');
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Paper Route Oslo':'';
-const use=()=>S.mode==='pbplay'?toss():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
+const hint=()=>S.mode==='pbplay'?'A/D '+tr('Steer')+' · Space  '+tr('Toss!'):(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  Paper Route Oslo':'');
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Paper Route Oslo':'';
+const use=()=>S.mode==='pbplay'?toss():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
 const key=k=>S.mode==='pbplay'&&k==='Space'?toss():false;
+let cdT=0;
 if($('bPaperboy'))$('bPaperboy').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,active,clear,flying,menu,start,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:()=>{},use,key,stop(){G.fx=[];restoreWeather()}}}
+return{G,ENTRY,active,clear,flying,menu,start,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:()=>{},use,key,stop(){clearTimeout(cdT);cdT=0;if($('count'))$('count').style.opacity=0;if(active()){pl.z=0;pl.vx=pl.vy=0}G.fx=[];restoreWeather()}}}

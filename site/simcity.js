@@ -449,7 +449,7 @@ function loadGame(){
     G.yrLog={...blankYr(),...(sv.yrLog||{})};G.lastLog={...blankYr(),...(sv.lastLog||{})};
     G.hist=(sv.hist||[]).slice();G.newsLog=(sv.newsLog||[]).slice();
     G.warnDebt=!!sv.warnDebt;G.ended=false;G.alert=null;G.alertT=0;G.modal=null;
-    G.speed=1;G.prevSpeed=1;G.inspIdx=-1;G.popups=[];
+    G.speed=1;G.prevSpeed=1;G.inspIdx=-1;G.popups=[];G.tool='inspect';G.pointers.clear();G.drag=null;G.pinchD=0;if(G.cv)G.cv.style.cursor='grab';renderSubTools();
     G.panX=sv.panX??-550;G.panY=sv.panY??650;G.zoom=clamp(sv.zoom||0.14,0.045,ZMAX);
     const g=mkGrid();
     g.type.set(b64ToU8(sv.grid.type));g.lvl.set(b64ToU8(sv.grid.lvl));g.flags.set(b64ToU8(sv.grid.flags));
@@ -1223,6 +1223,12 @@ function enactPolicy(id,choice){
     self.Sound?.safe?.();recalcCity();renderModal();renderHud();checkScenario();return}
   if(G.policies[id]!==undefined)return;
   const opt=P.a.k===choice?P.a:P.b;
+  if(id==='olympic'&&choice==='bid'){
+    const healthy=G.pwrCap>G.pwrUse&&G.activeStations>=2&&G.approval>=55;
+    if(!healthy){
+      say(tr('Need surplus power, 2 active T-bane stations and 55% approval!'),2400);
+      pushAlert('Championship bid: Not ready yet!','Need surplus power, at least 2 active T-bane stations and 55% approval before submitting the bid.',LM_POS[5][0],LM_POS[5][1],'fire');
+      self.Sound?.buzz?.();renderModal();renderHud();return}}
   if(opt.cost&&G.cash<opt.cost){say(tr('Not enough cash'),1600);self.Sound?.buzz?.();return}
   if(opt.cost){G.cash-=opt.cost;G.yrLog.build+=opt.cost}
   G.policies[id]=choice;G.policySeen[id]=true;
@@ -1240,9 +1246,8 @@ function enactPolicy(id,choice){
     pushAlert('The opera house opens in Bjørvika!','Fjordbyen is born! The marble roof lifts land value along the fjord and draws tourists.',LM_POS[4][0],LM_POS[4][1],'info')}
   else if(id==='olympic'&&choice==='bid'){
     setLandmark(5);
-    const healthy=G.pwrCap>G.pwrUse&&G.activeStations>=2&&G.approval>=55;
-    if(healthy){G.olympicYrs=3;G.olympicWon=true;pushAlert('Winter Championship for Oslo — Joy!','Holmenkollbakken is ready and the world is coming! +35% commerce & kr 12 000/yr for 3 years.',LM_POS[5][0],LM_POS[5][1],'info')}
-    else{G.cash-=8000;pushAlert('Championship bid: Over budget!','The City Paper criticises the lack of power, T-bane and support. Extra bill: −kr 8 000.',LM_POS[5][0],LM_POS[5][1],'fire')}}
+    G.olympicYrs=3;G.olympicWon=true;
+    pushAlert('Winter Championship for Oslo — Joy!','Holmenkollbakken is ready and the world is coming! +35% commerce & kr 12 000/yr for 3 years.',LM_POS[5][0],LM_POS[5][1],'info')}
   else pushAlert(P.title+': '+opt.lbl,opt.desc,null,null,'info');
   self.Sound?.fanfare?.();recalcCity();renderModal();renderHud();checkScenario()}
 
@@ -1766,7 +1771,7 @@ function ensureUI(){
         #simInsp{left:12px;right:auto;top:98px;max-width:calc(100% - 68px)}
       }
       #simWrap{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-      #simModal,#simEventModal{max-width:calc(100vw - 16px)!important;max-height:85dvh!important;overflow-y:auto!important}
+      #simModal,#simEventModal{max-width:calc(100vw - 16px)!important;max-height:min(85dvh,calc(100% - 12px))!important;overflow-y:auto!important}
       @media(max-width:720px){
         #simTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 5px!important;gap:3px!important}
         #simTop>*:not(#simStats){flex:0 0 auto}
@@ -1786,7 +1791,9 @@ function ensureUI(){
         #simSubTools,#simMainTools{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;white-space:nowrap;scrollbar-width:none}
         #simSubTools button,#simMainTools button{flex:0 0 auto;padding:2px 7px;font-size:11px}
         #simTop{padding:4px 6px;gap:3px 6px;font-size:11px}
-      }`;
+      }
+      @media(max-width:600px){#simBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}
+      @media(max-height:500px){#simInsp{right:52px!important;left:auto!important;top:8px!important;max-height:calc(100% - 16px);overflow-y:auto}}`;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='simWrap';
   wrap.style.cssText='position:fixed;inset:0;z-index:6;display:none;flex-direction:column;background:#182028;color:#f4f7fa;font-family:Overpass,sans-serif';
@@ -1870,7 +1877,7 @@ function ensureUI(){
   G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
   renderSubTools();renderAlert();
 
-  const resize=()=>{self.OSLO_RETRO.fit(cv);if(active())drawMap()};
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;self.OSLO_RETRO.fit(cv);if(active())drawMap()};
   if(!G.resize)addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
 
   // Bresenham line interpolation so fast build-tool drags never leave gaps
@@ -2128,6 +2135,7 @@ function renderModal(){
     const outInp=el('input','');outInp.id='simCodeOut';outInp.type='text';outInp.readOnly=true;outInp.value=code;
     outInp.style.cssText='width:100%;box-sizing:border-box;margin:6px 0 4px;padding:6px 8px;font-family:monospace;font-size:11.5px;background:#fff;color:#111;border:1px solid #475569;border-radius:4px';
     outInp.onclick=()=>outInp.select();
+    outInp.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeModal()}};
     exp.append(outInp);
     const meta=el('small','',`${code.length} ${tr('chars · offline')}`);meta.style.cssText='display:block;opacity:.75;margin-bottom:6px';exp.append(meta);
     const eBtns=el('div','');eBtns.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
@@ -2145,7 +2153,7 @@ function renderModal(){
       errMsg.textContent='';closeModal();renderHud();drawMap();
       pushAlert('City loaded!','Shared city imported from code — ready to build!',null,null,'info');
       self.Sound?.safe?.()};
-    inInp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doImport()}};
+    inInp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doImport()}else if(e.key==='Escape'){e.preventDefault();closeModal()}};
     imp.append(inInp,errMsg,smBtn(tr('Load city'),doImport,true));m.append(imp);
   }else if(G.modal==='disasters'){
     hdr(tr('Disasters & news'));
@@ -2165,8 +2173,9 @@ function renderModal(){
 function finishScenario(won){
   const sc=scenarioById(G.scenario);if(!sc)return finishGame(false);
   const st_=scenarioStatus(sc);
-  if(G.uiEl)G.uiEl.style.display='none';
+  G.ended=true;if(G.uiEl)G.uiEl.style.display='none';
   S.mode='simdone';st.hold=true;
+  if(won){self.OSLO_RETRO?.checkDaily('simcity',sc.id,G.pop);self.OSLO_RETRO?.checkDaily('simcity','',G.pop)}
   if(won)self.Sound?.fanfare?.();else self.Sound?.buzz?.();
   card(c=>{
     c.append(el('p','over',`${sc.icon} ${tr(sc.title)} · ${G.year}`),el('h2','',won?'🏆 '+tr('Scenario won!'):'⏳ '+tr('Time expired')));
@@ -2181,13 +2190,14 @@ function finishScenario(won){
     row(tr('Approval'),G.approval+'%');
     row(tr('Active T-bane stations'),G.activeStations);
     c.append(L);
+    self.OSLO_RETRO?.appendBeat(c,el,'simcity',sc.id,G.pop,false,'pop');
     const B=el('div','btns');
     const sb=el('button','pri',tr('Continue in sandbox'));
     sb.onclick=()=>{G.scenario=null;G.scenDone=null;G.ended=false;card(null);S.mode='simplay';G.speed=1;if(G.uiEl)G.uiEl.style.display='flex';setHash('simcity');G.resize?.();renderHud();drawMap()};
     const rt=el('button','sec',tr('Retry scenario'));rt.onclick=()=>startScenario(sc.id);
     const cc=el('button','sec',tr('City code'));cc.onclick=()=>copyText(encodeCityCode(),'City code copied!');
     const me=el('button','sec',tr('Menu'));me.onclick=toMenu;
-    B.append(sb,rt,cc,me);c.append(B);
+    B.append(sb,rt,cc,shareBtn('simcity/'+sc.id,tr('Oslo City Planner')+': '+tr(sc.title),G.pop),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){sb.click();return true}}})}
 
 function finishGame(bankrupt=false){
@@ -2208,17 +2218,19 @@ function finishGame(bankrupt=false){
     row(tr('Decisions made'),Object.keys(G.policies).length+' / '+POLICIES.length);
     c.append(L);
     self.OSLO_RETRO?.appendBeat(c,el,'simcity','',G.pop,false,'pop');
-    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button','sec',tr('New game')),cc=el('button','sec',tr('City code')),me=el('button','sec',tr('Menu'));
+    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button',bankrupt?'pri':'sec',tr('New game')),cc=el('button','sec',tr('City code')),me=el('button','sec',tr('Menu'));
     ct.onclick=()=>{card(null);G.ended=false;S.mode='simplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
     ng.onclick=()=>start(1900,G.diff);cc.onclick=()=>copyText(encodeCityCode(),'City code copied!');me.onclick=toMenu;
-    B.append(ct,ng,cc,shareBtn('simcity',tr('Oslo City Planner'),G.pop),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){ct.click();return true}}})}
+    if(!bankrupt)B.append(ct);
+    B.append(ng,cc,shareBtn('simcity',tr('Oslo City Planner'),G.pop),me);c.append(B);
+    return k=>{if(k==='Enter'||k==='Space'){(bankrupt?ng:ct).click();return true}}})}
 
 // ---- Entry points
 function menu(){
   if(!st.ready)return;
+  if(st.map)O.act.map(false);
   setHash('simcity');S.mode='simmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
-  enter();document.body.classList.remove('race');panel(null);st.hold=true;
+  enter();document.body.classList.remove('race');panel(null);pl.reset?.();st.hold=true;
   if(G.uiEl)G.uiEl.style.display='none';
   const rec=store(),sv=readSaveMeta();
   card(c=>{
@@ -2281,6 +2293,7 @@ function start(startYear=1900,diff='normal'){
 
 function startScenario(id){
   const sc=scenarioById(id);if(!sc||!st.ready)return false;
+  if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;enter();document.body.classList.remove('race');panel(null);pl.reset?.();
   card(null);ensureUI();sc.setup();
   G.scenario=sc.id;G.scenDone=null;G.olympicWon=false;
   G.hist=[{y:G.year,pop:G.pop,cash:G.cash,val:G.avgVal,app:G.approval}];
@@ -2294,6 +2307,7 @@ function openHash(ev){
   if(code){
     const res=importCityCode(code);
     if(res.ok){
+      if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;enter();document.body.classList.remove('race');panel(null);pl.reset?.();
       card(null);ensureUI();S.mode='simplay';st.hold=true;
       G.uiEl.style.display='flex';G.resize?.();setHash('simcity');renderHud();drawMap();
       pushAlert('City loaded!','Shared city imported from code — ready to build!',null,null,'info');
@@ -2322,12 +2336,13 @@ function frame({add,see}){
     add(11,ENTRY.x,ENTRY.y,.3,0,[.18,.48,.85],0);
     if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<50)tag('simhi','E  Oslo City Planner',ENTRY.x,ENTRY.y,2.6,'stop','#1d5fd0')}}
 
-const hint=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'E  Oslo City Planner':'';
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'Oslo City Planner':'';
-const use=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?(menu(),true):false;
+const hint=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'E  Oslo City Planner':'';
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'Oslo City Planner':'';
+const use=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?(menu(),true):false;
 const key=k=>{
   if(S.mode!=='simplay')return false;
-  if(k==='Escape'){if(G.modal){closeModal();return true}if(G.tool!=='inspect'){selectTool('inspect');return true}return false}
+  if(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){if(k==='Escape'){if(G.modal)closeModal();return true}return false}
+  if(k==='Escape'){if(G.modal){closeModal();return true}if(G.tool!=='inspect'){selectTool('inspect');return true}G.inspIdx=-1;renderInspector();return true}
   if(G.modal)return true;
   const pan=420/Math.max(0.04,G.zoom);
   if(k==='Space'){if(G.speed>0){G.prevSpeed=G.speed;G.speed=0}else{G.speed=G.prevSpeed>0?G.prevSpeed:1}renderHud();return true}
@@ -2349,7 +2364,7 @@ const key=k=>{
   if(k==='ArrowDown'||k==='KeyS'){G.panY-=pan;return true}
   if(k==='Equal'||k==='NumpadAdd'){G.zoom=clamp(G.zoom*1.2,0.045,ZMAX);return true}
   if(k==='Minus'||k==='NumpadSubtract'){G.zoom=clamp(G.zoom/1.2,0.045,ZMAX);return true}
-  return false};
+  return true};
 
 if($('bSimCity'))$('bSimCity').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,GW,GH,CS,GOALS,SCENARIOS,advisorTip,active,flying,menu,start,startScenario,openHash,encodeCityCode,decodeCityCode,importCityCode,cityShareUrl,loadGame,saveGame,hasSave,enactPolicy,triggerDisaster,applyTool,selectTool,monthlyTick,recalcCity,air:()=>null,tick,frame,hud:()=>S.mode==='simplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#1d5fd0';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.alert=null}}}
+return{G,ENTRY,GW,GH,CS,GOALS,SCENARIOS,advisorTip,active,flying,menu,start,startScenario,openHash,encodeCityCode,decodeCityCode,importCityCode,cityShareUrl,loadGame,saveGame,hasSave,enactPolicy,triggerDisaster,applyTool,selectTool,monthlyTick,recalcCity,air:()=>null,tick,frame,hud:()=>S.mode==='simplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#1d5fd0';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.alert=null;G.pointers.clear();G.drag=null;G.pinchD=0}}}

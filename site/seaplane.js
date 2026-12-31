@@ -78,8 +78,8 @@ function ensureUI(){
 #spHud button{min-height:28px;padding:2px 9px;border:1px solid #c99a45;border-radius:5px;background:#3a2b18;color:#f7e8c4;font:700 12px Overpass,sans-serif}
 #spHud .spHeat{width:54px;height:7px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden;border:1px solid rgba(201,154,69,.6)}
 #spHud .spHeat>i{display:block;height:100%;width:0;background:#ffd25c}
-#spBrief{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;padding:14px 12px calc(38px + env(safe-area-inset-bottom));background:radial-gradient(circle at center,rgba(26,18,10,.72),rgba(10,8,6,.88));overflow:auto}
-#spCard{width:min(96vw,640px);background:linear-gradient(160deg,#efe0be 0%,#dfca9b 55%,#cfb078 100%);color:#2a1d11;border:3px solid #6b4922;border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.7),inset 0 0 36px rgba(107,73,34,.25);padding:16px 18px 14px;position:relative;font-family:Overpass,"Segoe UI",sans-serif}
+#spBrief{position:fixed;inset:0;z-index:45;display:none;padding:14px 12px calc(38px + env(safe-area-inset-bottom));background:radial-gradient(circle at center,rgba(26,18,10,.72),rgba(10,8,6,.88));overflow:auto}
+#spCard{margin:auto;width:min(96vw,640px);background:linear-gradient(160deg,#efe0be 0%,#dfca9b 55%,#cfb078 100%);color:#2a1d11;border:3px solid #6b4922;border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.7),inset 0 0 36px rgba(107,73,34,.25);padding:16px 18px 14px;position:relative;font-family:Overpass,"Segoe UI",sans-serif}
 #spCard .spStamp{position:absolute;top:12px;right:14px;transform:rotate(7deg);border:3px solid #a61e1a;color:#a61e1a;padding:3px 9px;font:900 11px/1.1 Overpass,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.88;pointer-events:none}
 #spCard h2{margin:2px 0 4px;font:900 26px/1.1 Overpass,sans-serif;color:#24170c}
 #spCard .spOver{margin:0;font:900 11px/1.2 Overpass,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#8c2a1e}
@@ -370,8 +370,8 @@ function step(dt){
   if(G.invuln>0)G.invuln-=dt;if(G.fireCd>0)G.fireCd-=dt;if(G.rollCd>0)G.rollCd-=dt;
   if(G.rollT>0){G.rollT-=dt;if(G.rollT<0)G.rollT=0}
   // Input with exact screen parity: left (sx<0) turns left (+a, left wing down), right (sx>0) turns right (-a, right wing down)
-  const sx=Math.abs(touch.x)>.08?touch.x:(inp.right?1:0)-(inp.left?1:0);
-  const sy=Math.abs(touch.y)>.08?touch.y:(inp.up?1:0)-(inp.down?1:0);
+  const hasT=!!(touch.x||touch.y),sx=hasT?(Math.abs(touch.x)>.08?touch.x:0):(inp.right?1:0)-(inp.left?1:0);
+  const sy=hasT?(Math.abs(touch.y)>.08?touch.y:0):(inp.up?1:0)-(inp.down?1:0);
   if(inp.boost)roll();
   // Takeoff run on water from Sjøflyhavna
   if(G.takeoff>0){
@@ -595,13 +595,13 @@ function hud(){
     const hc=G.overheat?'#e64b3b':'#ffd25c';if(hudEl.bar._c!==hc){hudEl.bar._c=hc;hudEl.bar.style.background=hc}
     setTxt(hudEl.roll,rTxt);
     setTxt(hudEl.xb,tr('Exit'));
-    spUi=true;$('pB').textContent=tr('Fire');$('pF').textContent=tr('Roll');
+    spUi=true;{const pb=$('pB'),pf=$('pF');if(pb&&(pb.firstChild?._en??pb.textContent)!=='Fire')pb.textContent='Fire';if(pf&&(pf.firstChild?._en??pf.textContent)!=='Roll')pf.textContent='Roll'}
   }else if(H&&H.style.display!=='none'){
     H.style.display='none';
     if(spUi){spUi=false;if($('pB'))$('pB').textContent='Brake';if($('pF'))$('pF').textContent='Sprint'}
   }
 }
-const nearDock=()=>S.mode==='free'&&st.playing&&!st.hold&&!pl.ride&&!pl.wait&&!pl.down&&!(pl.busy>0)&&hyp(pl.x-DOCK.x,pl.y-DOCK.y)<48;
+const nearDock=()=>S.mode==='free'&&st.playing&&!st.hold&&!pl.ride&&!pl.wait&&!pl.down&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&!self.OSLO_RACE?.He?.on&&hyp(pl.x-DOCK.x,pl.y-DOCK.y)<48;
 const onWaterSlow=()=>S.mode==='spfree'&&G.z<2.2&&isWater(G.x,G.y);
 const word=()=>nearDock()?'Fly':onWaterSlow()?'Get out':'';
 const actLabel=()=>G.phase==='play'||G.phase==='free'?tr('Roll!'):'';
@@ -624,6 +624,7 @@ function use(){
 }
 function key(k){
   if(!active())return false;
+  if((k==='Enter'||k==='Space')&&document.activeElement?.tagName==='BUTTON'&&document.activeElement.closest('#spBrief'))return false;
   if(G.phase==='brief'){if(k==='Enter'||k==='Space'){start(false);return true}if(k==='Escape'){exitGame();return true}return true}
   if(G.phase==='trans'){if(k==='Enter'||k==='Space'){beginStage(G.stage);return true}if(k==='Escape'){exitGame();return true}return true}
   if(G.phase==='done'){if(k==='Escape'){exitGame();return true}if((k==='Enter'||k==='Space')&&performance.now()-G.endT>600){start(false);return true}return true}
@@ -632,7 +633,7 @@ function key(k){
   return false;
 }
 function tap(x,y){
-  if(S.mode!=='free'||!st.playing||st.map)return false;
+  if(S.mode!=='free'||!st.playing||st.map||st.hold||self.OSLO_RACE?.Fn?.on()||self.OSLO_RACE?.He?.on)return false;
   const p=O.Gfx.project(DOCK.x,DOCK.y,2.2);if(!p)return false;
   if(hyp(p[0]-x,p[1]-y)<64&&hyp(pl.x-DOCK.x,pl.y-DOCK.y)<180){if(pl.car){pl.vx=pl.vy=0;pl.toggle()}menu();return true}
   return false;

@@ -1,11 +1,12 @@
 // Trail Boss: Nordmarka ski-trail & cabin management sim (Sognsvann, Frognerseteren, Ullevålseter, Kobberhaughytta, Kikutstua, Tryvannstua, Skjennungstua, Maridalen).
 // Zero external libraries, localStorage persistence, shareable TRL1 codes, mobile-first HUD.
 function NordmarkaOslo(X){
-const{O,S,el,card,mem,keep,toMenu}=X,{st,say}=O,$=i=>document.getElementById(i);
+const{O,S,el,card,mem,keep,tag,panel,enter,toMenu}=X,{st,pl,say}=O,$=i=>document.getElementById(i);
 const tr=s=>self.OSLO_LANG?.t(s)||s,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 const setHash=h=>self.OSLO_RETRO?.setHash?.(h),shareBtn=(h,t,s)=>self.OSLO_RETRO?.shareBtn?.(h,t,s,'p',el)||el('button','sec','');
 const fmtKr=n=>Math.round(n).toLocaleString('nb-NO')+' kr';
-const ENTRY={x:-4750,y:5613};
+const beginSim=()=>{if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;enter();document.body.classList.remove('race');panel(null);pl.reset?.();st.hold=true};
+const ENTRY={x:-895,y:6315};
 
 const CABINS=[
   {id:'sogn',n:'Sognsvann',x:0.50,y:0.86,hub:true},
@@ -29,13 +30,13 @@ const SCENARIOS=[
   {id:'sandbox',n:'Sandbox',desc:'Groom and upgrade cabins freely.',cash:999000,days:99,thaw:0,target:0,sandbox:true}
 ];
 
-const G={uiEl:null,cv:null,ctx:null,scen:SCENARIOS[0],day:1,hour:8,speed:1,cash:180000,score:0,skiers:0,happy:82,snow:100,
+const G={uiEl:null,cv:null,ctx:null,scen:SCENARIOS[0],day:1,hour:8,speed:1,prevSpeed:1,cash:180000,score:0,skiers:0,happy:82,snow:100,
   cabins:[],trails:[],groomers:[],dots:[],tool:'groom',sel:null,alert:'',alertT:0,ended:false,saveKey:'oslo-nordmarka-v1'};
 
 function store(){if(!mem.nordmarka)mem.nordmarka={best:0,runs:0};return mem.nordmarka}
 function setupScenario(id){
   const sc=SCENARIOS.find(s=>s.id===id)||SCENARIOS[0];
-  G.scen=sc;G.day=1;G.hour=8;G.speed=1;G.cash=sc.cash;G.happy=82;G.snow=95;G.skiers=210;G.tool='groom';G.sel=null;G.alert='';G.alertT=0;G.ended=false;
+  G.scen=sc;G.day=1;G.hour=8;G.speed=1;G.prevSpeed=1;G.cash=sc.cash;G.happy=82;G.snow=95;G.skiers=210;G.tool='groom';G.sel=null;G.alert='';G.alertT=0;G.ended=false;
   G.cabins=CABINS.map(c=>({...c,lvl:c.hub?2:1,waffles:c.hub?60:35,cocoa:c.hub?60:35,stove:true}));
   G.trails=EDGE_DEFS.map(([a,b],i)=>({i,a,b,cond:78+Math.random()*18,lit:a==='sogn'||b==='sogn'||(a==='frog'&&b==='tryv'),skiers:0}));
   G.groomers=[{i:0,a:'sogn',b:'ulle',t:0,busy:true},{i:1,a:'frog',b:'tryv',t:0.5,busy:true}];
@@ -54,8 +55,20 @@ function note(m){G.alert=m;G.alertT=5}
 function encodeCode(){
   try{return 'TRL1-'+btoa(unescape(encodeURIComponent(JSON.stringify({s:G.scen.id,d:G.day,l:G.trails.map(t=>t.lit?1:0),c:G.cabins.map(c=>c.lvl)})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(e){return''}
 }
+function importCode(raw){
+  const m=/TRL1-([A-Za-z0-9_-]+)/.exec(String(raw||''));if(!m)return{ok:false,err:tr('Invalid trail code')};
+  try{
+    let b64=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b64.length%4)b64+='=';
+    const j=JSON.parse(decodeURIComponent(escape(atob(b64))));
+    setupScenario(j.s||'sunday');
+    if(j.d)G.day=clamp(+j.d||1,1,G.scen.days);
+    if(Array.isArray(j.l))G.trails.forEach((t,i)=>{if(j.l[i]!==undefined)t.lit=!!j.l[i]});
+    if(Array.isArray(j.c))G.cabins.forEach((c,i)=>{if(j.c[i]!==undefined)c.lvl=clamp(+j.c[i]||1,1,4)});
+    computeScore();renderHud();draw();return{ok:true};
+  }catch(e){return{ok:false,err:tr('Invalid trail code')}}
+}
 function saveLocal(){try{localStorage.setItem(G.saveKey,JSON.stringify({s:G.scen.id,d:G.day,cash:G.cash,happy:G.happy,trails:G.trails,cabins:G.cabins}))}catch(e){}}
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(G.saveKey)||'null');if(!j)return false;setupScenario(j.s);G.day=j.d||1;G.cash=j.cash||180000;G.happy=j.happy||80;G.trails=j.trails||G.trails;G.cabins=j.cabins||G.cabins;return true}catch(e){return false}}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(G.saveKey)||'null');if(!j)return false;setupScenario(j.s);G.day=j.d||1;G.cash=j.cash??180000;G.happy=j.happy??80;G.trails=j.trails||G.trails;G.cabins=j.cabins||G.cabins;computeScore();return true}catch(e){return false}}
 
 function simStep(dt){
   if(G.ended||G.speed<=0||S.mode!=='nmplay')return;
@@ -112,7 +125,7 @@ function simStep(dt){
 
 function finishGame(){
   G.ended=true;computeScore();const r=store();if(G.score>r.best)r.best=G.score;r.runs=(r.runs||0)+1;keep();
-  self.OSLO_RETRO?.checkDaily?.('nordmarka','',G.score);self.Sound?.fanfare?.();
+  self.OSLO_RETRO?.checkDaily?.('nordmarka',G.scen.id,G.score);self.Sound?.fanfare?.();
   if(G.uiEl)G.uiEl.style.display='none';S.mode='nmdone';
   card(c=>{
     c.append(el('p','over',tr('Trail Boss')),el('h2','',G.score+' p'));
@@ -121,9 +134,10 @@ function finishGame(){
     for(const[k,v]of[[tr('Trail quality'),Math.round(avgCond())+'%'],[tr('Floodlit trails'),G.trails.filter(t=>t.lit).length],[tr('Happy'),Math.round(G.happy)+'%'],[tr('Cash'),fmtKr(G.cash)]]){
       const row=el('div','who');row.append(el('b','','·'),el('span','',k),el('em','',String(v)));L.append(row)}
     c.append(L);
+    self.OSLO_RETRO?.appendBeat(c,el,'nordmarka',G.scen.id,G.score,false,'p');
     const B=el('div','btns'),ag=el('button','pri',tr('Play again')),me=el('button','sec',tr('Menu'));
     ag.onclick=()=>startScenario(G.scen.id);me.onclick=toMenu;
-    B.append(ag,shareBtn('nordmarka','Trail Boss',G.score),me);c.append(B);
+    B.append(ag,shareBtn('nordmarka',tr('Trail Boss'),G.score),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){ag.click();return true}}});
 }
 
@@ -194,8 +208,8 @@ function hitCanvas(cx,cy){
     if(hyp(x-cx,y-cy)<hr){
       if(G.tool==='stock'){if(G.cash<4500){say(tr('Not enough cash'),1800);return}G.cash-=4500;c.waffles=Math.min(120,c.waffles+55);c.cocoa=Math.min(120,c.cocoa+55);self.Sound?.tap?.();note(c.n+': '+tr('waffles & cocoa restocked!'))}
       else if(G.tool==='upgrade'){if(c.lvl>=4)return;const cost=28000*c.lvl;if(G.cash<cost){say(tr('Not enough cash'),1800);return}G.cash-=cost;c.lvl++;self.Sound?.safe?.();note(c.n+' → L'+c.lvl)}
-      else{c.waffles=Math.min(120,c.waffles+25);c.cocoa=Math.min(120,c.cocoa+25);G.cash=Math.max(0,G.cash-2200);self.Sound?.tap?.();note(c.n+': '+tr('Waffles')+': '+c.waffles+' · '+tr('Cocoa')+': '+c.cocoa)}
-      renderHud();draw();return;
+      else{if(G.cash<2200){say(tr('Not enough cash'),1800);return}G.cash-=2200;c.waffles=Math.min(120,c.waffles+25);c.cocoa=Math.min(120,c.cocoa+25);self.Sound?.tap?.();note(c.n+': '+tr('Waffles')+': '+c.waffles+' · '+tr('Cocoa')+': '+c.cocoa)}
+      computeScore();renderHud();draw();return;
     }
   }
   // Trail click
@@ -208,7 +222,7 @@ function hitCanvas(cx,cy){
   if(best){
     if(G.tool==='light'){if(best.lit)return;if(G.cash<24000){say(tr('Not enough cash'),1800);return}G.cash-=24000;best.lit=true;self.Sound?.safe?.();note(tr('Floodlights installed!'))}
     else{if(G.cash<3500){say(tr('Not enough cash'),1800);return}G.cash-=3500;best.cond=100;G.groomers[0]={i:0,a:best.a,b:best.b,t:0,busy:true};self.Sound?.grind?.();note(tr('Fresh corduroy laid!'))}
-    renderHud();draw();
+    computeScore();renderHud();draw();
   }
 }
 
@@ -217,6 +231,7 @@ function renderHud(){
   s.textContent='';
   for(const t of[tr('Day')+' '+G.day+'/'+G.scen.days+' '+String(Math.floor(G.hour)).padStart(2,'0')+':00',fmtKr(G.cash),tr('Skiers')+': '+G.skiers,tr('Trail')+': '+Math.round(avgCond())+'%',tr('Happy')+': '+Math.round(G.happy)+'%',G.score+' p']){
     const sp=el('span','',t);sp.style.cssText='padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.1)';s.append(sp)}
+  const sb=$('nmSpdBtn');if(sb)sb.textContent=G.speed===0?'❚❚':G.speed+'×';
   const al=$('nmAlert');if(al){al.style.display=G.alert?'block':'none';al.textContent=G.alert}
   document.querySelectorAll('#nmBot button[data-tool]').forEach(b=>b.style.outline=b.dataset.tool===G.tool?'2px solid #ffd23c':'');
 }
@@ -233,18 +248,19 @@ function ensureUI(){
       #nmBot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px 8px max(28px,calc(26px + env(safe-area-inset-bottom)));background:#0a1d30;border-top:2px solid #38bdf8}
       #nmAlert{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;background:#fef08a;color:#111827;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;display:none;max-width:calc(100vw - 24px)}
       @media(max-width:720px){
-        #nmTop{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
-        #nmTop>button{flex:0 0 auto}
+        #nmTop{flex-wrap:nowrap;overflow:hidden;white-space:nowrap;gap:3px!important;padding:4px 6px!important}
+        #nmTop>button{flex:0 0 auto;padding:2px 6px!important;font-size:10.5px!important;min-width:0!important;min-height:28px!important}
         #nmStats{flex:1 1 0;min-width:0;overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #nmStats::-webkit-scrollbar{display:none}
         #nmBot{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:max(28px,calc(26px + env(safe-area-inset-bottom)));scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #nmBot button{flex:0 0 auto}
       }
-      @media(pointer:coarse){#nmWrap button{min-height:36px}}`;
+      @media(max-width:600px){#nmBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}
+      @media(pointer:coarse){#nmBot button{min-height:36px}}`;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='nmWrap';
   const top=el('div','');top.id='nmTop';const stats=el('div','');stats.id='nmStats';
-  const spd=el('button','sec','1×');spd.type='button';spd.onclick=()=>{G.speed=G.speed===0?1:G.speed===1?2:G.speed===2?4:0;spd.textContent=G.speed===0?'❚❚':G.speed+'×'};
+  const spd=el('button','sec','1×');spd.id='nmSpdBtn';spd.type='button';spd.onclick=()=>{G.speed=G.speed===0?1:G.speed===1?2:G.speed===2?4:0;if(G.speed>0)G.prevSpeed=G.speed;renderHud()};
   const cd=el('button','sec',tr('Code'));cd.type='button';cd.onclick=()=>{const k=encodeCode();navigator.clipboard?.writeText(k).then(()=>say(tr('Trail code copied!'),2000),()=>say(k,4000))};
   const mn=el('button','sec',tr('Menu'));mn.type='button';mn.onclick=()=>{saveLocal();toMenu()};
   top.append(stats,spd,cd,mn);
@@ -258,16 +274,17 @@ function ensureUI(){
   gr.onclick=()=>{if(G.cash<55000){say(tr('Not enough cash'),1800);return}G.cash-=55000;G.groomers.push({i:G.groomers.length,a:'ulle',b:'kiku',t:0,busy:true});note(tr('New snow groomer deployed!'));renderHud()};bot.append(gr);
   cv.addEventListener('pointerdown',e=>{if(S.mode!=='nmplay')return;const r=cv.getBoundingClientRect();hitCanvas(e.clientX-r.left,e.clientY-r.top)});
   wrap.append(top,mid,bot);document.body.append(wrap);G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
-  const resize=()=>{const r=mid.getBoundingClientRect();self.OSLO_RETRO?self.OSLO_RETRO.fit(cv,r.width,r.height):(cv.W=cv.width=Math.max(1,Math.floor(r.width)),cv.H=cv.height=Math.max(1,Math.floor(r.height)));draw()};
-  addEventListener('resize',resize);G.resize=resize;
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;const r=mid.getBoundingClientRect();self.OSLO_RETRO?self.OSLO_RETRO.fit(cv,r.width,r.height):(cv.W=cv.width=Math.max(1,Math.floor(r.width)),cv.H=cv.height=Math.max(1,Math.floor(r.height)));draw()};
+  addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
 }
 
 function startScenario(id){
-  card(null);ensureUI();setupScenario(id);S.mode='nmplay';st.hold=true;setHash('nordmarka/'+id);
+  if(!st.ready)return;
+  beginSim();card(null);ensureUI();setupScenario(id);S.mode='nmplay';setHash('nordmarka/'+id);
   G.uiEl.style.display='flex';G.resize?.();renderHud();draw();
 }
 function menu(){
-  if(!st.ready)return;setHash('nordmarka');S.mode='nmmenu';O.begin();document.body.classList.remove('race');st.hold=true;if(G.uiEl)G.uiEl.style.display='none';
+  if(!st.ready)return;setHash('nordmarka');S.mode='nmmenu';beginSim();if(G.uiEl)G.uiEl.style.display='none';
   const r=store();
   card(c=>{
     c.append(el('p','over',tr('Trail Boss')),el('h2','',tr('Nordmarka Trails & Cabins')),
@@ -276,14 +293,46 @@ function menu(){
     const grid=el('div','');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;margin:8px 0';
     for(const sc of SCENARIOS){const b=el('button','sec',tr(sc.n));b.type='button';b.onclick=()=>startScenario(sc.id);grid.append(b)}
     c.append(grid);
+    const impRow=el('div','');impRow.style.cssText='display:flex;gap:6px;margin:8px 0';
+    const cInp=el('input','');cInp.id='nmMenuCodeIn';cInp.type='text';cInp.placeholder=tr('Paste TRL1-... code or link');
+    cInp.style.cssText='flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.25);color:#fff;font-family:monospace;font-size:11px';
+    const cBtn=el('button','sec',tr('Import'));cBtn.type='button';cBtn.onclick=()=>{
+      ensureUI();const rx=importCode(cInp.value);
+      if(rx.ok){beginSim();card(null);S.mode='nmplay';G.uiEl.style.display='flex';G.resize?.();renderHud();draw();say(tr('Trail imported!'),1800)}
+      else say(rx.err,2400)};
+    cInp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cBtn.click()}};
+    impRow.append(cInp,cBtn);c.append(impRow);
+    self.OSLO_RETRO?.appendBeat(c,el,'nordmarka','',0,false,'p');
     const B=el('div','btns'),go=el('button','pri',tr('Start')),me=el('button','sec',tr('Menu'));
     go.onclick=()=>startScenario('sunday');me.onclick=toMenu;
-    if(localStorage.getItem(G.saveKey)){const cn=el('button','sec',tr('Continue'));cn.onclick=()=>{if(loadLocal()){card(null);ensureUI();S.mode='nmplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();draw()}};B.append(cn)}
-    B.append(go,shareBtn('nordmarka','Trail Boss',r.best||0),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){startScenario('sunday');return true}}});
+    if(localStorage.getItem(G.saveKey)){const cn=el('button','sec',tr('Continue'));cn.onclick=()=>{if(loadLocal()){beginSim();card(null);ensureUI();S.mode='nmplay';G.uiEl.style.display='flex';G.resize?.();renderHud();draw()}};B.append(cn)}
+    B.append(go,shareBtn('nordmarka',tr('Trail Boss'),r.best||0),me);c.append(B);
+    return k=>{if(document.activeElement===cInp)return false;if(k==='Enter'||k==='Space'){startScenario('sunday');return true}}});
 }
-function openHash(ev){if(ev&&SCENARIOS.some(s=>s.id===ev)){startScenario(ev);return}menu()}
+function openHash(ev){
+  if(!st.ready)return;
+  const m=/[?&]code=(TRL1-[A-Za-z0-9_-]+)/.exec(location.hash||'');
+  if(m){ensureUI();const r=importCode(m[1]);if(r.ok){beginSim();card(null);S.mode='nmplay';G.uiEl.style.display='flex';G.resize?.();renderHud();draw();return}say(r.err,2400)}
+  if(ev&&SCENARIOS.some(s=>s.id===ev)){startScenario(ev);return}menu();
+}
 function tick(real){if(S.mode==='nmplay'){simStep(Math.min(.05,real));draw()}}
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-30||y<-30||x>innerWidth+30||y>innerHeight+30)return;c.fillStyle='#0284c7';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
 const active=()=>/^nm(menu|play|done)$/.test(S.mode),flying=()=>active();
-return{G,ENTRY,active,flying,air:()=>null,menu,openHash,start:startScenario,tick,frame:()=>{},hud:()=>S.mode==='nmplay',mini:()=>{},map,hint:()=>'',word:()=>'',actLabel:()=>'',setAct:()=>{},use:()=>false,key:k=>{if(S.mode==='nmplay'&&k==='Escape'){toMenu();return true}return false},stop(){if(G.uiEl)G.uiEl.style.display='none'}}}
+const nearDoor=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<16;
+function frame({add,see}){
+  if(!active()&&see(ENTRY.x,ENTRY.y)){
+    add(11,ENTRY.x,ENTRY.y,.3,0,[.01,.52,.78],0);
+    if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<55)tag('nmhi','E  '+tr('Trail Boss'),ENTRY.x,ENTRY.y,2.8,'stop','#0284c7')}}
+const hint=()=>nearDoor()?'E  '+tr('Trail Boss'):'';
+const word=()=>nearDoor()?'Trail Boss':'';
+const use=()=>nearDoor()?(menu(),true):false;
+const key=k=>{
+  if(S.mode!=='nmplay')return false;
+  if(k==='Escape'){saveLocal();toMenu();return true}
+  if(k==='Space'){G.speed=G.speed>0?(G.prevSpeed=G.speed,0):(G.prevSpeed||1);renderHud();return true}
+  if(k==='Digit1'){G.speed=0;renderHud();return true}
+  if(k==='Digit2'){G.speed=G.prevSpeed=1;renderHud();return true}
+  if(k==='Digit3'){G.speed=G.prevSpeed=2;renderHud();return true}
+  if(k==='Digit4'){G.speed=G.prevSpeed=4;renderHud();return true}
+  return true};
+return{G,ENTRY,active,flying,air:()=>null,menu,openHash,start:startScenario,encodeCode,importCode,tick,frame,hud:()=>S.mode==='nmplay',mini:()=>{},map,hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none'}}}

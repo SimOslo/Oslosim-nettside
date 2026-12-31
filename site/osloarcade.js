@@ -7,6 +7,7 @@ const hyp=Math.hypot,clamp=(v,a,b)=>v<a?a:v>b?b:v,wrap=a=>Math.atan2(Math.sin(a)
 const FRG={x:195,y:170}; // Jernbanetorget crossing
 const SPK={x:295,y:342}; // Oslo Spektrum plaza
 const ENTRY={x:298,y:344};
+const clear=(x,y)=>active()&&(G.ev==='frogger'?hyp(x-FRG.x,y-FRG.y)<28:hyp(x-SPK.x,y-SPK.y)<22);
 
 const EVENTS=['frogger','hoops','airhockey'];
 const INFO={
@@ -29,8 +30,8 @@ const G={
 const active=()=>/^oa(menu|brief|play|done)$/.test(S.mode);
 const flying=()=>active();
 const store=()=>{if(!mem.arcade)mem.arcade={frogger:0,hoops:0,airhockey:0};return mem.arcade};
-const steerX=()=>Math.abs(touch.x)>.08?clamp(touch.x,-1,1):(inp.right?1:0)-(inp.left?1:0);
-const steerY=()=>Math.abs(touch.y)>.08?clamp(touch.y,-1,1):(inp.up?1:0)-(inp.down?1:0);
+const steerX=()=>touch.x||touch.y?(Math.abs(touch.x)>.08?clamp(touch.x,-1,1):0):(inp.right?1:0)-(inp.left?1:0);
+const steerY=()=>touch.x||touch.y?(Math.abs(touch.y)>.08?clamp(touch.y,-1,1):0):(inp.up?1:0)-(inp.down?1:0);
 const flashMsg=(m,ms=1200)=>{G.lastMsg=m;G.msgT=ms/1000;say(m,ms)};
 const shareLink=(h,t)=>{const u=location.origin+location.pathname+location.search+'#'+h;
   if(navigator.share)navigator.share({title:t,url:u}).catch(()=>{});
@@ -54,13 +55,13 @@ function menu(){
     const grid=el('div','games');grid.style.maxWidth='none';grid.style.marginTop='10px';
     EVENTS.forEach(ev=>{const b=el('button','game'),sc=rec[ev]||0;b.append(el('b','',tr(INFO[ev].n)+(sc?' · '+sc+' p':'')),el('span','',tr(INFO[ev].d)));b.onclick=()=>brief(ev);grid.append(b)});
     c.append(grid);
-    const B=el('div','btns'),me=el('button','sec',tr('Menu'));me.onclick=toMenu;B.append(shareBtn('arcade','City Games'),me);c.append(B);
+    const B=el('div','btns'),me=el('button','sec',tr('Menu'));me.onclick=toMenu;B.append(shareBtn('arcade',tr('City Games')),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){brief(EVENTS[0]);return true}}})}
 
 function brief(ev){
   if(!st.ready)return;
   G.ev=ev;setHash('arcade/'+ev);ensureSummer();S.mode='oabrief';st.hold=true;
-  enter();document.body.classList.remove('race');panel(null);setupEvent(ev);
+  enter();document.body.classList.remove('race');panel(null);self.OSLO_RETRO?.gauge?.(false);pl.reset();S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;setupEvent(ev);
   const ctrl={frogger:'W/A/S/D or Space to hop across traffic!',hoops:'Hold & release Space for shot arc (sweet spot ~46°)',airhockey:'A/D slide paddle · first to 5 goals!'}[ev];
   card(c=>{
     c.append(el('p','over',tr('City Games')),el('h2','',tr(INFO[ev].n)));
@@ -68,7 +69,7 @@ function brief(ev){
     c.append(el('p','',tr(INFO[ev].d)),el('p','rules',tr(ctrl)));
     const B=el('div','btns'),go=el('button','pri'),bk=el('button','sec',tr('Events'));
     go.append(el('kbd','','Enter'),el('span','',tr('Start game')));go.onclick=()=>startEvent(ev);bk.onclick=menu;
-    B.append(go,bk,shareBtn('arcade/'+ev,'City Games: '+tr(INFO[ev].n),store()[ev]||0));c.append(B);
+    B.append(go,bk,shareBtn('arcade/'+ev,tr('City Games')+': '+tr(INFO[ev].n),store()[ev]||0));c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){startEvent(ev);return true}}})}
 
 function setupEvent(ev){
@@ -99,7 +100,7 @@ function finishEvent(summary=''){
     c.append(el('p','',(summary?summary+' · ':'')+(best&&G.pts>0?tr('New personal best!'):tr('Your best score')+': '+Math.max(old,G.pts)+' p')));
     const B=el('div','btns'),ag=el('button','pri',tr('Play again')),hub=el('button','sec',tr('Events')),me=el('button','sec',tr('Menu'));
     ag.onclick=()=>startEvent(G.ev);hub.onclick=menu;me.onclick=toMenu;
-    B.append(ag,hub,shareBtn('arcade/'+G.ev,'City Games: '+tr(INFO[G.ev].n),G.pts),me);c.append(B);
+    B.append(ag,hub,shareBtn('arcade/'+G.ev,tr('City Games')+': '+tr(INFO[G.ev].n),G.pts),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)startEvent(G.ev);return true}}})}
 
 function onPress(){
@@ -116,7 +117,7 @@ function onRelease(){
 function checkSquareGoal(){
   if(G.fy>=12){G.goals++;G.pts+=250;self.Sound?.cheer?.();flashMsg(tr('MADE IT!')+' ('+G.goals+'/3)',900);G.fy=-12;G.fx=0;if(G.goals>=3)finishEvent('3/3 '+tr('crossings'))}}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   if(G.msgT>0)G.msgT-=dt;if(S.mode!=='oaplay')return;
   const sx=steerX(),sy=steerY();
   if(G.ev==='frogger'){
@@ -132,7 +133,7 @@ function tick(dt){
         G.fx=0;G.fy=-12;if(G.lives<=0){finishEvent(G.goals+'/3 '+tr('crossings'));return}}}
     pl.x=FRG.x+G.fx;pl.y=FRG.y+G.fy}
   else if(G.ev==='hoops'){
-    if(G.phase==='charge'){G.chargeT+=dt;G.ang+=G.angDir*50*dt;if(G.ang>=66){G.ang=66;G.angDir=-1}else if(G.ang<=24){G.ang=24;G.angDir=1}}
+    if(G.phase==='charge'){G.chargeT+=dt;G.ang+=G.angDir*50*dt;if(G.ang>=66){G.ang=66;G.angDir=-1}else if(G.ang<=24){G.ang=24;G.angDir=1}self.OSLO_RETRO?.gauge?.(true,(G.ang-24)/42*100,Math.round(G.ang)+'° (46°)',38,67,'#ffd23c')}
     else if(G.phase==='fly'){
       const b=G.hb;b.x+=b.vx*dt;b.vz-=9.8*dt;b.z+=b.vz*dt;
       if(b.x>=4.0){G.phase='wait';G.endT=.9;
@@ -181,18 +182,19 @@ function hud(){
   const sub=G.ev==='frogger'?G.goals+'/3 · '+'♥'.repeat(Math.max(0,G.lives)):G.ev==='hoops'?G.ball+'/10 · '+G.made+' '+tr('made'):G.scMe+' – '+G.scAi;
   $('rhLeg').textContent=tr(INFO[G.ev].n)+' · '+sub;
   $('rhT').textContent=G.ev==='hoops'&&G.phase==='charge'?Math.round(G.ang)+'°':G.pts+' p';
-  $('rhS').textContent=G.msgT>0?G.lastMsg:tr('A/D · Space');
+  $('rhS').textContent=G.msgT>0?G.lastMsg:(G.ev==='airhockey'?'A/D  '+tr('Steer'):tr('A/D · Space'));
   if(G.ev==='hoops'&&G.phase==='charge')self.OSLO_RETRO?.gauge?.(true,(G.ang-24)/42*100,Math.round(G.ang)+'° (46°)',38,67,'#ffd23c');
   else self.OSLO_RETRO?.gauge?.(false);
   return true}
 function mini(c,X,Y){if(!active())return;c.save();c.fillStyle='#e67e22';c.beginPath();c.arc(X(ENTRY.x),Y(ENTRY.y),6,0,7);c.fill();c.restore()}
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#e67e22';c.strokeStyle='#16181c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
 const actLabel=()=>S.mode==='oaplay'?tr(G.ev==='frogger'?'Hop!':G.ev==='hoops'?(G.phase==='charge'?'Release!':'Shoot!'):''):'';
-const hint=()=>S.mode==='oaplay'?(G.ev==='frogger'?'W/A/S/D · Space  '+tr('Hop!'):G.ev==='hoops'?tr('Hold & release Space')+'  '+tr('Shoot!'):'A/D  '+tr('Steer')):(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  '+tr('City Games'):'');
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'City Games':'';
-const use=()=>S.mode==='oaplay'?onPress():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
+const hint=()=>S.mode==='oaplay'?(G.ev==='frogger'?'W/A/S/D · Space  '+tr('Hop!'):G.ev==='hoops'?tr('Hold & release Space')+'  '+tr('Shoot!'):'A/D  '+tr('Steer')):(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  '+tr('City Games'):'');
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'City Games':'';
+const use=()=>S.mode==='oaplay'?onPress():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
 const key=k=>S.mode==='oaplay'&&k==='Space'?(!G.spaceHeld?(G.spaceHeld=true,onPress()):true):false;
 function setAct(v){const b=!!v;if(b&&!G.actHeld){G.actHeld=true;onPress()}else if(!b&&G.actHeld){G.actHeld=false;onRelease()}}
 addEventListener('keyup',e=>{if(e.code==='Space'&&G.spaceHeld){G.spaceHeld=false;if(S.mode==='oaplay')onRelease()}});
+addEventListener('blur',()=>{const ch=S.mode==='oaplay'&&G.ev==='hoops'&&G.phase==='charge'&&(G.spaceHeld||G.actHeld);G.spaceHeld=G.actHeld=false;if(ch)onRelease()});
 if($('bArcade'))$('bArcade').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct,use,key,stop(){G.actHeld=false;G.spaceHeld=false;restoreWeather()}}}
+return{G,ENTRY,active,clear,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct,use,key,stop(){if(active()){pl.z=0;pl.vx=pl.vy=0}G.actHeld=false;G.spaceHeld=false;restoreWeather()}}}

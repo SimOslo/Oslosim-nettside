@@ -9,7 +9,7 @@ const TRIPS=[
   {n:'Grefsenkollen to the Palace',s:[3040,5290],z:25,a:-2.3,e:[-1148,640],to:'the Palace Square',d:'Six kilometres from the other side of the city.'}];
 const MARKS=[{to:'the Palace Square',e:[-1148,640],s:[-330,1080],h:185},{to:'the Opera House roof',e:[134,-282],s:[-760,-640],h:190},{to:'the City Hall Square',e:[-1004,166],s:[-1900,-80],h:180}];
 const K=['t0','t1','t2','pts','dist'],unit=(i,v)=>i<3?fmt(v):i===3?v+' points':km(v),better=(i,a,b)=>!b||(i<3?a<b:a>b);
-const G={on:false,k:-1,i:0,x:0,y:0,z:0,a:0,v:0,b:0,vs:0,air:0,t:0,cd:0,yaw:0,agl:0,trace:[],got:[],end:0,ghost:null,said:0};let A=null;
+const G={on:false,k:-1,i:0,x:0,y:0,z:0,a:0,v:0,b:0,vs:0,air:0,t:0,cd:0,yaw:0,agl:0,trace:[],got:[],end:0,ghost:null,said:0};let A=null,cdT=0;
 const load=()=>A?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/air.json'):'data/air.json').then(r=>{if(!r.ok)throw new Error('air '+r.status);return r.json()}).then(j=>A=j);
 const active=()=>/^(fmenu|fbrief|fcount|fly|fdown|fsink|fdone)$/.test(S.mode),flying=()=>active()&&S.mode!=='fsink';
 const best=i=>mem.fly?.[i]||0,rec=i=>{let b=null;for(const v of Net.all()){const x=v.fl?.[i];if(x&&(!b||better(i,x,b.t)||x===b.t&&v.me))b={t:x,n:v.n,me:v.me,id:v.id,k:v.k}}return b};
@@ -26,7 +26,7 @@ const sinkOf=v=>v<20?2.2+.026*(20-v)**2:2.2+.034*(v-20)**2;
 // ---------- choosing a flight
 const row=(b,s,m,r,f)=>{const e=el('button','fl');e.type='button';const t=el('span','',b);t.append(el('small','',s));e.append(t);const q=el('em','',m??'–');if(r)q.append(el('small','',(r.me?'record':r.n)+' '+r.v));e.append(q);e.onclick=f;return e};
 function menu(){
-  if(!st.ready)return;S.mode='fmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;G.on=false;enter();document.body.classList.remove('race');panel(null);reset(TRIPS[0].s,TRIPS[0].z,TRIPS[0].a);
+  if(!st.ready)return;clearTimeout(cdT);cdT=0;S.mode='fmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;G.on=false;enter();document.body.classList.remove('race');panel(null);reset(TRIPS[0].s,TRIPS[0].z,TRIPS[0].a);
   const R=i=>{const r=rec(i);return r&&{...r,v:unit(i,r.t)}},B=i=>best(i)?unit(i,best(i)):null;
   card(c=>{c.append(el('p','over','Paraglider'),el('h2','','Choose a flight'),el('h3','fh','Fly to a mark, against the clock'));
     TRIPS.forEach((t,i)=>c.append(row(t.n,t.d,B(i),R(i),()=>brief('trip',i))));c.append(el('h3','fh','Other flights'));
@@ -49,7 +49,7 @@ function brief(k,i){
     const B=el('div','btns'),mk=(x,f,p,k)=>{const b=el('button',p?'pri':'sec');if(k)b.append(el('kbd','',k));b.append(el('span','',x));b.onclick=f;B.append(b)};mk('Take off',start,true,'Enter');if(k!=='land')mk('Look at the map',()=>O.act.map(true),false,'M');mk('Back',menu,false);c.append(B);return k=>{if(k==='Enter'||k==='Space'){start();return true}}})}
 function aim(){if(G.k==='land'){const m=MARKS[G.i];reset(m.s,m.h,Math.atan2(m.e[1]-m.s[1],m.e[0]-m.s[0]),true)}else{const t=TRIPS[G.k==='trip'?G.i:0];reset(t.s,t.z,t.a)}}
 const goal=()=>G.k==='trip'?TRIPS[G.i]:G.k==='land'?MARKS[G.i]:null;
-function start(){if(S.mode!=='fbrief')return;if(!A){say('Loading the air');load().then(start,()=>say('The air did not load. Try again',4000));return}card(null);S.mode='fcount';G.cd=3.2}
+function start(){if(S.mode!=='fbrief')return;if(!A){say('Loading the air');load().then(start,()=>say('The air did not load. Try again',4000));return}clearTimeout(cdT);cdT=0;card(null);S.mode='fcount';G.cd=3.2}
 async function ghost(i){
   const r=rec(i);let v=null;const ok=o=>o&&Array.isArray(o.p)&&o.p.length<40000&&o.p.every(n=>typeof n==='number'&&isFinite(n));
   if(r&&!r.me){if(mem.P[r.k])try{const o=JSON.parse(localStorage.getItem(gkey(i,r.k))||'null');if(ok(o)&&Math.abs(o.t-r.t)<.05)v={...o,n:r.n+"'s ghost"}}catch(e){}
@@ -62,7 +62,7 @@ const near=()=>{let b=1e9;if(A)for(const t of A.th){const d=H(t[0]-G.x,t[1]-G.y)
 function tick(real){
   if(!active())return;
   if(S.mode==='fmenu'||S.mode==='fbrief'){if(world.tile(G.x,G.y))set();return}
-  if(S.mode==='fcount'){if(!world.tile(G.x,G.y))return;set();G.cd-=real;const n=Math.ceil(G.cd-.2);$('count').textContent=n>0?n:'Go';$('count').style.opacity=1;if(G.cd<=.2){S.mode='fly';st.hold=false;G.v=16;setTimeout(()=>$('count').style.opacity=0,500)}return}
+  if(S.mode==='fcount'){if(!world.tile(G.x,G.y))return;set();G.cd-=real;const n=Math.ceil(G.cd-.2);$('count').textContent=n>0?n:'Go';$('count').style.opacity=1;if(G.cd<=.2){S.mode='fly';st.hold=false;G.v=16;clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;$('count').style.opacity=0},500)}return}
   if(S.mode==='fsink'){if((G.end-=real)<=0&&(!pl.wet||pl.wet.t>3.1))done();return}
   if(S.mode==='fdown'){G.v*=Math.exp(-real*3.5);G.x+=Math.cos(G.a)*G.v*real;G.y+=Math.sin(G.a)*G.v*real;if(G.why){G.b+=(1.2-G.b)*Math.min(1,real*4);G.z=Math.max(world.hg(G.x,G.y),G.z-9*real)}else{G.b*=Math.exp(-real*6);G.z=world.top(G.x,G.y)}G.vs=0;sync();if((G.end-=real)<=0)done();return}
   if(S.mode!=='fly')return;const n=Math.max(1,Math.ceil(real/.017));for(let i=0;i<n&&S.mode==='fly';i++)step(real/n)}
@@ -140,4 +140,4 @@ function view(M){const g=goal(),p=g?g.e:[-1500,1500];M.x=(G.x+p[0])/2;M.y=(G.y+p
 $('bFly').onclick=e=>{e.currentTarget.blur();menu()};
 // the best of each kind, for the lists on the menu
 const recs=()=>[['To the Opera',0],['To Frogner Park',1],['To the Palace',2],['Precision landing',3],['Longest flight',4]].map(([t,i])=>{const r=rec(i);return r&&{t,n:r.n,me:r.me,v:unit(i,r.t)}}).filter(Boolean);
-return{recs,G,active,flying,menu,brief,start,tick,air,follow,frame,hud,mini,map,view,rec,unit,lift,done,near,TRIPS,MARKS,get A(){return A},stop(){if(active()){pl.z=0;pl.vx=pl.vy=0}G.on=false;$('air').style.display='none';document.body.classList.remove('air')}}}
+return{recs,G,active,flying,menu,brief,start,tick,air,follow,frame,hud,mini,map,view,rec,unit,lift,done,near,TRIPS,MARKS,get A(){return A},stop(){clearTimeout(cdT);cdT=0;if(active()){pl.z=0;pl.vx=pl.vy=0;pl.wet=pl.hurt=null;pl.down=0}G.on=false;$('count').style.opacity=0;$('air').style.display='none';if(document.body.classList.contains('air')){document.body.classList.remove('air');if(!self.OSLO_RACE?.He?.on&&$('pF'))$('pF').textContent='Sprint'}}}}

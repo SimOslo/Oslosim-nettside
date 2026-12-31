@@ -149,7 +149,7 @@ return api})();
 // Kristiania Railways 1896 (Banebygger 1896) — strategy game on real Oslo coordinates, terrain contours and historic maps.
 function TycoonOslo(X){
 const{O,S,el,card,mem,keep,tag,panel,enter,toMenu}=X,{st,pl,world,say}=O;
-const $=i=>document.getElementById(i),tr=s=>self.OSLO_LANG?.t(s)||s;
+const $=i=>document.getElementById(i),tr=s=>self.OSLO_LANG?.t(s)||s,vUrl=p=>self.osloUrl?self.osloUrl(p):p;
 const hyp=Math.hypot,clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 // Bounds covering Vestbanen/Røa to Helsfyr/Bergkrystallen & Frognerseteren/Kjelsås
@@ -286,7 +286,7 @@ const OLD={0:[{f:'map1908',x0:-7000,y1:8700,w:15296.4},{f:'map1898',x0:-3865.6,y
 const oldOn=()=>store().old!==false;
 // the old maps of an era that have come, or null
 function oldMaps(ei){const L=OLD[ei];if(!L||!oldOn())return null;
-  for(const o of L)if(!o.im){o.im=new Image();o.im.onload=()=>{o.ok=true;o.m=o.w/o.im.width;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.drawImage(o.im,0,0,64,64);o.in=x.getImageData(0,0,64,64).data;if(active()&&G.cv)drawMap()};o.im.onerror=()=>console.warn('old map',o.f);o.im.src='data/'+o.f+SMALL+'.webp'}
+  for(const o of L)if(!o.im){o.im=new Image();o.im.onload=()=>{o.ok=true;o.m=o.w/o.im.width;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.drawImage(o.im,0,0,64,64);o.in=x.getImageData(0,0,64,64).data;if(active()&&G.cv)drawMap()};o.im.onerror=()=>console.warn('old map',o.f);o.im.src=vUrl('data/'+o.f+SMALL+'.webp')}
   const R=L.filter(o=>o.ok);return R.length?R:null}
 // is x,y on an old map? There the small names of today are left out, for it has its own
 const onOld=(L,x,y)=>L.some(o=>{const i=Math.floor((x-o.x0)/o.w*64),j=Math.floor((o.y1-y)/o.im.height/o.m*64);return i>=0&&j>=0&&i<64&&j<64&&o.in[(j*64+i)*4+3]>99});
@@ -420,8 +420,7 @@ function loadGame(){
       rv.sharePrice=sr.sharePrice;rv.shares=sr.shares;rv.active=!!sr.active;rv.tracks=sr.tracks.map(p=>p.slice());
       const built=new Set(rv.tracks.map(([a,b])=>pairKey(a,b)));
       rv.plan=(rv.plan||[]).filter(([a,b])=>!built.has(pairKey(a,b)))}}
-  G.news=null;G.modal=null;
-  
+  freeScene();G.tool='track';G.sel=null;G.ended=false;G.news=null;G.modal=null;
   return true}
 
 function initGame(startYear=1896,diff='normal',silent=false){
@@ -432,7 +431,7 @@ function initGame(startYear=1896,diff='normal',silent=false){
   G.revYr=0;G.expYr=0;G.revLast=0;G.expLast=0;G.delivered=0;
   G.yrLog=blankYr();G.lastLog=blankYr();G.hist=[{y:startYear,stock:100,nw:G.cash+25000,rev:0,profit:0}];
   G.tool='track';G.sel=null;G.hover=null;G.hoverTrk=null;G.popups=[];G.puffs=[];
-  G.eventsSeen={};G.news=null;G.modal=null;G.bankTab='ledger';G.selTrainId=null;
+  freeScene();G.eventsSeen={};G.news=null;G.modal=null;G.bankTab='ledger';G.selTrainId=null;
   G.olympicBoom=false;G.tunnelCrisis=false;G.ended=false;G.warnDebt=false;
   G.stations=ST_DEFS.map(([id,name,x,y,type,gen,dem,era])=>({
     id,name,x,y,z:hg(x,y),type,gen,dem,era,
@@ -490,7 +489,7 @@ function buildTrack(a,b){
   G.cash-=chk.cost;G.expYr+=chk.cost;G.yrLog.build+=chk.cost;
   const key=pairKey(a.id,b.id);
   G.tracks.push({key,a:a.id,b:b.id,dist:chk.dist,climb:chk.climb,tunnel:chk.tunnel,bridge:chk.bridge,cost:chk.cost,dbl:false,sig:false,uses:0});
-  for(const s of[a,b])if(!s.owned){s.owned=true;s.tier=Math.max(1,s.tier);s.fac=s.fac||{}}
+  const fresh=[a,b].filter(s=>!s.owned);for(const s of fresh){s.owned=true;s.tier=Math.max(1,s.tier);s.fac=s.fac||{}}
   self.Sound?.crack?.();
   popup((a.x+b.x)/2,(a.y+b.y)/2,(chk.bridge?'🌉 ':'')+'−'+fmtKr(chk.cost),'#ff7a59');
   if(G.trains.length===0){
@@ -498,6 +497,8 @@ function buildTrack(a,b){
     G.trains.push(mkTrain(spec,[a.id,b.id]));
     say(tr('First train launched!')+' '+tr(spec.name),2400);self.Sound?.whistle?.()}
   checkMilestones();
+  // the first line of all also shows the station it starts from
+  showStations(G.tracks.length===1?[a,b].sort((p,q)=>fresh.includes(p)-fresh.includes(q)):fresh);
   return true}
 
 function upgradeDouble(t){
@@ -640,6 +641,17 @@ function showNews(date,title,body,photo,act){
   G.news={date,title,body,photo:PHOTOS[photo],act};
   self.Sound?.bell?.();
   renderModal()}
+
+// Stations with a model in stasjon.js: built up in 3D the first time a line reaches them, and faded into a real photo. The file is fetched when the game starts. Without it, or without 3D, the game goes on as before
+const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad'};let modelLoad=null;
+const loadModels=()=>{if(self.OSLO_STATION||modelLoad)return;modelLoad=document.createElement('script');modelLoad.src=self.osloUrl?self.osloUrl('stasjon.js'):'stasjon.js';modelLoad.onerror=()=>{modelLoad=null};document.head.append(modelLoad)};
+const nextWord=()=>{const b=$('tycNext');if(b)b.textContent=tr(G.news||G.queue?.length?'Next':'OK')};
+function showStation(s,next=false){const def=self.OSLO_STATION?.STATIONS[MODELS[s.id]];if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.prevSpeed=G.speed||1;G.speed=0}G.scene={s,def,view:null};renderModal()}
+// when they are long out of date, after 1930 or the year in until, the old stations are only shown from their panels
+const showStations=L=>{const S=self.OSLO_STATION?.STATIONS||{},q=L.filter(s=>S[MODELS[s.id]]&&G.year<=(S[MODELS[s.id]].until||1930)),s=q.shift();if(!s)return;showStation(s);if(G.scene){G.queue=q;nextWord()}};
+const freeScene=()=>{G.scene?.view?.free();G.scene=null;G.queue=[]};
+// what waited behind it comes now: one more station, the paper, or the panel it was opened from
+function closeScene(){const q=G.queue||[],s=q.shift();freeScene();if(s){showStation(s,true);G.queue=q;nextWord()}else if(G.news||G.modal)renderModal();else closeModal()}
 
 function checkMilestones(){
   const has=(a,b)=>!!trackBetween(a,b);
@@ -965,7 +977,7 @@ function drawMap(){
     const[x1,y1]=w2s(G.sel.x,G.sel.y),[x2,y2]=w2s(G.hover.x,G.hover.y);
     ctx.strokeStyle=chk.ok?'#c8102e':'#ff4a3a';ctx.lineWidth=4;ctx.setLineDash([9,6]);
     ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
-    const lbl=chk.ok?`${chk.km.toFixed(1)} km · Δ${chk.climb} m${chk.tunnel?' · Tunnel':''}${chk.bridge?' · Bro':''} · ${fmtKr(chk.cost)}`:chk.why;
+    const lbl=chk.ok?`${chk.km.toFixed(1)} km · Δ${chk.climb} m${chk.tunnel?' · Tunnel':''}${chk.bridge?' · '+tr('Bridge'):''} · ${fmtKr(chk.cost)}`:chk.why;
     ctx.font=`700 13px ${E.font}`;const tw=ctx.measureText(lbl).width+16;
     const mx=clamp((x1+x2)/2,tw/2+10,W-tw/2-10);
     const my=clamp((y1+y2)/2-22,22,H-70);
@@ -1057,7 +1069,7 @@ function fitView(){
   G.zoom=clamp(Math.min(G.cv.W/9800,G.cv.H/8000),0.044,0.13);
   drawMap()}
 
-function ensureUI(){
+function ensureUI(){loadModels();
   // the buttons keep the language they were made in, so a new language means new buttons
   const lang=self.OSLO_LANG?.lang;
   if(G.uiEl){if(G.uiLang===lang)return;G.uiEl.remove();G.drag=null}
@@ -1067,15 +1079,36 @@ function ensureUI(){
     css.textContent=`
       #tycWrap{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
       #tycModal{max-width:calc(100vw - 16px)!important;max-height:min(85dvh,calc(100% - 12px))!important}
+      #tycModal .hd{border-bottom:2px solid #211a11;padding-bottom:6px;margin-bottom:8px;text-align:center}
+      #tycModal .hd h3{margin:2px 0 0}
+      #tycModal .host{margin:0 auto;width:min(100%,max(250px,calc((100dvh - 440px)*1.35)))}
+      #tycModal .scene p{margin:8px 0 0}
+      #tycModal .src{display:block;opacity:.8;font-size:11px;margin-top:4px}
+      #tycModal .acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+      #tycModal .acts button{flex:1 1 120px;min-height:42px;padding:6px 10px}
+      #tycModal .acts .pri{flex-basis:100%}
+      @media(max-height:560px) and (min-width:640px){ /* a phone on its side: the station to the left, the words and the buttons to the right */
+        #tycModal:has(.scene){width:min(780px,calc(100% - 26px))!important;padding:8px 10px!important}
+        #tycModal .scene{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto 1fr auto;column-gap:12px}
+        #tycModal .host{grid-area:1/1/5/2;width:calc((100dvh - 178px)*1.35);align-self:center}
+        #tycModal .scene>:not(.host){grid-column:2}
+        #tycModal .hd{padding-bottom:3px;margin-bottom:4px}
+        #tycModal .scene p{margin:0;font-size:14px;line-height:1.3}
+        #tycModal .acts{margin-top:6px;gap:5px}
+        #tycModal .acts button{flex:1 1 30%;min-height:36px;padding:2px 6px;font-size:13px}
+      }
       #tycBot{padding-bottom:max(28px,calc(26px + env(safe-area-inset-bottom)))!important}
       @media(max-width:720px){
-        #tycTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important}
+        #tycTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important;gap:3px!important}
         #tycTop>*:not(#tycStats){flex:0 0 auto}
+        #tycTop button{padding:2px 5px!important;font-size:10.5px!important;min-width:0!important;min-height:28px!important}
+        #tycSpd{gap:2px!important}
         #tycStats{flex:1 1 0!important;min-width:0!important;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #tycStats::-webkit-scrollbar,#tycBot::-webkit-scrollbar{display:none}
         #tycBot{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;padding:4px 6px max(28px,calc(26px + env(safe-area-inset-bottom)))!important;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #tycBot button{flex:0 0 auto}
-      }`;
+      }
+      @media(max-width:600px){#tycBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}`;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='tycWrap';
   wrap.style.cssText='position:fixed;inset:0;z-index:6;display:none;flex-direction:column;background:#1e1912;color:#f7eed6;font-family:Overpass,sans-serif';
@@ -1119,7 +1152,7 @@ function ensureUI(){
     mkBtn('tycTShare',tr('Challenge a friend'),()=>self.OSLO_RETRO?.shareLink('tycoon',tr('Kristiania Railways 1896'),netWorth(),'kr')));
   wrap.append(top,mid,bot);document.body.append(wrap);
   G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
-  const resize=()=>{self.OSLO_RETRO.fit(cv);if(active())drawMap()};
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;self.OSLO_RETRO.fit(cv);if(active())drawMap()};
   if(!G.resize)addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
   cv.addEventListener('pointerdown',e=>{
     const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
@@ -1135,7 +1168,7 @@ function ensureUI(){
     G.hoverTrk=!G.hover?nearestTrack(wx,wy,18/G.zoom):null});
   cv.addEventListener('pointerup',e=>{
     if(!G.drag)return;const wasMove=G.drag.moved;G.drag=null;
-    if(wasMove||G.news||G.modal)return;
+    if(wasMove||G.news||G.modal||G.scene)return;
     const r=cv.getBoundingClientRect(),[wx,wy]=s2w(e.clientX-r.left,e.clientY-r.top);
     const st_=nearestStation(wx,wy,(G.tool==='info'?18:30)/G.zoom);
     if(G.tool==='track'){
@@ -1186,7 +1219,7 @@ function renderHud(){
     ct.innerHTML=`<b style="display:block;font-size:12px;letter-spacing:.06em">${tr(E.label)}</b><small style="opacity:.82;font-size:10.5px">${tr(E.sub)}${pin}</small>`}}
 
 function closeModal(){
-  G.news=null;G.modal=null;
+  freeScene();G.news=null;G.modal=null;
   const m=$('tycModal');if(m)m.style.display='none';
   if(G.speed===0&&G.prevSpeed)G.speed=G.prevSpeed;
   renderHud()}
@@ -1216,8 +1249,17 @@ function drawHistoryChart(parent){
   parent.append(cv)}
 
 function renderModal(){
+  if(G.scene?.view)return;
   const m=$('tycModal');if(!m)return;m.textContent='';
   const smBtn=(lbl,fn,pri=false)=>{const b=el('button',pri?'pri':'sec',lbl);b.style.cssText='padding:2px 9px;font-size:12px'+(pri?'':';color:#211a11;border-color:#5a4222;background:transparent');b.onclick=fn;return b};
+  if(G.scene){
+    const{s,def}=G.scene,box=el('div','scene'),hd=el('div','hd'),host=el('div','host'),row=el('div','acts');m.style.display='block';m.scrollTop=0;
+    hd.append(el('small','',tr('New station')+' · '+G.year),el('h3','',stName(s)));
+    box.append(hd,host,el('p','',tr(def.text)),el('small','src',`${tr(def.photo.t)} ${tr('Source:')} ${tr(def.photo.from)}. ${tr(def.note)}`),row);m.append(box);
+    const v=G.scene.view=self.OSLO_STATION.show(host,def,{tr,still:matchMedia('(prefers-reduced-motion:reduce)').matches,knock:()=>self.Sound?.tap?.(),bell:()=>self.Sound?.bell?.()}),btn=(t,fn,pri)=>{const b=el('button',pri?'pri':'sec',tr(t));b.type='button';if(!pri)b.style.cssText='color:#211a11;border-color:#5a4222;background:transparent';b.onclick=fn;row.append(b);return b},
+      ways={},mark=()=>{for(const k in ways){const on=v.mode===k;ways[k].setAttribute('aria-pressed',on);ways[k].style.background=on?'#d9c79a':'transparent'}},way=(k,t)=>ways[k]=btn(t,()=>{v.set(v.mode===k?'build':k);mark()});
+    if(v.works){way('compare','Compare');way('turn','Turn the model');btn('Build again',()=>{v.again();mark()})}
+    btn('OK',closeScene,true).id='tycNext';nextWord();return}
   if(G.news){
     m.style.display='block';
     const hd=el('div','');hd.style.cssText='border-bottom:2px solid #211a11;padding-bottom:6px;margin-bottom:8px;text-align:center';
@@ -1226,7 +1268,7 @@ function renderModal(){
     const ph=G.news.photo;
     if(ph){ // without the file the paper is as before
       const f=el('figure',''),i=el('img',''),c=el('figcaption','');f.style.cssText='margin:0 0 8px';
-      i.src='data/'+ph.f;i.alt=tr(ph.t);i.width=ph.w;i.height=ph.h;i.onerror=()=>f.remove();
+      i.src=vUrl('data/'+ph.f);i.alt=tr(ph.t);i.width=ph.w;i.height=ph.h;i.onerror=()=>f.remove();
       i.style.cssText='display:block;width:100%;height:auto;max-height:clamp(110px,calc(100dvh - 440px),42vh);object-fit:contain;background:#211a11';
       c.style.cssText='font-size:11px;opacity:.8;margin-top:3px';c.textContent=tr(ph.t)+' '+(ph.from?tr('Source:')+' '+tr(ph.from):tr('Photo by')+' '+ph.by);
       f.append(i,c);m.append(f)}
@@ -1386,6 +1428,7 @@ function renderModal(){
     const sd=el('p','');sd.style.fontSize='12.5px';sd.innerHTML=`<b>${tr('Exports')}:</b> ${prod}<br><b>${tr('Demand (bonus)')}:</b> ${dem}`;m.append(sd);
     const cg=Object.entries(s.cargo).filter(([,v])=>v>0).map(([k,v])=>`${tr(CARGO[k].n)}: ${v}`).join(' · ')||tr('None waiting');
     m.append(el('p','',tr('Waiting cargo')+': '+cg));
+    if(s.owned&&MODELS[s.id]&&self.OSLO_STATION){const b=smBtn(tr('See the station being built'),()=>showStation(s));b.style.cssText+=';padding:7px 12px;margin-bottom:10px;display:block';m.append(b)}
     if(s.owned){
       if(s.tier<3){
         const cost=s.tier===1?35000:75000;
@@ -1409,11 +1452,11 @@ function renderModal(){
     row.append(smBtn(tr('Demolish track'),()=>demolishTrack(t)));
     m.append(row)}}
 
-function openTrains(){G.modal='trains';G.news=null;renderModal()}
-function openBank(){G.modal='bank';G.news=null;renderModal()}
-function openGoals(){G.modal='goals';G.news=null;renderModal()}
-function openStation(s){G.modal={station:s};G.news=null;renderModal()}
-function openTrack(t){G.modal={track:t};G.news=null;renderModal()}
+function openTrains(){if(G.scene)return;G.modal='trains';G.news=null;renderModal()}
+function openBank(){if(G.scene)return;G.modal='bank';G.news=null;renderModal()}
+function openGoals(){if(G.scene)return;G.modal='goals';G.news=null;renderModal()}
+function openStation(s){if(G.scene)return;G.modal={station:s};G.news=null;renderModal()}
+function openTrack(t){if(G.scene)return;G.modal={track:t};G.news=null;renderModal()}
 
 function finishGame(bankrupt=false){
   saveBest();saveGame(true);const nw=netWorth();
@@ -1433,17 +1476,19 @@ function finishGame(bankrupt=false){
     row(tr('Objectives'),GOALS.filter(g=>g.done()).length+' / '+GOALS.length);
     c.append(L);
     self.OSLO_RETRO?.appendBeat(c,el,'tycoon','',nw,false,'kr');
-    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button','sec',tr('New game')),me=el('button','sec',tr('Menu'));
-    ct.onclick=()=>{card(null);S.mode='tycplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
+    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button',bankrupt?'pri':'sec',tr('New game')),me=el('button','sec',tr('Menu'));
+    ct.onclick=()=>{G.ended=false;card(null);S.mode='tycplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
     ng.onclick=()=>start(1896,G.diff);me.onclick=toMenu;
-    B.append(ct,ng,shareBtn('tycoon',tr('Kristiania Railways 1896'),nw),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){ct.click();return true}}})}
+    if(!bankrupt)B.append(ct);
+    B.append(ng,shareBtn('tycoon',tr('Kristiania Railways 1896'),nw),me);c.append(B);
+    return k=>{if(k==='Enter'||k==='Space'){(bankrupt?ng:ct).click();return true}}})}
 
 // ---- Entry points
 function menu(){
   if(!st.ready)return;
+  if(st.map)O.act.map(false);
   setHash('tycoon');S.mode='tycmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
-  enter();document.body.classList.remove('race');panel(null);st.hold=true;
+  enter();pl.reset?.();document.body.classList.remove('race');panel(null);st.hold=true;
   if(G.uiEl)G.uiEl.style.display='none';
   const rec=store();
   card(c=>{
@@ -1478,26 +1523,29 @@ function start(startYear=1896,diff='normal'){
 function tick(dt){
   if(S.mode!=='tycplay')return;
   for(let i=G.popups.length-1;i>=0;i--){G.popups[i].t+=dt;if(G.popups[i].t>=G.popups[i].life)G.popups.splice(i,1)}
-  if(G.speed>0&&!G.news&&!G.modal){
+  if(G.speed>0&&!G.news&&!G.modal&&!G.scene){
     G.accT+=dt*G.speed;
     while(G.accT>=3.0){G.accT-=3.0;monthlyTick()}
     stepTrains(dt)}
   if((G.hudT-=dt)<=0){G.hudT=.35;renderHud()}
-  drawMap()}
+  if(!G.scene)drawMap()}
 
 function frame({add,see}){
   if(!active()&&see(ENTRY.x,ENTRY.y)){
     add(11,ENTRY.x,ENTRY.y,.3,0,[.85,.65,.18],0);
     if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<50)tag('tychi','E  Kristiania Railways 1896',ENTRY.x,ENTRY.y,2.6,'stop','#7d4e2d')}}
 
-const hint=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'E  Kristiania Railways 1896':'';
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'Kristiania Railways':'';
-const use=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?(menu(),true):false;
+const canUse=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14;
+const hint=()=>canUse()?'E  Kristiania Railways 1896':'';
+const word=()=>canUse()?'Kristiania Railways':'';
+const use=()=>canUse()?(menu(),true):false;
 const key=k=>{
   if(S.mode!=='tycplay')return false;
-  if(k==='Escape'){if(G.modal||G.news){closeModal();return true}if(G.sel){G.sel=null;return true}return false}
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return false;
+  if(G.scene){if(k==='Escape')closeScene();else if(k==='Enter'||k==='Space')G.scene.view?.over===false?G.scene.view.skip():closeScene();return true}
+  if(k==='Escape'){if(G.modal||G.news){closeModal();return true}if(G.sel){G.sel=null;return true}return true}
   if((k==='Enter'||k==='Space')&&G.news){closeModal();return true}
-  if(G.news||G.modal)return false;
+  if(G.news||G.modal)return true;
   const pan=450/Math.max(0.03,G.zoom);
   if(k==='Space'){if(G.speed>0){G.prevSpeed=G.speed;G.speed=0}else{G.speed=G.prevSpeed>0?G.prevSpeed:1}renderHud();return true}
   if(k==='Digit1'){G.speed=0;renderHud();return true}
@@ -1516,7 +1564,7 @@ const key=k=>{
   if(k==='ArrowDown'||k==='KeyS'){G.panY-=pan;return true}
   if(k==='Equal'||k==='NumpadAdd'){G.zoom=clamp(G.zoom*1.2,0.032,ZMAX);return true}
   if(k==='Minus'||k==='NumpadSubtract'){G.zoom=clamp(G.zoom/1.2,0.032,ZMAX);return true}
-  return false};
+  return true};
 
 if($('bTycoon'))$('bTycoon').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,active,flying,menu,start,loadGame,saveGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='tycplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#7d4e2d';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.news=null;G.modal=null}}}
+return{G,ENTRY,active,flying,menu,start,loadGame,saveGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='tycplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#7d4e2d';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){freeScene();if(G.uiEl)G.uiEl.style.display='none';G.news=null;G.modal=null}}}

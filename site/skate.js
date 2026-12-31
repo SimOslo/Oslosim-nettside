@@ -9,6 +9,7 @@ const mkAx=(sx,sy,ex,ey)=>{const L=hyp(ex-sx,ey-sy),dx=(ex-sx)/L,dy=(ey-sy)/L,a=
 const DH=mkAx(-1210,760,-570,350); // Karl Johans gate downhill toward Stortinget
 const PIPE=mkAx(-945,120,-865,120); // Rådhusplassen half-pipe
 const OPERA=mkAx(178,-247,66,-264); // Operataket: down the long marble slope on the west side, from 21 m to the quay
+const opZ=(x,y)=>Math.max(0,world.top(x,y)-world.hg(x,y));
 const RAIL=mkAx(-1080,196,-862,102); // rail grind over Rådhusplassen, beside the two pools and clear of the trees: 3.6 m to spare on each side
 const JAM={x:-915,y:120}; // Rådhusplassen Street Jam
 const ENTRY={x:-912,y:118};
@@ -36,8 +37,8 @@ const G={
 const active=()=>/^sk(menu|brief|play|done)$/.test(S.mode);
 const flying=()=>active();
 const store=()=>{if(!mem.skate)mem.skate={downhill:0,pipe:0,opera:0,rail:0,jam:0,total:0};return mem.skate};
-const steerX=()=>Math.abs(touch.x)>.08?clamp(touch.x,-1,1):(inp.right?1:0)-(inp.left?1:0);
-const steerY=()=>Math.abs(touch.y)>.08?clamp(touch.y,-1,1):(inp.up?1:0)-(inp.down?1:0);
+const steerX=()=>touch.x||touch.y?(Math.abs(touch.x)>.08?clamp(touch.x,-1,1):0):(inp.right?1:0)-(inp.left?1:0);
+const steerY=()=>touch.x||touch.y?(Math.abs(touch.y)>.08?clamp(touch.y,-1,1):0):(inp.up?1:0)-(inp.down?1:0);
 const flashMsg=(m,ms=1500)=>{G.lastMsg=m;G.msgT=ms/1000;say(m,ms)};
 const snapCam=(x,y,z,h,yaw,tilt)=>{G.cx=x;G.cy=y;G.cz=z;G.ch=h;G.cyaw=yaw;G.ctilt=tilt;G.camSnap=true};
 
@@ -61,6 +62,7 @@ function addPts(p,lbl){
 
 function menu(){
   if(!st.ready)return;
+  clearTimeout(cdT);cdT=0;if($('count'))$('count').style.opacity=0;
   G.tour=false;G.tourIdx=0;G.tourScores=[];G.fx=[];G.actHeld=false;
   setHash('skate');ensureSummer();S.mode='skmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
   enter();document.body.classList.remove('race');panel(null);st.hold=true;pl.reset();
@@ -85,8 +87,9 @@ function menu(){
 
 function brief(ev){
   if(!st.ready)return;
+  clearTimeout(cdT);cdT=0;if($('count'))$('count').style.opacity=0;
   G.ev=ev;setHash('skate/'+ev);ensureSummer();S.mode='skbrief';st.hold=true;G.fx=[];
-  enter();document.body.classList.remove('race');panel(null);setupEvent(ev);
+  enter();document.body.classList.remove('race');panel(null);pl.reset();S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;setupEvent(ev);
   const rec=store()[ev]||0;
   const ctrl={
     downhill:'A/D carve · W push · Space ollie & kickflip',
@@ -121,7 +124,7 @@ function setupEvent(ev){
     const p=PIPE.toW(4,0);pl.x=p.x;pl.y=p.y;pl.z=0;pl.jump=true;snapCam(p.x,p.y,world.hg(p.x,p.y)+2,30,PIPE.a,.76)}
   else if(ev==='opera'){
     G.jumpIdx=1;G.jumpScores=[];G.vu=14;G.phase='inrun';
-    const p=OPERA.toW(0,0);pl.x=p.x;pl.y=p.y;pl.z=0;pl.jump=true;snapCam(p.x,p.y,world.hg(p.x,p.y)+3,36,OPERA.a+.35,.78)}
+    const p=OPERA.toW(0,0),oz=opZ(p.x,p.y);pl.x=p.x;pl.y=p.y;pl.z=oz;pl.jump=true;snapCam(p.x,p.y,world.hg(p.x,p.y)+oz+3,36,OPERA.a+.35,.78)}
   else if(ev==='rail'){
     const r=mkRng(198804);G.vu=11;
     for(let s=18;s<RAIL.L-20;s+=30)G.rails.push({s,l:14,v:(Math.floor(r()*3)-1)*3,used:false});
@@ -136,6 +139,7 @@ function setupEvent(ev){
 
 function startEvent(ev){
   if(!st.ready)return;
+  clearTimeout(cdT);cdT=0;if($('count'))$('count').style.opacity=0;
   card(null);G.ev=ev;ensureSummer();S.mode='skplay';st.hold=true;G.actHeld=false;setupEvent(ev);G.cd=1.2;self.Sound?.tap?.()}
 
 function finishEvent(summary=''){
@@ -163,7 +167,7 @@ function finishEvent(summary=''){
     c.append(el('p','',(summary?summary+' · ':'')+(best&&score>0?tr('New personal best!'):tr('Your best score')+': '+Math.max(old,score)+' p')));
     self.OSLO_RETRO?.appendBeat(c,el,'skate',G.ev,score);
     const B=el('div','btns');
-    if(G.tour){const nx=el('button','pri',tr('Next event')+': '+tr(INFO[EVENTS[G.tourIdx+1]].n));nx.onclick=()=>{G.tourIdx++;brief(EVENTS[G.tourIdx])};B.append(nx,shareBtn('skate',tr('Skate Oslo'),tot))}
+    if(G.tour){const nx=el('button','pri',tr('Next event')+': '+tr(INFO[EVENTS[G.tourIdx+1]].n));nx.onclick=()=>{G.tourIdx++;brief(EVENTS[G.tourIdx])};B.append(nx,shareBtn('skate/'+G.ev,tr('Skate Oslo')+': '+tr(INFO[G.ev].n)+' · '+score+' p',score))}
     else{const ag=el('button','pri',tr('Play again')),hub=el('button','sec',tr('Events'));ag.onclick=()=>startEvent(G.ev);hub.onclick=menu;B.append(ag,hub,shareBtn('skate/'+G.ev,tr('Skate Oslo')+': '+tr(INFO[G.ev].n)+' · '+score+' p',score))}
     const m=el('button','sec',tr('Menu'));m.onclick=toMenu;B.append(m);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)B.firstChild.click();return true}}})}
@@ -185,13 +189,13 @@ function midAir(dt){
     if(Math.abs(G.spinAcc)>=Math.PI*2){G.spinAcc-=Math.sign(G.spinAcc)*Math.PI*2;G.trickPts+=180;addPts(180,'360° SPIN!');self.Sound?.safe?.()}}
   if(G.actHeld)G.roll=.55*Math.sin(S.t*12)}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   stepFx(dt);if(G.msgT>0)G.msgT-=dt;if(G.comboT>0){G.comboT-=dt;if(G.comboT<=0)G.combo=1}
   if(S.mode!=='skplay')return;
-  if(G.cd>0){G.cd-=dt;const ct=$('count');if(ct){ct.textContent=G.cd>.2?Math.ceil(G.cd):tr('Go!');ct.style.opacity=1}if(G.cd<=0){self.Sound?.crack?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;const c=$('count');if(c)c.style.opacity=0},400)}return}
+  if(G.cd>0){G.cd-=dt;const ct=$('count');if(ct){ct.textContent=G.cd>.2?Math.ceil(G.cd):tr('Go!');ct.style.opacity=1}if(G.cd<=0){self.Sound?.crack?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;if(S.mode!=='skplay')return;const c=$('count');if(c)c.style.opacity=0},400)}return}
   G.t+=dt;const sx=steerX(),sy=steerY();
   if(G.ev==='downhill'){
-    G.vu=clamp(G.vu+(inp.up?10:4)*dt-G.vu*.28*dt,8,28);G.s+=G.vu*dt;G.v=clamp(G.v-sx*11*dt,-7,7); // +v is to the left
+    G.vu=clamp(G.vu+(sy>.08?10:4)*dt-G.vu*.28*dt,8,28);G.s+=G.vu*dt;G.v=clamp(G.v-sx*11*dt,-7,7); // +v is to the left
     if(G.air){G.vz-=14*dt;G.z+=G.vz*dt;midAir(dt);if(G.z<=0){G.z=0;G.vz=0;G.air=false;G.pitch=G.roll=0;G.spin=0}}
     else{for(const k of G.kickers)if(Math.abs(G.s-k.s)<3&&Math.abs(G.v-k.v)<2.5){G.air=true;G.vz=8.5;addPts(100,'BIG AIR!');self.Sound?.safe?.()}}
     for(const c of G.cones)if(!c.hit&&G.z<.8&&Math.abs(G.s-c.s)<1.6&&Math.abs(G.v-c.v)<1.5){c.hit=true;G.vu*=.65;G.combo=1;pl.shake=.35;self.Sound?.buzz?.();flashMsg(tr('BUMP!'),700)}
@@ -213,11 +217,11 @@ function tick(dt){
       if(G.s>=38){G.phase='air';G.air=true;G.vz=7.6;self.Sound?.tap?.()}}
     else if(G.phase==='air'){G.s+=G.vu*dt;G.vz-=11.5*dt;G.z+=G.vz*dt;midAir(dt);
       if(G.z<=0){G.z=0;G.phase='land';G.endT=1.2;const bonus=Math.round(Math.max(0,G.s-36)*8);G.pts+=bonus;G.jumpScores.push(G.trickPts+bonus);G.trickPts=0;
-        const p=OPERA.toW(G.s,0);burst(p.x,p.y,.4,10,[1,1,1],5);self.Sound?.safe?.();flashMsg(tr('Clean landing!')+' (+'+bonus+')',900)}}
+        const p=OPERA.toW(G.s,0);burst(p.x,p.y,opZ(p.x,p.y)+.4,10,[1,1,1],5);self.Sound?.safe?.();flashMsg(tr('Clean landing!')+' (+'+bonus+')',900)}}
     else{G.endT-=dt;if(G.endT<=0){if(G.jumpIdx>=3)finishEvent('3/3 '+tr('jumps'));else{G.jumpIdx++;G.s=0;G.vu=14;G.z=0;G.phase='inrun';G.air=false;G.pitch=G.spin=G.roll=0;G.flipAcc=G.spinAcc=0}}}
-    const p=OPERA.toW(G.s,0);pl.x=p.x;pl.y=p.y;pl.z=G.z}
+    const p=OPERA.toW(G.s,0);pl.x=p.x;pl.y=p.y;pl.z=opZ(p.x,p.y)+G.z}
   else if(G.ev==='rail'){
-    G.vu=clamp(G.vu+(inp.up?6:2)*dt,10,18);G.s+=G.vu*dt;G.v=clamp(G.v-sx*10*dt,-4.2,4.2);
+    G.vu=clamp(G.vu+(sy>.08?6:2)*dt,10,18);G.s+=G.vu*dt;G.v=clamp(G.v-sx*10*dt,-4.2,4.2);
     const onRail=G.rails.find(r=>G.s>=r.s&&G.s<=r.s+r.l&&Math.abs(G.v-r.v)<1.5);
     if(G.air){G.vz-=14.5*dt;G.z+=G.vz*dt;midAir(dt);if(onRail&&G.vz<=0&&G.z<=1.3){G.z=1.1;G.vz=0;G.air=false;G.grinding=true;G.pitch=G.roll=0;addPts(100,'GRIND!');self.Sound?.safe?.()}else if(G.z<=0){G.z=0;G.vz=0;G.air=false;G.grinding=false;G.pitch=G.roll=0}}
     else if(onRail&&G.grinding){G.z=1.1;G.pts+=Math.round(90*G.combo*dt);if(Math.random()<.2){const wp=RAIL.toW(G.s,G.v);burst(wp.x,wp.y,1.1,1,[1,.86,.18],2);if(Math.random()<.4)self.Sound?.grind?.()}}
@@ -239,7 +243,7 @@ function air(dt){
   if(S.mode==='skmenu'){tx=JAM.x;ty=JAM.y;tz=world.hg(tx,ty)+6;th=110;tyaw=.3+Math.sin(S.t*.2)*.3;ttilt=.74}
   else if(G.ev==='downhill'){const p=DH.toW(G.s+10,G.v*.35);tx=p.x;ty=p.y;tz=world.hg(p.x,p.y)+1.5;th=32;tyaw=DH.a;ttilt=.78}
   else if(G.ev==='pipe'){const p=PIPE.toW(G.s+6,G.v*.35);tx=p.x;ty=p.y;tz=world.hg(p.x,p.y)+1.5;th=30;tyaw=PIPE.a;ttilt=.76}
-  else if(G.ev==='opera'){const p=OPERA.toW(G.s+6,0);tx=p.x;ty=p.y;tz=world.hg(p.x,p.y)+Math.max(2,G.z);th=34;tyaw=OPERA.a+.4;ttilt=.78}
+  else if(G.ev==='opera'){const p=OPERA.toW(G.s+6,0);tx=p.x;ty=p.y;tz=world.top(p.x,p.y)+Math.max(2,G.z);th=34;tyaw=OPERA.a+.4;ttilt=.78}
   else if(G.ev==='rail'){const p=RAIL.toW(G.s+10,G.v*.35);tx=p.x;ty=p.y;tz=world.hg(p.x,p.y)+1.5;th=30;tyaw=RAIL.a;ttilt=.78}
   else{tx=JAM.x+G.u*.4;ty=JAM.y+G.v*.4;tz=world.hg(tx,ty)+1.5;th=40;tyaw=0;ttilt=.74}
   const k=G.camSnap?1:1-Math.exp(-dt*6);G.camSnap=false;
@@ -265,8 +269,8 @@ function frame({add,who,li,see}){
     for(const sr of G.stars)if(!sr.got){const p=PIPE.toW(sr.s,sr.v);if(see(p.x,p.y))add(25,p.x,p.y,sr.z+Math.sin(S.t*4+sr.s)*.2,S.t*3,[1,.86,.18],0)}
     const p=PIPE.toW(G.s,G.v);drawSkater(p.x,p.y,G.z,PIPE.a)}
   else if(G.ev==='opera'){
-    const lip=OPERA.toW(38,0);if(see(lip.x,lip.y))add(37,lip.x,lip.y,0,OPERA.a,[1,.86,.18],0);
-    const p=OPERA.toW(G.s,0);drawSkater(p.x,p.y,G.z,OPERA.a)}
+    const lip=OPERA.toW(38,0);if(see(lip.x,lip.y))add(37,lip.x,lip.y,opZ(lip.x,lip.y),OPERA.a,[1,.86,.18],0);
+    const p=OPERA.toW(G.s,0);drawSkater(p.x,p.y,opZ(p.x,p.y)+G.z,OPERA.a)}
   else if(G.ev==='rail'){
     for(const r of G.rails){const p=RAIL.toW(r.s+r.l/2,r.v);if(see(p.x,p.y))add(41,p.x,p.y,1.0,RAIL.a+Math.PI/2,[.1,.95,1],0)}
     for(const sr of G.stars)if(!sr.got){const p=RAIL.toW(sr.s,sr.v);if(see(p.x,p.y))add(25,p.x,p.y,sr.z,S.t*3,[1,.86,.18],0)}
@@ -288,10 +292,11 @@ function hud(){
 function mini(c,X,Y){if(!active())return;c.save();c.strokeStyle='#ff7a59';c.lineWidth=3;c.beginPath();c.moveTo(X(DH.sx),Y(DH.sy));c.lineTo(X(DH.ex),Y(DH.ey));c.stroke();c.restore()}
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#e67e22';c.strokeStyle='#16181c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
 const actLabel=()=>S.mode==='skplay'?tr(G.air?'Grab!':'Ollie!'):'';
-const hint=()=>S.mode==='skplay'?'A/D/W/S · Space  '+tr(G.air?'Grab!':'Ollie!'):(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  Skate Oslo':'');
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Skate Oslo':'';
-const use=()=>S.mode==='skplay'?doJump():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
+const hint=()=>S.mode==='skplay'?'A/D/W/S · Space  '+tr(G.air?'Grab!':'Ollie!'):(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'E  Skate Oslo':'');
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?'Skate Oslo':'';
+const use=()=>S.mode==='skplay'?doJump():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<12?(menu(),true):false);
 const key=k=>S.mode==='skplay'&&k==='Space'?doJump():false;
+addEventListener('blur',()=>{G.actHeld=false});
 if($('bSkate'))$('bSkate').onclick=e=>{e.currentTarget.blur();menu()};
 let cdT=0;
-return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:v=>{G.actHeld=!!v},use,key,stop(){clearTimeout(cdT);cdT=0;G.actHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}
+return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:v=>{G.actHeld=!!v},use,key,stop(){if(active()){pl.z=0;pl.vx=pl.vy=0;if($('count'))$('count').style.opacity=0}clearTimeout(cdT);cdT=0;G.actHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}

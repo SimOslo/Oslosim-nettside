@@ -40,7 +40,7 @@ const G={
   tool:'office',hoverCol:-1,hoverFloor:-1,
   rooms:[],shafts:[],sims:[],popups:[],eventsSeen:{},
   news:null,modal:null,selShaftId:null,
-  camY:180,zoom:1.0,drag:null,
+  camX:0,camY:180,zoom:1.0,drag:null,
   uiEl:null,cv:null,ctx:null,hudT:0,spawnT:0,ended:false
 };
 
@@ -210,7 +210,7 @@ function loadGame(){
   G.revDay=sv.revDay||0;G.expDay=sv.expDay||0;G.eventsSeen={...(sv.eventsSeen||{})};
   G.rooms=sv.rooms.map(r=>({...r}));
   G.shafts=sv.shafts.map(s=>({...s,cars:(s.cars||[]).map(c=>({...mkCar(s,c.f),mode:c.mode||'auto'}))}));
-  G.sims=[];G.popups=[];G.news=null;G.modal=null;G.speed=1;G.prevSpeed=1;G.camY=110;
+  G.sims=[];G.popups=[];G.news=null;G.modal=null;G.tool='office';G.ended=false;G.speed=1;G.prevSpeed=1;G.camX=0;G.camY=110;
   return true}
 
 function initGame(silent=false){
@@ -218,7 +218,7 @@ function initGame(silent=false){
   G.cash=180000;G.revDay=0;G.expDay=0;G.stars=1;G.happy=82;G.maxPop=16;
   G.tool='office';G.hoverCol=-1;G.hoverFloor=-1;
   G.rooms=[];G.shafts=[];G.sims=[];G.popups=[];G.eventsSeen={};
-  G.news=null;G.modal=null;G.selShaftId=null;G.ended=false;G.camY=30;G.zoom=1.0;
+  G.news=null;G.modal=null;G.selShaftId=null;G.ended=false;G.camX=0;G.camY=30;G.zoom=1.0;
   // Working starter Postgirobygget foundation so sims ride elevators immediately!
   addRoom('lobby',1,0,true);
   addShaft('elev',1,11,true);
@@ -379,10 +379,13 @@ function stepClock(dt){
     checkStars();saveBest();saveGame(true)}}
 
 // ---- Canvas Side-View Cutaway Rendering
+const maxCamX=(W=G.cv?.W||0)=>Math.max(0,(COLS*CELL_W*G.zoom-W)/2+24);
+const clampX=(x,W)=>clamp(x,-maxCamX(W),maxCamX(W));
+function towerX0(W){G.camX=clampX(G.camX||0,W);return(W-COLS*CELL_W*G.zoom)/2-G.camX}
 function floorToY(f,H){return H-64-f*FLOOR_H*G.zoom+G.camY}
-function colToX(c,W){const tw=COLS*CELL_W*G.zoom;return(W-tw)/2+c*CELL_W*G.zoom}
+function colToX(c,W){return towerX0(W)+c*CELL_W*G.zoom}
 function screenToFC(sx,sy){
-  const W=G.cv.W,H=G.cv.H,tw=COLS*CELL_W*G.zoom,x0=(W-tw)/2;
+  const W=G.cv.W,H=G.cv.H,x0=towerX0(W);
   const c=Math.floor((sx-x0)/(CELL_W*G.zoom));
   const f=Math.floor((H-64+G.camY-sy)/(FLOOR_H*G.zoom));
   return{f,c}}
@@ -398,7 +401,7 @@ function skyColors(){
 function drawTower(){
   const cv=G.cv,ctx=G.ctx;if(!cv||!ctx)return;
   const W=cv.W,H=cv.H,z=G.zoom,cw=CELL_W*z,fh=FLOOR_H*z;
-  const tw=COLS*cw,x0=(W-tw)/2,yGnd=floorToY(1,H);
+  const tw=COLS*cw,x0=towerX0(W),yGnd=floorToY(1,H);
   // 1. Dynamic Oslo Sky
   const[s0,s1,s2]=skyColors();
   const sky=ctx.createLinearGradient(0,0,0,H);
@@ -535,16 +538,19 @@ function ensureUI(){
     const css=el('style','');css.id='stCss';
     css.textContent=`
       #stWrap{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-      #stModal{max-width:calc(100vw - 16px)!important;max-height:85dvh!important}
+      #stModal{max-width:calc(100vw - 16px)!important;max-height:min(85dvh,calc(100% - 12px))!important}
       #stBot{padding-bottom:max(28px,calc(26px + env(safe-area-inset-bottom)))!important}
       @media(max-width:720px){
-        #stTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important}
+        #stTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important;gap:3px!important}
         #stTop>*:not(#stStats){flex:0 0 auto}
+        #stTop button{padding:2px 5px!important;font-size:10.5px!important;min-width:0!important;min-height:28px!important}
+        #stSpd{gap:2px!important}
         #stStats{flex:1 1 0!important;min-width:0!important;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #stStats::-webkit-scrollbar,#stBot::-webkit-scrollbar{display:none}
         #stBot{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;padding:4px 6px max(28px,calc(26px + env(safe-area-inset-bottom)))!important;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #stBot button{flex:0 0 auto}
-      }`;
+      }
+      @media(max-width:600px){#stBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}`;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='stWrap';
   wrap.style.cssText='position:fixed;inset:0;z-index:6;display:none;flex-direction:column;background:#161b22;color:#f4f7fb;font-family:Overpass,sans-serif';
@@ -562,7 +568,7 @@ function ensureUI(){
   const mid=el('div','');mid.style.cssText='position:relative;flex:1;overflow:hidden;touch-action:none';
   const cv=el('canvas','');cv.id='stCanvas';cv.style.cssText='width:100%;height:100%;display:block;cursor:pointer';
   const ctrl=el('div','');ctrl.style.cssText='position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:5px';
-  for(const[lbl,fn,tt]of[['▲',()=>{G.camY=clamp(G.camY+110,0,720)},tr('Up')],['▼',()=>{G.camY=clamp(G.camY-110,0,720)},tr('Down')],['+',()=>{G.zoom=clamp(G.zoom*1.18,.42,1.65)},tr('Zoom in')],['−',()=>{G.zoom=clamp(G.zoom/1.18,.42,1.65)},tr('Zoom out')]]){
+  for(const[lbl,fn,tt]of[['▲',()=>{G.camY=clamp(G.camY+110,0,720)},tr('Up')],['▼',()=>{G.camY=clamp(G.camY-110,0,720)},tr('Down')],['+',()=>{G.zoom=clamp(G.zoom*1.18,.32,1.65);G.camX=clampX(G.camX||0)},tr('Zoom in')],['−',()=>{G.zoom=clamp(G.zoom/1.18,.32,1.65);G.camX=clampX(G.camX||0)},tr('Zoom out')]]){
     const b=el('button','sec',lbl);b.type='button';b.title=tt;b.style.cssText='padding:0;font-size:15px;background:rgba(16,22,32,.85);border-color:#c9a24b';b.onclick=fn;ctrl.append(b)}
   const mod=el('div','');mod.id='stModal';
   mod.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 26px));max-height:calc(100% - 34px);overflow-y:auto;background:#f4ead0;color:#211a11;border:4px double #5a4222;border-radius:8px;padding:16px 18px;box-shadow:0 16px 48px rgba(0,0,0,.65);display:none;z-index:5';
@@ -577,12 +583,12 @@ function ensureUI(){
   bot.append(fin);
   wrap.append(top,mid,bot);document.body.append(wrap);
   G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
-  const resize=()=>{self.OSLO_RETRO.fit(cv);G.zoom=clamp(Math.min(cv.W/(COLS*CELL_W+96),1.15),.42,1.15);if(active())drawTower()};
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;self.OSLO_RETRO.fit(cv);G.zoom=clamp(Math.min(cv.W/(COLS*CELL_W+96),1.15),.32,1.15);G.camX=clampX(G.camX||0,cv.W);if(active())drawTower()};
   if(!G.resize)addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
-  cv.addEventListener('pointerdown',e=>{G.drag={y:e.clientY,camY:G.camY,moved:false}});
+  cv.addEventListener('pointerdown',e=>{G.drag={x:e.clientX,y:e.clientY,camX:G.camX||0,camY:G.camY,moved:false}});
   cv.addEventListener('pointermove',e=>{
     const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
-    if(G.drag){const dy=e.clientY-G.drag.y;if(Math.abs(dy)>6)G.drag.moved=true;if(G.drag.moved){G.camY=clamp(G.drag.camY+dy,0,720);return}}
+    if(G.drag){const dx=e.clientX-G.drag.x,dy=e.clientY-G.drag.y;if(hyp(dx,dy)>6)G.drag.moved=true;if(G.drag.moved){G.camX=clampX(G.drag.camX-dx);G.camY=clamp(G.drag.camY+dy,0,720);return}}
     const fc=screenToFC(sx,sy);G.hoverCol=fc.c;G.hoverFloor=fc.f});
   cv.addEventListener('pointerup',e=>{
     if(!G.drag)return;const mv=G.drag.moved;G.drag=null;
@@ -593,7 +599,7 @@ function ensureUI(){
     else if(G.tool==='demolish')demolishAt(f,c);
     else addRoom(G.tool,f,c);
     renderHud()});
-  cv.addEventListener('wheel',e=>{e.preventDefault();G.camY=clamp(G.camY-e.deltaY*0.65,0,720)},{passive:false})}
+  cv.addEventListener('wheel',e=>{e.preventDefault();if(e.deltaX)G.camX=clampX((G.camX||0)+e.deltaX*0.65);G.camY=clamp(G.camY-e.deltaY*0.65,0,720)},{passive:false})}
 
 function renderHud(){
   const hud=$('stStats');if(!hud)return;hud.innerHTML='';
@@ -650,16 +656,18 @@ function finishGame(bankrupt=false){
     row(tr('Stars'),G.stars+' / 5');row(tr('Population'),population());row(tr('Mood'),Math.round(G.happy)+'%');row(tr('Days'),G.day);
     c.append(L);
     self.OSLO_RETRO?.appendBeat(c,el,'simtower','',nw,false,'kr');
-    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button','sec',tr('New game')),me=el('button','sec',tr('Menu'));
-    ct.onclick=()=>{card(null);S.mode='stplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
+    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button',bankrupt?'pri':'sec',tr('New game')),me=el('button','sec',tr('Menu'));
+    ct.onclick=()=>{G.ended=false;card(null);S.mode='stplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
     ng.onclick=start;me.onclick=toMenu;
-    B.append(ct,ng,shareBtn('simtower',tr('Top Floor Oslo'),nw),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){ct.click();return true}}})}
+    if(!bankrupt)B.append(ct);
+    B.append(ng,shareBtn('simtower',tr('Top Floor Oslo'),nw),me);c.append(B);
+    return k=>{if(k==='Enter'||k==='Space'){(bankrupt?ng:ct).click();return true}}})}
 
 function menu(){
   if(!st.ready)return;
+  if(st.map)O.act.map(false);
   setHash('simtower');S.mode='stmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
-  enter();document.body.classList.remove('race');panel(null);st.hold=true;
+  enter();pl.reset?.();document.body.classList.remove('race');panel(null);st.hold=true;
   if(G.uiEl)G.uiEl.style.display='none';
   const rec=store();
   card(c=>{
@@ -696,21 +704,27 @@ function frame({add,see}){
     add(11,ENTRY.x,ENTRY.y,.3,0,[.9,.2,.18],0);
     if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<50)tag('sthi','E  Top Floor Oslo',ENTRY.x,ENTRY.y,2.8,'stop','#c8102e')}}
 
-const hint=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'E  Top Floor Oslo':'';
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'Top Floor Oslo':'';
-const use=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?(menu(),true):false;
+const canUse=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14;
+const hint=()=>canUse()?'E  Top Floor Oslo':'';
+const word=()=>canUse()?'Top Floor Oslo':'';
+const use=()=>canUse()?(menu(),true):false;
 const key=k=>{
   if(S.mode!=='stplay')return false;
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return false;
   if(k==='Escape'){if(G.modal||G.news){closeModal();return true}G.tool='inspect';renderHud();return true}
   if((k==='Enter'||k==='Space')&&G.news){closeModal();return true}
-  if(G.news||G.modal)return false;
+  if(G.news||G.modal)return true;
   if(k==='Space'){if(G.speed>0){G.prevSpeed=G.speed;G.speed=0}else{G.speed=G.prevSpeed>0?G.prevSpeed:1}renderHud();return true}
   if(k==='ArrowUp'||k==='KeyW'){G.camY=clamp(G.camY+80,0,720);return true}
   if(k==='ArrowDown'||k==='KeyS'){G.camY=clamp(G.camY-80,0,720);return true}
+  if(k==='ArrowLeft'||k==='KeyA'){G.camX=clampX((G.camX||0)-80);return true}
+  if(k==='ArrowRight'||k==='KeyD'){G.camX=clampX((G.camX||0)+80);return true}
+  if(k==='Equal'||k==='NumpadAdd'){G.zoom=clamp(G.zoom*1.18,.32,1.65);G.camX=clampX(G.camX||0);return true}
+  if(k==='Minus'||k==='NumpadSubtract'){G.zoom=clamp(G.zoom/1.18,.32,1.65);G.camX=clampX(G.camX||0);return true}
   if(k==='KeyE'){G.tool='elev';renderHud();return true}
   if(k==='KeyB'){G.tool='office';renderHud();return true}
   if(k==='KeyC'){G.tool='cafe';renderHud();return true}
-  return false};
+  return true};
 
 if($('bSimTower'))$('bSimTower').onclick=e=>{e.currentTarget.blur();menu()};
 return{G,ENTRY,active,flying,menu,start,saveGame,loadGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='stplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#c8102e';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.news=null;G.modal=null}}}

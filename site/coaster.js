@@ -326,9 +326,10 @@ function initPark(cash=120000,scenarioId=null){
   G.scenario=scenarioId;G.scenDone=null;G.ended=false;
   G.rides=[];G.coasters=[];G.guests=[];G.staff=[];
   G.campaigns=[];G.balloons=[];G.rain=[];G.popups=[];G.splashes=[];
-  G.pov=null;G.event=null;G.eventT=0;
+  stopPovAudio();G.pov=null;G.event=null;G.eventT=0;
   G.tool='inspect';G.toolCat='path';G.buildCoaster=null;G.sel=null;
   G.hover=null;G.modal=null;G.alert=null;G.alertT=0;G.newsLog=[];
+  G.pointers.clear();G.drag=null;G.pinchD=0;
   G.pathDirty=true;G.camX=10;G.camY=235;G.zoom=0.95;
   buildTerrain();recomputePathMaps();recalcPark()}
 
@@ -723,6 +724,8 @@ function spawnInitialGuests(cnt){
     for(let k=0;k<N;k++)if(isWalkable(k)&&G.distToEnt?.[k]>=0)walks.push(k);
     if(walks.length){const k=walks[(Math.random()*walks.length)|0];p.x=k%GW;p.y=(k/GW)|0;p.nx=p.x;p.ny=p.y}}}
 
+function releaseQueue(obj){for(const gid of[...(obj.queue||[]),...(obj.boardRiders||[])]){const p=G.guests.find(q=>q.id===gid);if(p&&(p.state==='queue'||p.state==='ride')){p.state='walk';p.target=null;p.waitT=0}}if(obj.queue)obj.queue.length=0;if(obj.boardRiders)obj.boardRiders.length=0;obj.riders=0}
+
 function stepRidesAndCoasters(dt){
   for(const r of G.rides){
     const R=RIDES[r.type];if(!R||R.cat==='stall')continue;
@@ -743,7 +746,7 @@ function stepRidesAndCoasters(dt){
       r.riders=take;
       r.cond=Math.max(10,r.cond-0.55);
       if(Math.random()<(100-r.cond)*0.00055+(100-R.rel)*0.00045){
-        r.broken=true;r.status='broken';
+        r.broken=true;r.status='broken';releaseQueue(r);
         pushAlert('Ride breakdown!','A ride has broken down and needs a Mechanic!',r.x,r.y,'warn')}}}
   for(const c of G.coasters){
     if(!c.closed||c.status==='closed'||c.broken)continue;
@@ -788,7 +791,7 @@ function stepRidesAndCoasters(dt){
           c.boardRiders=[];
           c.cond=Math.max(12,c.cond-0.75);
           if(Math.random()<(100-c.cond)*0.0006){
-            c.broken=true;c.status='broken';
+            c.broken=true;c.status='broken';releaseQueue(c);
             pushAlert('Coaster breakdown!','A roller coaster stopped — Mechanics alerted!',c.ox,c.oy,'warn')}}}}}}
 
 function stepGuests(dt){
@@ -980,12 +983,12 @@ function applyTool(gx,gy){
     const c=coasterAtCell(gx,gy);
     if(c){
       const ref=Math.round(c.buildCost*0.6);G.cash+=ref;
-      for(const gid of c.queue.concat(c.boardRiders||[])){const p=G.guests.find(q=>q.id===gid);if(p){p.state='walk';p.target=null}}
+      releaseQueue(c);
       G.coasters=G.coasters.filter(q=>q.id!==c.id);popup(gx,gy,2,'+'+fmtKr(ref),'#ffd23c');self.Sound?.crack?.();G.pathDirty=true;recalcPark();renderHud();return true}
     const r=G.rides.find(q=>gx>=q.x&&gx<q.x+q.w&&gy>=q.y&&gy<q.y+q.h);
     if(r){
       const ref=Math.round((RIDES[r.type]?.cost||0)*0.6);G.cash+=ref;
-      for(const gid of r.queue){const p=G.guests.find(q=>q.id===gid);if(p){p.state='walk';p.target=null}}
+      releaseQueue(r);
       G.rides=G.rides.filter(q=>q.id!==r.id);popup(gx,gy,2,'+'+fmtKr(ref),'#ffd23c');self.Sound?.crack?.();G.pathDirty=true;recalcPark();renderHud();return true}
     if(G.scenery[k]>0){G.scenery[k]=0;self.Sound?.crack?.();return true}
     if(G.bench[k]||G.bin[k]){G.bench[k]=0;G.bin[k]=0;self.Sound?.crack?.();return true}
@@ -1051,6 +1054,7 @@ function loadGame(){
     G.campaigns=(sv.campaigns||[]).slice();
     G.camX=sv.camX??10;G.camY=sv.camY??235;G.zoom=clamp(sv.zoom||0.95,0.45,1.8);
     G.buildCoaster=null;G.sel=null;G.modal=null;G.alert=null;G.speed=1;G.pathDirty=true;
+    G.tool='inspect';G.pointers.clear();G.drag=null;G.pinchD=0;stopPovAudio();G.pov=null;
     recomputePathMaps();recalcPark();return true;
   }catch(e){return false}}
 
@@ -1442,6 +1446,7 @@ let povAudio=null;
 function stopPovAudio(){
   if(!povAudio)return;
   try{povAudio.osc.stop();povAudio.osc.disconnect();povAudio.gain.disconnect()}catch(e){}
+  try{povAudio.ac?.close?.().catch?.(()=>{})}catch(e){}
   povAudio=null}
 function stepPovAudio(speed,inTunnel){
   try{
@@ -1515,7 +1520,7 @@ function drawPov(ctx,W,H){
     for(let i=0;i<8;i++){const a=(i*0.785+G.animT*2)%6.28;ctx.beginPath();ctx.moveTo(Math.cos(a)*W*0.2,Math.sin(a)*H*0.2);ctx.lineTo(Math.cos(a)*W*0.6,Math.sin(a)*H*0.6);ctx.stroke()}}
   ctx.restore();
   // POV HUD Badge + Speedometer bar
-  const bw=Math.min(350,W-28);
+  const bw=Math.min(350,W>460?W-130:W-28);
   ctx.fillStyle='rgba(15,23,42,.86)';ctx.fillRect(14,14,bw,66);
   ctx.strokeStyle='#ffd23c';ctx.lineWidth=2;ctx.strokeRect(14,14,bw,66);
   ctx.fillStyle='#ffd23c';ctx.font='800 13px Overpass,sans-serif';ctx.textAlign='left';
@@ -1529,7 +1534,7 @@ function drawPov(ctx,W,H){
   ctx.fillRect(24,60,(bw-20)*spPct,8);
   // Analog G-force arc gauge (0G..5G needle)
   const gx=W-62,gy=68,gr=36;
-  if(W>420){
+  if(W>460){
     ctx.fillStyle='rgba(15,23,42,.86)';ctx.beginPath();ctx.arc(gx,gy,gr+8,Math.PI,0);ctx.fill();
     ctx.strokeStyle='#475569';ctx.lineWidth=6;ctx.beginPath();ctx.arc(gx,gy,gr,Math.PI,0);ctx.stroke();
     const gAng=Math.PI+clamp(pv.gForce/5,0,1)*Math.PI;
@@ -1625,16 +1630,21 @@ function ensureUI(){
         #rcTop{padding:4px 6px;gap:3px 6px;font-size:11px}
       }
       #rcWrap{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-      #rcModal{max-width:calc(100vw - 16px)!important;max-height:85dvh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+      #rcModal{max-width:calc(100vw - 16px)!important;max-height:min(85dvh,calc(100% - 12px))!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
       @media(max-width:720px){
-        #rcTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important}
+        #rcTop{flex-wrap:nowrap!important;overflow:hidden;white-space:nowrap;padding:4px 6px!important;gap:3px!important}
+        #rcTop button{padding:2px 5px!important;font-size:10.5px!important;min-width:0!important;min-height:28px!important}
+        #rcSpd{gap:2px!important}
         #rcTop>*:not(#rcStats){flex:0 0 auto}
         #rcStats{flex:1 1 0!important;min-width:0!important;overflow-x:auto;flex-wrap:nowrap!important;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
         #rcStats::-webkit-scrollbar{display:none}
         #rcBot{padding:4px 6px max(28px,calc(26px + env(safe-area-inset-bottom)))!important}
         #rcSubTools,#rcMainTools{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;-webkit-overflow-scrolling:touch;scrollbar-width:none}
       }
-      @media(pointer:coarse){#rcWrap button{min-height:36px!important}}
+      @media(max-width:380px){#rcCodeBtn{display:none!important}}
+      @media(max-width:600px){#rcBot{padding-bottom:max(46px,calc(44px + env(safe-area-inset-bottom)))!important}}
+      @media(max-height:500px){#rcTrackBar{max-height:calc(100% - 16px);overflow-y:auto}#rcInsp{right:52px!important;left:auto!important;top:8px!important;max-height:calc(100% - 16px);overflow-y:auto}}
+      @media(pointer:coarse){#rcBot button,#rcModal button{min-height:36px!important}}
       `;
     document.head.append(css)}
   const wrap=el('div','gui');wrap.id='rcWrap';
@@ -1689,7 +1699,7 @@ function ensureUI(){
   G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
   renderSubTools();renderAlert();renderTrackBar();
 
-  const resize=()=>{self.OSLO_RETRO.fit(cv);if(active())drawPark()};
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;self.OSLO_RETRO.fit(cv);if(active())drawPark()};
   if(!G.resize)addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
 
   // Pointer controls
@@ -1806,13 +1816,13 @@ function renderInspector(){
   const sb=(l,fn)=>{const b=el('button','sec',l);b.type='button';b.style.cssText='padding:1px 6px;font-size:10.5px';b.onclick=()=>{fn();renderInspector();renderHud()};row.append(b)};
   if(obj.broken)sb('🔧 '+tr('Repair')+' (kr 600)',()=>{if(G.cash>=600){G.cash-=600;obj.broken=false;obj.status='open';obj.cond=95}});
   else if(G.sel.kind==='coaster'){
-    sb(tr('Open'),()=>{obj.status='open'});sb(tr('Test'),()=>{obj.status='test'});sb(tr('Close ride'),()=>{obj.status='closed'});
+    sb(tr('Open'),()=>{obj.status='open'});sb(tr('Test'),()=>{obj.status='test';releaseQueue(obj)});sb(tr('Close ride'),()=>{obj.status='closed';releaseQueue(obj)});
     if(obj.closed){
       sb('🎥 '+tr('Ride POV'),()=>enterPov(obj.id));
       sb(obj.duelId?'⚔ '+tr('Unlink Duel'):'⚔ '+tr('Duel Sync'),()=>toggleDueling(obj.id))}
     sb(obj.fastpass?'⚡ '+tr('FastPass ON'):'⚡ '+tr('FastPass OFF'),()=>toggleFastPass('coaster',obj.id))}
   else{
-    sb(obj.status==='open'?tr('Close ride'):tr('Open'),()=>{obj.status=obj.status==='open'?'closed':'open'});
+    sb(obj.status==='open'?tr('Close ride'):tr('Open'),()=>{obj.status=obj.status==='open'?'closed':'open';if(obj.status==='closed')releaseQueue(obj)});
     if(R.cat!=='stall')sb(obj.fastpass?'⚡ '+tr('FastPass ON'):'⚡ '+tr('FastPass OFF'),()=>toggleFastPass('ride',obj.id))}
   box.append(row)}
 
@@ -1889,14 +1899,17 @@ function renderModal(){
 
 function finishScenario(won){
   const sc=scenarioById(G.scenario);if(!sc)return finishGame(false);
+  G.ended=true;
   if(G.uiEl)G.uiEl.style.display='none';
   S.mode='rcdone';st.hold=true;
+  if(won){self.OSLO_RETRO?.checkDaily('coaster',sc.id,G.rating);self.OSLO_RETRO?.checkDaily('coaster','',G.rating)}
   if(won)self.Sound?.fanfare?.();else self.Sound?.buzz?.();
   card(c=>{
     c.append(el('p','over',`${sc.icon} ${tr(sc.title)} · ${tr('Y'+G.year)}`),el('h2','',won?'🏆 '+tr('Scenario won!'):'⏳ '+tr('Time expired')));
     const chk=el('div','res one');
     for(const it of sc.checks()){const r=el('div','who');r.append(el('b','',it.ok?'✅':'✕'),el('span','',tr(it.lbl)),el('em','',it.short));chk.append(r)}
     c.append(chk);
+    self.OSLO_RETRO?.appendBeat(c,el,'coaster',sc.id,G.rating,false,'p');
     const B=el('div','btns');
     const sb=el('button','pri',tr('Continue in sandbox'));
     sb.onclick=()=>{G.scenario=null;G.scenDone=null;G.ended=false;card(null);S.mode='rcplay';G.speed=1;if(G.uiEl)G.uiEl.style.display='flex';setHash('coaster');G.resize?.();renderHud();drawPark()};
@@ -1909,7 +1922,7 @@ function finishGame(bankrupt=false){
   recalcPark();saveGame(true);G.ended=true;
   if(G.uiEl)G.uiEl.style.display='none';S.mode='rcdone';st.hold=true;
   const wonDaily=self.OSLO_RETRO?.checkDaily('coaster','',G.rating);
-  if(!bankrupt&&(G.rating>=700||wonDaily))self.Sound?.fanfare?.();else self.Sound?.cheer?.();
+  if(bankrupt)self.Sound?.buzz?.();else if(G.rating>=700||wonDaily)self.Sound?.fanfare?.();else self.Sound?.cheer?.();
   card(c=>{
     c.append(el('p','over','Park Boss · '+tr('Y'+G.year)),el('h2','',tr('Rating')+' '+G.rating));
     const L=el('div','res one');
@@ -1917,17 +1930,18 @@ function finishGame(bankrupt=false){
     row(tr('Guests'),G.guests.length);row(tr('Park value'),fmtKr(parkValue()));row(tr('Cash'),fmtKr(G.cash));row(tr('Coasters'),G.coasters.length);
     c.append(L);
     self.OSLO_RETRO?.appendBeat(c,el,'coaster','',G.rating,false,'p');
-    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button','sec',tr('New game')),cc=el('button','sec',tr('Code')),me=el('button','sec',tr('Menu'));
+    const B=el('div','btns'),ct=el('button','pri',tr('Continue building')),ng=el('button',bankrupt?'pri':'sec',tr('New game')),cc=el('button','sec',tr('Code')),me=el('button','sec',tr('Menu'));
     ct.onclick=()=>{card(null);G.ended=false;S.mode='rcplay';if(G.uiEl)G.uiEl.style.display='flex';G.resize?.()};
     ng.onclick=()=>startScenario('tusenfryd1988');cc.onclick=()=>copyText(encodeParkCode(),'Park code copied!');me.onclick=toMenu;
-    B.append(ct,ng,cc,shareBtn('coaster',tr('Park Boss'),G.rating),me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){ct.click();return true}}})}
+    if(!bankrupt)B.append(ct);
+    B.append(ng,cc,shareBtn('coaster',tr('Park Boss'),G.rating),me);c.append(B);
+    return k=>{if(k==='Enter'||k==='Space'){(bankrupt?ng:ct).click();return true}}})}
 
 // ---- Entry Points
 function menu(){
   if(!st.ready)return;
-  setHash('coaster');S.mode='rcmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
-  enter();document.body.classList.remove('race');panel(null);st.hold=true;
+  if(st.map)O.act.map(false);setHash('coaster');S.mode='rcmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
+  enter();document.body.classList.remove('race');panel(null);pl.reset?.();st.hold=true;
   if(G.uiEl)G.uiEl.style.display='none';
   const rec=store(),sv=readSaveMeta();
   card(c=>{
@@ -1961,6 +1975,7 @@ function menu(){
 function start(scenarioId='tusenfryd1988'){return startScenario(scenarioId)}
 function startScenario(id){
   const sc=scenarioById(id)||SCENARIOS[0];if(!st.ready)return false;
+  if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;enter();document.body.classList.remove('race');panel(null);pl.reset?.();
   card(null);ensureUI();sc.setup();
   G.scenario=sc.endYear?sc.id:null;G.scenDone=null;G.ended=false;
   S.mode='rcplay';st.hold=true;setHash('coaster/'+sc.id);
@@ -1971,7 +1986,7 @@ function openHash(ev){
   const pk=qp.get('park');
   if(pk){
     const r=importParkCode(pk);
-    if(r.ok){card(null);ensureUI();S.mode='rcplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawPark();say(tr('Park imported!'),1800);return}
+    if(r.ok){if(st.map)O.act.map(false);S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;enter();document.body.classList.remove('race');panel(null);pl.reset?.();card(null);ensureUI();S.mode='rcplay';st.hold=true;G.uiEl.style.display='flex';G.resize?.();renderHud();drawPark();say(tr('Park imported!'),1800);return}
     say(r.err,2400)}
   if(ev&&scenarioById(ev)){startScenario(ev);return}
   menu()}
@@ -2002,14 +2017,15 @@ function frame({add,see}){
     add(11,ENTRY.x,ENTRY.y,.3,0,[.9,.45,.1],0);
     if(hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<50)tag('rchi','E  Park Boss',ENTRY.x,ENTRY.y,2.8,'stop','#c8102e')}}
 
-const hint=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'E  Park Boss':'';
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'Park Boss':'';
-const use=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?(menu(),true):false;
+const hint=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'E  Park Boss':'';
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'Park Boss':'';
+const use=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!pl.down&&!pl.tun&&!pl.sub&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?(menu(),true):false;
 const key=k=>{
   if(S.mode!=='rcplay')return false;
-  if(k==='Escape'){if(G.pov){exitPov();return true}if(G.modal){closeModal();return true}if(G.buildCoaster){cancelCustomCoaster();return true}if(G.tool!=='inspect'){selectTool('inspect');return true}return false}
+  if(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){if(k==='Escape'){document.activeElement.blur?.();closeModal();return true}return false}
+  if(k==='Escape'){if(G.pov){exitPov();return true}if(G.modal){closeModal();return true}if(G.buildCoaster){cancelCustomCoaster();return true}if(G.tool!=='inspect'){selectTool('inspect');return true}G.sel=null;renderInspector();return true}
   if(G.modal)return true;
-  if(k==='KeyV'){if(G.pov){exitPov();return true}if(G.sel?.kind==='coaster'){enterPov(G.sel.id);return true}return false}
+  if(k==='KeyV'){if(G.pov){exitPov();return true}if(G.sel?.kind==='coaster'){enterPov(G.sel.id);return true}return true}
   if(k==='KeyL'){G.modal='park';G.modalTab='code';renderModal();return true}
   if(k==='Space'){if(G.speed>0){G.prevSpeed=G.speed;G.speed=0}else G.speed=G.prevSpeed>0?G.prevSpeed:1;renderHud();return true}
   if(k==='Digit1'){G.speed=0;renderHud();return true}
@@ -2025,7 +2041,7 @@ const key=k=>{
   if(k==='ArrowDown'||k==='KeyS'){G.camY+=70/G.zoom;return true}
   if(k==='Equal'||k==='NumpadAdd'){G.zoom=clamp(G.zoom*1.18,0.45,1.8);return true}
   if(k==='Minus'||k==='NumpadSubtract'){G.zoom=clamp(G.zoom/1.18,0.45,1.8);return true}
-  return false};
+  return true};
 
 if($('bCoaster'))$('bCoaster').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,GW,GH,SCENARIOS,BLUEPRINTS,RIDES,SEASON_EVENTS,active,flying,menu,start,startScenario,openHash,saveGame,loadGame,hasSave,encodeParkCode,decodeParkCode,importParkCode,parkShareUrl,enterPov,exitPov,triggerEvent,placeBlueprint,startCustomCoaster,addTrackPiece,undoTrackPiece,autoCompleteCoaster,finishCustomCoaster,evalCoaster,placeRide,sculptTerrain,toggleDueling,toggleFastPass,hireStaff,applyTool,selectTool,stepDay,recalcPark,air:()=>null,tick,frame,hud:()=>S.mode==='rcplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#c8102e';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.alert=null;G.buildCoaster=null;stopPovAudio();G.pov=null}}}
+return{G,ENTRY,GW,GH,SCENARIOS,BLUEPRINTS,RIDES,SEASON_EVENTS,active,flying,menu,start,startScenario,openHash,saveGame,loadGame,hasSave,encodeParkCode,decodeParkCode,importParkCode,parkShareUrl,enterPov,exitPov,triggerEvent,placeBlueprint,startCustomCoaster,addTrackPiece,undoTrackPiece,autoCompleteCoaster,finishCustomCoaster,evalCoaster,placeRide,sculptTerrain,toggleDueling,toggleFastPass,hireStaff,applyTool,selectTool,stepDay,recalcPark,air:()=>null,tick,frame,hud:()=>S.mode==='rcplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#c8102e';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.alert=null;G.buildCoaster=null;G.tool='inspect';G.pointers.clear();G.drag=null;G.pinchD=0;stopPovAudio();G.pov=null}}}

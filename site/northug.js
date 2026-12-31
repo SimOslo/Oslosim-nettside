@@ -37,8 +37,8 @@ const G={
 const active=()=>/^nt(menu|play|done)$/.test(S.mode);
 const flying=()=>active();
 const store=()=>{if(!mem.northug)mem.northug={best:0,time:0,wins:0};return mem.northug};
-const steerX=()=>Math.abs(touch.x)>.08?clamp(touch.x,-1,1):(inp.right?1:0)-(inp.left?1:0);
-const steerY=()=>Math.abs(touch.y)>.08?clamp(touch.y,-1,1):(inp.up?1:0)-(inp.down?1:0);
+const steerX=()=>touch.x||touch.y?(Math.abs(touch.x)>.08?clamp(touch.x,-1,1):0):(inp.right?1:0)-(inp.left?1:0);
+const steerY=()=>touch.x||touch.y?(Math.abs(touch.y)>.08?clamp(touch.y,-1,1):0):(inp.up?1:0)-(inp.down?1:0);
 const flashMsg=(m,ms=1600)=>{G.lastMsg=m;G.msgT=ms/1000;say(m,ms)};
 const snapCam=(x,y,z,h,yaw,tilt)=>{G.cx=x;G.cy=y;G.cz=z;G.ch=h;G.cyaw=yaw;G.ctilt=tilt;G.camSnap=true};
 
@@ -77,7 +77,7 @@ function buildCourse(){
 
 function menu(){
   if(!st.ready)return;
-  G.fx=[];G.actHeld=false;G.spaceHeld=false;
+  clearTimeout(cdT);cdT=0;G.fx=[];G.actHeld=false;G.spaceHeld=false;
   setHash('northug');ensureSnow();S.mode='ntmenu';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
   enter();document.body.classList.remove('race');panel(null);st.hold=true;pl.reset();
   buildCourse();
@@ -98,7 +98,7 @@ function menu(){
 
 function start(){
   if(!st.ready)return;
-  card(null);ensureSnow();S.mode='ntplay';st.hold=true;G.actHeld=false;G.spaceHeld=false;
+  clearTimeout(cdT);cdT=0;card(null);ensureSnow();S.mode='ntplay';st.hold=true;G.actHeld=false;G.spaceHeld=false;
   G.t=0;G.cd=2.2;G.cdPrev='';G.pts=0;G.lastMsg='';G.msgT=0;
   G.s=0;G.v=0;G.z=0;G.vu=0;G.vv=0;G.vz=0;G.stam=100;G.turboT=0;G.wipeT=0;G.drafting='';G.lastPole='';
   G.dodgedKids=0;G.jumpedLogs=0;G.drinksGot=0;G.hits=0;G.place=4;G.spurtCalled=false;
@@ -135,7 +135,7 @@ function finish(){
     row(tr('Warm saft'),G.drinksGot+' (+'+G.drinksGot*75+')');
     c.append(L);
     self.OSLO_RETRO?.appendBeat(c,el,'northug','',score,false,'p');
-    const B=el('div','btns'),ag=el('button','pri',tr('Race again')),me=el('button','sec',tr('Menu'));
+    const B=el('div','btns'),ag=el('button','pri',tr('Ski again')),me=el('button','sec',tr('Menu'));
     ag.onclick=start;me.onclick=toMenu;
     B.append(ag,shareBtn('northug',tr('Nordmarka Ski Marathon'),score),me);c.append(B);
     return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)start();return true}}})}
@@ -163,14 +163,14 @@ function onPoleKey(code){
   if(S.mode!=='ntplay'||G.cd>0||G.wipeT>0)return;
   if(code!==G.lastPole){G.lastPole=code;G.vu=Math.min(29,G.vu+.65)}}
 
-function tick(dt){
+function tick(dt,real){dt=real??dt;
   stepFx(dt);if(G.msgT>0)G.msgT-=dt;
   if(S.mode!=='ntplay')return;
   if(G.cd>0){
     const prev=Math.ceil(G.cd);G.cd-=dt;const n=Math.ceil(G.cd);
     if(n!==prev&&n>0)self.Sound?.tap?.();
     const ct=$('count');if(ct){ct.textContent=n>0?n:tr('Go!');ct.style.opacity=1}
-    if(G.cd<=0){(self.Sound?.gun||self.Sound?.crack)?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;const c=$('count');if(c)c.style.opacity=0},450)}
+    if(G.cd<=0){(self.Sound?.gun||self.Sound?.crack)?.();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;if(S.mode!=='ntplay')return;const c=$('count');if(c)c.style.opacity=0},450)}
     return}
   G.t+=dt;
   const sx=steerX(),sy=steerY();
@@ -343,14 +343,15 @@ function map(c,X,Y){
   if(active()){const t=tr('Ski Marathon'),w=c.measureText(t).width+14;c.fillStyle='#16181c';c.beginPath();c.roundRect(x+12,y-11,w,22,5);c.fill();c.fillStyle='#fff';c.fillText(t,x+19,y+1.5)}}
 
 const actLabel=()=>S.mode==='ntplay'?tr(G.s>N_L-210||G.stam>=65?'Spurt!':'Stak!'):'';
-const hint=()=>S.mode==='ntplay'?'A/D  '+tr('Steer')+' · Space  '+tr('Jump / Spurt!'):(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'E  Ski Marathon':'');
-const word=()=>!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'Ski Marathon':'';
-const use=()=>S.mode==='ntplay'?doAction():(!active()&&!pl.car&&!pl.ride&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?(menu(),true):false);
+const hint=()=>S.mode==='ntplay'?'A/D  '+tr('Steer')+' · Space  '+tr('Jump / Spurt!'):(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'E  Ski Marathon':'');
+const word=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?'Ski Marathon':'';
+const use=()=>S.mode==='ntplay'?doAction():(!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wait&&!(pl.busy>0)&&!self.OSLO_RACE?.Fn?.on()&&hyp(ENTRY.x-pl.x,ENTRY.y-pl.y)<14?(menu(),true):false);
 const key=k=>S.mode==='ntplay'&&k==='Space'?(!G.spaceHeld?(G.spaceHeld=true,doAction()):true):false;
 
 addEventListener('keydown',e=>{
   if(S.mode==='ntplay'&&!e.repeat&&(e.code==='KeyA'||e.code==='KeyD'||e.code==='ArrowLeft'||e.code==='ArrowRight'))onPoleKey(e.code)});
 addEventListener('keyup',e=>{if(e.code==='Space')G.spaceHeld=false});
+addEventListener('blur',()=>{G.spaceHeld=false;G.actHeld=false});
 if($('bNorthug'))$('bNorthug').onclick=e=>{e.currentTarget.blur();menu()};
 let cdT=0;
 return{G,ENTRY,active,flying,menu,start,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:v=>{G.actHeld=!!v},use,key,stop(){clearTimeout(cdT);cdT=0;G.actHeld=false;G.spaceHeld=false;G.fx=[];restoreWeather()}}}
