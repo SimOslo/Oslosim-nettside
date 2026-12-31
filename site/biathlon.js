@@ -213,7 +213,9 @@ function renderHud(){
 }
 
 function ensureUI(){
-  if(G.uiEl)return;
+  const lang=self.OSLO_LANG?.lang||'nb';
+  if(G.uiEl){if(G.uiLang===lang)return;if(G.resize)removeEventListener('resize',G.resize);G.uiEl.remove();G.uiEl=null}
+  G.uiLang=lang;
   if(!$('biCss')){
     const css=el('style','');css.id='biCss';
     css.textContent=`
@@ -246,9 +248,10 @@ function ensureUI(){
   const bFire=el('button','pri','🎯 '+tr('Fire'));bFire.id='biFire';bFire.type='button';bFire.onpointerdown=fireShot;
   bot.append(bPole,bTuck,bHold,bFire);
   wrap.append(top,mid,bot);document.body.append(wrap);G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
-  const resize=()=>{const r=mid.getBoundingClientRect();self.OSLO_RETRO?self.OSLO_RETRO.fit(cv,r.width,r.height):(cv.W=cv.width=Math.max(1,Math.floor(r.width)),cv.H=cv.height=Math.max(1,Math.floor(r.height)));draw()};
+  const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;const r=mid.getBoundingClientRect();self.OSLO_RETRO?self.OSLO_RETRO.fit(cv,r.width,r.height):(cv.W=cv.width=Math.max(1,Math.floor(r.width)),cv.H=cv.height=Math.max(1,Math.floor(r.height)));draw()};
   addEventListener('resize',resize);G.resize=resize;
 }
+addEventListener('oslo-lang',()=>{if(S.mode==='biplay'){ensureUI();G.uiEl.style.display='flex';G.resize?.();renderHud();draw()}});
 addEventListener('blur',()=>{G.tuck=false;G.hold=false});
 
 function startEvent(id){

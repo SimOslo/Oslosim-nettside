@@ -152,5 +152,5 @@ function ui(){D.textContent='';const box=el('div','tbox'),side=el('div','tside')
   const pane=el('div','tpane'),z=el('div','tzoom');cv=el('canvas');cv.setAttribute('aria-label','The picture, with the wall and the marks');x2=cv.getContext('2d');cv.onpointerdown=down;cv.onpointermove=move;cv.onpointerup=cv.onpointercancel=up;cv.oncontextmenu=e=>e.preventDefault();
   cv.addEventListener('wheel',e=>{e.preventDefault();zoom(...spot(e),Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.002))},{passive:false});
   const mid=f=>()=>{const c=cv.getBoundingClientRect();zoom(c.width/2,c.height/2,f)},zi=btn('+',mid(1.4)),zo=btn('−',mid(1/1.4)),za=btn('Whole picture',whole);zi.setAttribute('aria-label','Closer');zo.setAttribute('aria-label','Further away');z.append(zi,zo,za);pane.append(cv,z);box.append(side,pane);D.append(box);size();numbers();draw()}
-return{open}})();
+return{open,close(){if(D?.open)D.close()}}})();
 if(typeof module!=='undefined')module.exports=TraceMath;

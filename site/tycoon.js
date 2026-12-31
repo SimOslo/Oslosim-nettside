@@ -498,7 +498,8 @@ function buildTrack(a,b){
     say(tr('First train launched!')+' '+tr(spec.name),2400);self.Sound?.whistle?.()}
   checkMilestones();
   // the first line of all also shows the station it starts from
-  showStations(G.tracks.length===1?[a,b].sort((p,q)=>fresh.includes(p)-fresh.includes(q)):fresh);
+  const L=G.tracks.length===1?[a,b].sort((p,q)=>fresh.includes(p)-fresh.includes(q)):fresh,by=PASSED.filter(s=>s.by.includes(key)&&!G.eventsSeen[s.id]);for(const s of by)G.eventsSeen[s.id]=true;
+  showStations([...L.slice(0,-1),...by,...L.slice(-1)]);
   return true}
 
 function upgradeDouble(t){
@@ -643,7 +644,9 @@ function showNews(date,title,body,photo,act){
   renderModal()}
 
 // Stations with a model in stasjon.js: built up in 3D the first time a line reaches them, and faded into a real photo. The file is fetched when the game starts. Without it, or without 3D, the game goes on as before
-const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad'};let modelLoad=null;
+const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad',vin:'vinderen',skg:'skogen',vok:'voksenkollen'};let modelLoad=null;
+// Three of them are not stops in the game. They are shown the first time a line is built past them. by: the links that pass, at: the station with the button in its panel
+const PASSED=[{id:'vin',name:'Vinderen',at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
 const loadModels=()=>{if(self.OSLO_STATION||modelLoad)return;modelLoad=document.createElement('script');modelLoad.src=self.osloUrl?self.osloUrl('stasjon.js'):'stasjon.js';modelLoad.onerror=()=>{modelLoad=null};document.head.append(modelLoad)};
 const nextWord=()=>{const b=$('tycNext');if(b)b.textContent=tr(G.news||G.queue?.length?'Next':'OK')};
 function showStation(s,next=false){const def=self.OSLO_STATION?.STATIONS[MODELS[s.id]];if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.prevSpeed=G.speed||1;G.speed=0}G.scene={s,def,view:null};renderModal()}
@@ -1428,7 +1431,7 @@ function renderModal(){
     const sd=el('p','');sd.style.fontSize='12.5px';sd.innerHTML=`<b>${tr('Exports')}:</b> ${prod}<br><b>${tr('Demand (bonus)')}:</b> ${dem}`;m.append(sd);
     const cg=Object.entries(s.cargo).filter(([,v])=>v>0).map(([k,v])=>`${tr(CARGO[k].n)}: ${v}`).join(' · ')||tr('None waiting');
     m.append(el('p','',tr('Waiting cargo')+': '+cg));
-    if(s.owned&&MODELS[s.id]&&self.OSLO_STATION){const b=smBtn(tr('See the station being built'),()=>showStation(s));b.style.cssText+=';padding:7px 12px;margin-bottom:10px;display:block';m.append(b)}
+    if(self.OSLO_STATION)for(const p of[s.owned&&MODELS[s.id]?s:0,...PASSED.filter(p=>p.at===s.id&&G.tracks.some(t=>p.by.includes(t.key)))])if(p){const b=smBtn(tr('See the station being built')+(p===s?'':': '+p.name),()=>showStation(p));b.style.cssText+=';padding:7px 12px;margin-bottom:10px;display:block';m.append(b)}
     if(s.owned){
       if(s.tier<3){
         const cost=s.tier===1?35000:75000;

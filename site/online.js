@@ -38,7 +38,7 @@ function open(){
     if(m.board){board=m.board;met();for(const f of subs)f(snap());if(m.id)push()}
     if(m.ghost){asks.get(m.ghost)?.(m);asks.delete(m.ghost)}
     if(m.no?.length)console.warn('Not accepted by the server:',m.no.join(', '))};
-  w.onclose=()=>{clearInterval(beat);if(ws!==w)return;ws=null;sent.clear();for(const f of[...rounds.values()])f(null);peers.clear();for(const f of psubs)f[1]?.();for(const f of asks.values())f({});asks.clear();setTimeout(open,wait*(.7+Math.random()*.6));wait=Math.min(wait*2,120000)}}
+  w.onclose=()=>{clearInterval(beat);if(ws!==w)return;clearTimeout(pTimer);pTimer=0;ws=null;sent.clear();for(const f of[...rounds.values()])f(null);peers.clear();for(const f of psubs)f[1]?.();for(const f of asks.values())f({});asks.clear();setTimeout(open,wait*(.7+Math.random()*.6));wait=Math.min(wait*2,120000)}}
 const db={collection:()=>({onSnapshot(f){subs.push(f);if(board)setTimeout(()=>f(snap()),0)}}),
   doc:path=>({async set(v){if(path.startsWith('times/')){last=v.p;push()}},
     get(){const[,who,,leg]=path.split('/'),n=++q;return new Promise(r=>{const done=m=>r({exists:!!m.p,data:()=>({t:m.t,p:m.p})});asks.set(n,done);if(!send({ghost:{id:who,i:+leg.slice(3)-1+(leg[0]==='f'?20:0),q:n}})){asks.delete(n);done({})}else setTimeout(()=>{if(asks.delete(n))done({})},8000)})}})};
@@ -48,5 +48,5 @@ const room={onPeers(f,err){psubs.push([f,err]);setTimeout(()=>f({peers:[...peers
     const waitMs=220-(performance.now()-pt);if('go'in p||waitMs<=0)flushAt();else if(!pTimer)pTimer=setTimeout(flushAt,waitMs)}};
 // the server starts a round and gives its number. Without an answer the game begins on its own, and counts as one played without contact
 const round=g=>new Promise(r=>{if(!id||ws?.readyState!==1)return r(null);const n=++q,end=v=>{if(rounds.delete(n))r(v)};rounds.set(n,end);if(!send({round:{q:n,g}}))end(null);setTimeout(()=>end(null),2500)});
-self.OSLO_NET={get live(){return live},setLive,round,raceOver(){if(lent)setLive(false)},use:async n=>{await first;return n==='db'?db:n==='user'?user:n==='room'?room:null}};
+self.OSLO_NET={get live(){return live},setLive,round,raceOver(){if(lent)setLive(false);else if(state.go){delete state.go;if(live)flushAt()}},use:async n=>{await first;return n==='db'?db:n==='user'?user:n==='room'?room:null}};
 open()})();

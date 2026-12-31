@@ -1156,6 +1156,28 @@ const D={
   'The kiosk opens':'Kiosken åpner',
   'Masts and wires':'Master og ledninger',
   'The cars come up with skiers':'Vognene kommer opp med skifolk',
+  'About 1916':'Ca. 1916',
+  'About 1919':'Ca. 1919',
+  '1920s':'1920-årene',
+  'National Library of Norway':'Nasjonalbiblioteket',
+  'On the edge above Bærum, on the new line to Frognerseteren of 1916. The house was drawn by Erik Glosimodt.':'På kanten over Bærum, på den nye banen til Frognerseteren fra 1916. Huset er tegnet av Erik Glosimodt.',
+  'Measured from the photo and three others. The colours, the far gable and the view are a guess.':'Målt opp etter bildet og tre andre. Fargene, bortre gavl og utsikten er gjettet.',
+  'Voksenkollen station, probably in the 1920s.':'Voksenkollen stasjon, trolig i 1920-årene.',
+  'The last stop but one, with a garden behind the house and a bridge over the line. The house was drawn by Erik Glosimodt.':'Nest siste stopp, med hage bak huset og bru over banen. Huset er tegnet av Erik Glosimodt.',
+  'Measured from the photo and four others, which show all the sides. The colours and the year are a guess.':'Målt opp etter bildet og fire andre, som viser alle sidene. Fargene og årstallet er gjettet.',
+  'Vinderen station, about 1919.':'Vinderen stasjon, ca. 1919.',
+  'The house from about 1912 also held the offices of the line. It was pulled down in 1971.':'Huset fra ca. 1912 rommet også kontorene til banen. Det ble revet i 1971.',
+  'Measured from the photo and one from when it was being built. The colours and the back are a guess.':'Målt opp etter bildet og et fra da huset ble bygget. Fargene og baksiden er gjettet.',
+  'White windows and shutters':'Hvite vinduer og skodder',
+  'The car comes up from town':'Vogna kommer opp fra byen',
+  'The foundation, and walls for the bridge':'Grunnmuren, og murer til brua',
+  'White shutters, and a kiosk by the road':'Hvite skodder, og en kiosk ved veien',
+  'Rails and the bridge':'Skinnene og brua',
+  'Fences round the garden':'Gjerder rundt hagen',
+  'A car comes down from Frognerseteren':'En vogn kommer ned fra Frognerseteren',
+  'Rafters and tiles':'Taksperrer og teglstein',
+  'Rails, platform and kiosk':'Skinner, plattform og kiosk',
+  'A car leaves for Holmenkollen':'En vogn går mot Holmenkollen',
   'Smestad station, about 1935 to 1940.':'Smestad stasjon, ca. 1935–1940.',
   'S. Gran, National Library of Norway':'S. Gran, Nasjonalbiblioteket',
   'From 1935 the line went on from here to Røa, under the road. The round house was a café and restaurant.':'Fra 1935 gikk banen videre herfra til Røa, under veien. Det runde huset var kafé og restaurant.',
@@ -3188,7 +3210,7 @@ const P=[
   [/^(.+), any colour$/,(_,n)=>`${trNb(n)}, valgfri farge`],
   [/^(.+): (no position in this photo|taken somewhere else|too close to tell)$/,(_,f,w)=>`${f}: ${D[w]}`],
   [/^(.+): shows (the [a-z ]+?)(?:, from about (\d+) m)?(?:, ([\d.]+) mm lens \(35 mm equivalent\))?(, a guess from where it was taken)?$/,(_,f,s,m,l,g)=>`${f}: viser ${s.replace('the corner between','hjørnet mellom').replace(' and ',' og ').replace(/^the /,'').replace(/front/,'forsiden').replace(/back/,'baksiden').replace(/left/,'venstre side').replace(/right/,'høyre side')}${m?`, fra omtrent ${m} m`:''}${l?`, ${l} mm objektiv (tilsvarer 35 mm-format)`:''}${g?', anslått fra hvor det ble tatt':''}`],
-  [/^GOAL! ⚽ (\d+)(?: \(best: (\d+)\))?$/,(_,n,b)=>`MÅL! ⚽ ${n}${b?` (best: ${b})`:''}`],
+  [/^GOAL! ⚽ (\d+)(?:( · New record!)| \(best: (\d+)\))?$/,(_,n,r,b)=>`MÅL! ⚽ ${n}${r?' · Ny rekord!':b?` (best: ${b})`:''}`],
   // a key and what it does
   [/^Hold & release Space  (.+)$/,(_,a)=>`Hold og slipp mellomrom  ${trNb(a)}`],
   [/^([A-Z])  (.+)$/,(all,k,a)=>`${k}  ${trNb(a)}`],
@@ -3384,7 +3406,7 @@ function phone(s){
     .replace(/(^|· )(?:Space|Mellomrom)$/g,nb?'$1Knapp':'$1Button').replace(/(^|· )(?:Space (?=to )|Mellomrom (?=for å ))/g,'$1'+tap+' ').replace(/(^|· )(?:Space|Mellomrom) +/g,'$1'+B)
     .replace(/(trykk) (?:på )?(?:mellomrom|knappen)/gi,'$1 på knappen').replace(/\b(?:Space|mellomrom)\b/gi,the)}
 // the hint need not name the button, which carries its own word
-const phoneHint=h=>PHONE&&KEYS.test(h)?phone(h.split(' · ').filter(x=>!/^(W \/ A-D \/ )?Space  /.test(x)).join(' · ')):h;
+const phoneHint=h=>{if(!PHONE||typeof h!=='string'||!KEYS.test(h))return h;const s=h.split(' · ').filter(x=>!/^(W \/ A-D \/ )?Space  /.test(x)).join(' · ');return phone(lang==='nb'?trNb(s):s)};
 const t=s=>phone(lang==='nb'?trNb(s):s);
 
 let busy=false;

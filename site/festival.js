@@ -293,7 +293,9 @@ function openLineup(){
 }
 
 function ensureUI(){
-  if(G.uiEl)return;
+  const lang=self.OSLO_LANG?.lang||'nb';
+  if(G.uiEl){if(G.uiLang===lang)return;if(G.onResize)removeEventListener('resize',G.onResize);G.uiEl.remove();G.uiEl=null}
+  G.uiLang=lang;
   if(!$('feCss')){
     const css=el('style','');css.id='feCss';
     css.textContent=`
@@ -340,8 +342,9 @@ function ensureUI(){
     G.cash-=it.c;G.grid[gy][gx]=G.tool;self.Sound?.tap?.();G.bleed=calcBleed();computeScore();renderHud();draw()});
   wrap.append(top,mid,bot);document.body.append(wrap);G.uiEl=wrap;G.cv=cv;G.ctx=cv.getContext('2d');cv.W=cv.width;cv.H=cv.height;
   const resize=()=>{if(!G.uiEl||G.uiEl.style.display==='none')return;const r=mid.getBoundingClientRect();self.OSLO_RETRO?self.OSLO_RETRO.fit(cv,r.width,r.height):(cv.W=cv.width=Math.max(1,Math.floor(r.width)),cv.H=cv.height=Math.max(1,Math.floor(r.height)));draw()};
-  addEventListener('resize',()=>{if(active())G.resize()});G.resize=resize;
+  G.onResize=()=>{if(active())G.resize()};addEventListener('resize',G.onResize);G.resize=resize;
 }
+addEventListener('oslo-lang',()=>{if(S.mode==='feplay'){ensureUI();G.uiEl.style.display='flex';G.resize?.();renderHud();draw()}});
 
 function startScenario(id){
   if(!st.ready)return;

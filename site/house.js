@@ -91,7 +91,7 @@ function itemProblem(q,d,[W,D]){const[x,y]=reach(q),[a,b,c,e]=footprint(d);if(q.
 // the closest design that is allowed: sizes are cut to the lot, and things that no longer fit are left out
 function fit(d,[W,D]){const c=(v,a,b)=>Math.min(Math.max(v,a),Math.max(a,b)),o={...d};o.floors=c(Math.round(o.floors),1,MAX.floors);o.w=down(c(o.w,MAX.min,Math.min(MAX.side,W)));o.d=down(c(o.d,MAX.min,Math.min(MAX.side,D)));o.u=c(o.u,-W/2+o.w/2,W/2-o.w/2);o.v=c(o.v,o.d/2,D-o.d/2);
   if(o.style==='custom'){o.h=c(num(o.h)?o.h:floorsHigh({...o,style:'plaster'}),2,14);o.rh=c(num(o.rh)?o.rh:3,0,8);if(!has(CODE,o.cover))delete o.cover;if(num(o.base)&&o.base>0)o.base=c(o.base,0,MAX.base);else delete o.base;let L=(Array.isArray(o.parts)?o.parts:[]).slice(0,MAX.parts);const ok=L.every(p=>p&&typeof p==='object')&&bodies({...o,parts:L});L=ok?L.filter(p=>!partProblem(p,o,[W,D],ok)):[];const B=bodies({...o,parts:L});o.parts=L.filter(p=>!partProblem(p,o,[W,D],B))}else{delete o.parts;delete o.h;delete o.rh;delete o.cover;delete o.base}
-  o.items=d.items.filter(q=>!itemProblem(q,o,[W,D])).slice(0,MAX.items);return o}
+  o.items=(Array.isArray(d.items)?d.items:[]).filter(q=>q&&has(ITEM,q.k)&&num(q.u)&&num(q.v)&&num(q.a)&&!itemProblem(q,o,[W,D])).slice(0,MAX.items);return o}
 // the villa: white boxes that slide over each other, gold pillars, and room for a party on the lower roof. The drawn one at John Colletts allé 3 is the model
 function villa(d,r,H,tc,tm,on){
   const[a,b,c,e]=r,w=c-a,q=e-b,P=[],n=d.floors,F=[[a,b+.18*q,c-.07*w,e],[c-.8*w,b,c,e-.1*q],[c-.77*w,b+.13*q,c-.36*w,e-.17*q],[c-.7*w,b+.2*q,c-.42*w,e-.25*q]],col=(u,v,h)=>round([u,v],[[.55,0],[.55,.25],[.36,.35],[.32,h-.5],[.55,h-.35],[.55,h]],GOLD,'gold');

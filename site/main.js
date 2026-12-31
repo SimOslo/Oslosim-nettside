@@ -162,6 +162,7 @@ function got(w,o){
 // new parts of the city and new heights are taken in bit by bit while playing
 const coming=[],heights=[];
 function intake(){const all=!st.playing||st.gapNow;let n=all?9:1;while(heights.length&&n-->0)settle(heights.shift());
+  while(city.taken.length>200){const[k,i,x]=city.taken.shift(),t=typeof k==='string'?tiles.get(k):k;if(t)t.cars[i*6]=x}
   Gfx.pump(all?4e7:1.6e6);while(coming.length&&!coming[0].W.wait){const t=coming.shift();pending.delete(t.k);const old=tiles.get(t.k);if(old)Gfx.drop(old);for(const q of city.taken)if(q[0]===t.k||q[0]===old){q[0]=t.k;for(let i=0;i<t.cars.length;i+=6)if(t.cars[i]===q[2]&&t.cars[i+1]===q[3]){t.cars[i]=-1e6;q[1]=i/6;break}}tiles.set(t.k,t);if(t.k===redoing)redoing=null}again();st.jobs=coming.length+heights.length}
 // heights and open sky come as pictures of 3 x 3 tiles, unpacked by a worker
 const lands=new Map();
