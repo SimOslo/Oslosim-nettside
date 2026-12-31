@@ -65,8 +65,12 @@ const world={snow:0,rain:0,fog:0,wind:[3.4,3.4],hgt,hg,
   parked(x,y,r,f){for(const[ax,ay]of this.corner(x,y,r)){const t=this.tile(ax,ay);if(!t||!t.cars)continue;const c=t.cars;for(let j=0;j<16;j++){const X=t.x+(j&3)*250,Y=t.y+(j>>2)*250;if(x<X-r||x>X+250+r||y<Y-r||y>Y+250+r)continue;for(let i=t.co[j];i<t.co[j+1];i++){const px=c[i*6]+t.x,py=c[i*6+1]+t.y;if(Math.abs(px-x)<r&&Math.abs(py-y)<r)f(t,i,{x:px,y:py,z:c[i*6+2],a:c[i*6+3],ty:c[i*6+4],c:paintOf(c[i*6+5]),v:0,vx:0,vy:0,om:0,dyn:0,roll:0,pitch:0})}}}}};
 // ---------- loading
 const vUrl=u=>self.osloUrl?self.osloUrl(u):u;
-const get=async(u,b)=>{const r=await fetch(vUrl('data/'+u));if(!r.ok)throw new Error(u+' '+r.status);return b?r.blob():r.text()};
-const pic=async u=>{const b=await get(u,true),i=new Image();i.src=URL.createObjectURL(b);await i.decode();return i};
+const get=async(u,b)=>{const p=self.OSLO_PRE?.[u];if(p){delete self.OSLO_PRE[u];const v=await p;if(v!==null)return v}const r=await fetch(vUrl('data/'+u));if(!r.ok)throw new Error(u+' '+r.status);return b?r.blob():r.text()};
+const pic=async u=>{const b=await get(u,true),i=new Image();i.src=URL.createObjectURL(b);try{await i.decode()}finally{URL.revokeObjectURL(i.src)}return i};
+let exBase=[],bgStarted=false;
+function loadBg(){if(bgStarted)return;bgStarted=true;
+  pic('map.webp').then(im=>{mapImg=im;if(window.OSLO)window.OSLO.mapImg=im;Gfx.backdrop(im);mapDirty=true}).catch(e=>console.warn('map',e.message));
+  if(self.OSLO_NOIR)get('holmenkollen.json').then(JSON.parse).then(hk=>{if(hk?.length){Homes.setBase([...exBase,...hk]);setExtra(Homes.all(),['2,13','2,14'])}}).catch(e=>console.warn('holmenkollen',e.message))}
 // coloured light on the ground round the buildings in data/extra.json: [x, y, reach, r, g, b]
 let glows=[];const lightOf=L=>L.flatMap(h=>{const l=Math.hypot(...h.u),a=h.u[0]/l,b=h.u[1]/l,s=h.flip?-1:1;return(h.glow||[]).map(([u,v,r,...c])=>[h.origin[0]+a*u-b*s*v,h.origin[1]+b*u+a*s*v,r,...c])});
 // new hand-drawn buildings: the tiles they stand on are built again, one at a time, and the old picture stays until the new one is ready
@@ -77,18 +81,30 @@ function again(){if(redoing)return;for(const k of redo){if(pending.has(k))contin
 let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog*100+'%';if(t)go.firstChild.textContent=t};
 (async()=>{
   try{
-    bar(.05);const[m,roads,tx,mp,tr,rc,ro]=await Promise.all([get('meta.json').then(t=>(bar(.12),JSON.parse(t))),get('roads.json').then(t=>(bar(.35),t)),pic('tex.webp').then(t=>(bar(.45),t)),pic('map.webp').then(t=>(bar(.5),t)),get('transit.json').then(JSON.parse),get('race.json').then(JSON.parse),pic('rough.webp')]);
-    meta=m;mapImg=mp;{const c=document.createElement('canvas');c.width=ro.width;c.height=ro.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(ro,0,0);const a=x.getImageData(0,0,ro.width,ro.height).data,d=new Uint16Array(ro.width*ro.height);for(let i=0;i<d.length;i++)d[i]=a[i*4]<<8|a[i*4+1];RG={d,nx:ro.width,ny:ro.height,s:31.25};Gfx.origin(m.grid[0],m.grid[1])}
-    Gfx.textures(tx);Gfx.backdrop(mp);const pal=m.pal.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
-    Homes.setBase((await Promise.all(['extra.json','holmenkollen.json'].map(f=>get(f).then(JSON.parse).catch(e=>(console.warn(f,e.message),[]))))).flat());const extra=Homes.all();glows=lightOf(extra);
+    bar(.05);const mp0=document.createElement('canvas');mp0.width=mp0.height=4;{const x=mp0.getContext('2d');x.fillStyle=self.OSLO_NOIR?'#0b111c':'#2c5468';x.fillRect(0,0,4,4)}mapImg=mp0;
+    const exList=self.OSLO_NOIR?['extra.json']:['extra.json','holmenkollen.json'];
+    const[m,roads,tx,tr,rc,ro,ex0,src,TU,CY_,HM_,HE_,LB_,MW_]=await Promise.all([
+      get('meta.json').then(t=>(bar(.12),JSON.parse(t))),get('roads.json').then(t=>(bar(.38),t)),pic('tex.webp').then(t=>(bar(.48),t)),
+      get('transit.json').then(JSON.parse),get('race.json').then(JSON.parse),pic('rough.webp').then(t=>(bar(.54),t)),
+      Promise.all(exList.map(f=>get(f).then(JSON.parse).catch(e=>(console.warn(f,e.message),[])))).then(a=>a.flat()),
+      Promise.all(['common.js','earcut.js','extra.js','portals.js','worker.js'].map(u=>fetch(vUrl(u)).then(r=>r.text()))),
+      get('tunnels.json').then(JSON.parse).catch(e=>(console.warn('tunnels',e.message),null)),
+      get('cycle.json').then(JSON.parse).catch(e=>(console.warn('cycle',e.message),null)),
+      get('homes.json').then(JSON.parse).catch(e=>(console.warn('homes',e.message),null)),
+      get('hedges.json').then(JSON.parse).catch(e=>(console.warn('hedges',e.message),null)),
+      get('labels.json').then(JSON.parse).catch(e=>(console.warn('labels',e.message),null)),
+      fetch(vUrl('mapworker.js')).then(r=>r.ok?r.text():null).catch(()=>null)]);
+    meta=m;exBase=ex0;{const c=document.createElement('canvas');c.width=ro.width;c.height=ro.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(ro,0,0);const a=x.getImageData(0,0,ro.width,ro.height).data,d=new Uint16Array(ro.width*ro.height);for(let i=0;i<d.length;i++)d[i]=a[i*4]<<8|a[i*4+1];RG={d,nx:ro.width,ny:ro.height,s:31.25};Gfx.origin(m.grid[0],m.grid[1])}
+    Gfx.textures(tx);Gfx.backdrop(mp0);const pal=m.pal.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+    Homes.setBase(ex0);const extra=Homes.all();glows=lightOf(extra);
     // one self-contained worker script, so it runs the same wherever the page is hosted
-    const src=await Promise.all(['common.js','earcut.js','extra.js','portals.js','worker.js'].map(u=>fetch(vUrl(u)).then(r=>r.text()))),code=URL.createObjectURL(new Blob([src[0]+'\n'+src[1]+'\n;'+src[2]+'\n;'+src[3]+'\n;'+src[4].replace(/^importScripts.*$/m,'')],{type:'text/javascript'}));
-    const TU=await get('tunnels.json').then(JSON.parse).catch(e=>(console.warn('tunnels',e.message),null));const CY_=await get('cycle.json').then(JSON.parse).catch(e=>(console.warn('cycle',e.message),null));
-    const HM_=await get('homes.json').then(JSON.parse).catch(e=>(console.warn('homes',e.message),null)),HE_=await get('hedges.json').then(JSON.parse).catch(e=>(console.warn('hedges',e.message),null)),LB_=await get('labels.json').then(JSON.parse).catch(e=>(console.warn('labels',e.message),null)),MW_=await fetch(vUrl('mapworker.js')).then(r=>r.ok?r.text():null).catch(()=>null);
+    const code=URL.createObjectURL(new Blob([src[0]+'\n'+src[1]+'\n;'+src[2]+'\n;'+src[3]+'\n;'+src[4].replace(/^importScripts.*$/m,'')],{type:'text/javascript'}));
     for(let i=0;i<2;i++){const w=new Worker(code);w.busy=0;w.onerror=e=>console.error('worker',e.message);w.onmessage=({data})=>got(w,data);w.postMessage({rough:RG});w.postMessage({extra});if(HM_)w.postMessage({homes:HM_});if(HE_)w.postMessage({hedges:HE_,grid:m.grid});w.postMessage({roads,cyc:CY_,pal,grid:m.grid});workers.push(w)}
+    if(self.OSLO_NOIR){fetchLand('2_2');fetchLand('2_3');bundle(7,7).catch(()=>{})}
     await new Promise(r=>setTimeout(r));const R=parseRoads(roads,CY_);bar(.62);await new Promise(r=>setTimeout(r));
     city=new City(R,m.grid);bar(.7);Cm=CityMap({meta,bundle,city,code:MW_&&src[0]+'\n'+MW_,rough:()=>RG,hedges:HE_,labels:LB_});Cm.ready=()=>{mapDirty=true};pl=new Player(city,world);bus=new Transit(tr,city);if(TU){for(const[i,j]of TU.apart){(R.E[i].ap||(R.E[i].ap=new Set())).add(j);(R.E[j].ap||(R.E[j].ap=new Set())).add(i)}for(const i in TU.level)R.E[i].lv=TU.level[i]}tunnels(R);
-    pl.place(rc.legs[0].s[0]-60,rc.legs[0].s[1]-40);lanes();city.prepare(against);spots();
+    if(self.OSLO_NOIR)pl.place(500,-40);else pl.place(rc.legs[0].s[0]-60,rc.legs[0].s[1]-40);
+    lanes();city.prepare(against);spots();
     bar(.72,'Building the streets');window.OSLO={hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:Race)(window.OSLO);Homes.start(window.OSLO);requestAnimationFrame(loop);
   }catch(e){console.error(e);fail('The city data did not load. Reload to retry.')}
 })();
@@ -146,18 +162,18 @@ function got(w,o){
 // new parts of the city and new heights are taken in bit by bit while playing
 const coming=[],heights=[];
 function intake(){const all=!st.playing||st.gapNow;let n=all?9:1;while(heights.length&&n-->0)settle(heights.shift());
-  Gfx.pump(all?4e7:1.6e6);while(coming.length&&!coming[0].W.wait){const t=coming.shift();pending.delete(t.k);const old=tiles.get(t.k);if(old){for(const q of city.taken)if(q[0]===old)for(let i=0;i<t.cars.length;i+=6)if(t.cars[i]===q[2]&&t.cars[i+1]===old.cars[q[1]*6+1]){t.cars[i]=-1e6;q[0]=t;q[1]=i/6;break}Gfx.drop(old)}tiles.set(t.k,t);if(t.k===redoing)redoing=null}again();st.jobs=coming.length+heights.length}
+  Gfx.pump(all?4e7:1.6e6);while(coming.length&&!coming[0].W.wait){const t=coming.shift();pending.delete(t.k);const old=tiles.get(t.k);if(old)Gfx.drop(old);for(const q of city.taken)if(q[0]===t.k||q[0]===old){q[0]=t.k;for(let i=0;i<t.cars.length;i+=6)if(t.cars[i]===q[2]&&t.cars[i+1]===q[3]){t.cars[i]=-1e6;q[1]=i/6;break}}tiles.set(t.k,t);if(t.k===redoing)redoing=null}again();st.jobs=coming.length+heights.length}
 // heights and open sky come as pictures of 3 x 3 tiles, unpacked by a worker
 const lands=new Map();
 function fetchLand(f){if(lands.has(f))return;lands.set(f,1);Promise.all([get('h'+f+'.webp',true),get('s'+f+'.webp',true)]).then(async([hb,sb])=>{if(typeof OffscreenCanvas==='undefined'||st.noOff)return landed({dec:f,o:split(await px(hb),await px(sb))});const w=workers.reduce((a,b)=>b.busy<a.busy?b:a);w.postMessage({dec:f,hb,sb})}).catch(e=>{console.warn(f,e.message);setTimeout(()=>lands.delete(f),3000)})}
-const px=async b=>{const i=new Image();i.src=URL.createObjectURL(b);await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);URL.revokeObjectURL(i.src);return[x.getImageData(0,0,i.width,i.height).data,i.width,i.height]};
+const px=async b=>{const i=new Image(),u=URL.createObjectURL(b);try{i.src=u;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);return[x.getImageData(0,0,i.width,i.height).data,i.width,i.height]}finally{URL.revokeObjectURL(u)}};
 function landed({dec,o,err}){if(err){console.warn(err);st.noOff=true;lands.delete(dec);return}const[I,J]=dec.split('_').map(Number);
   o.forEach((t,q)=>heights.push({t,i:I*3+t.i,j:J*3+t.j,last:q===o.length-1,dec}))}
 function settle({t,i,j,last,dec}){t.used=st.t;land.set(j*32+i,t);for(const w of workers)w.postMessage({land:{i,j,h:t.h,w:t.w}});t.w=null;lk=-1;if(!last)return;
   if(land.size>81){const old=new Map();for(const[k,t]of land){const f=((k&31)/3|0)+'_'+((k>>5)/3|0);old.set(f,Math.max(old.get(f)||0,t.used))}for(const[f]of[...old].sort((a,b)=>a[1]-b[1]).slice(0,old.size-8)){if(f===dec)continue;lands.delete(f);const[I,J]=f.split('_').map(Number);for(let a=0;a<3;a++)for(let b=0;b<3;b++){const i=I*3+a,j=J*3+b;if(land.delete(j*32+i))for(const w of workers)w.postMessage({land:{i,j}})}}lk=-1}}
 // tiles come in files of 3 x 3; each file is fetched once
 const files=new Map();
-function bundle(i,j){const k='b'+(i/3|0)+'_'+(j/3|0)+'.json';if(!files.has(k))files.set(k,get(k).then(t=>new Map(JSON.parse(t))).catch(e=>{files.delete(k);throw e}));return files.get(k).then(m=>m.get(i+'_'+j))}
+function bundle(i,j){const k='b'+(i/3|0)+'_'+(j/3|0)+'.json';let p=files.get(k);if(p){files.delete(k);files.set(k,p)}else{p=get(k).then(t=>new Map(JSON.parse(t))).catch(e=>{files.delete(k);throw e});files.set(k,p);if(files.size>10)files.delete(files.keys().next().value)}return p.then(m=>m.get(i+'_'+j))}
 function stream(cx,cy,r){
   const[X,Y,NX,NY,T]=meta.grid,L=[];for(let j=Math.floor((cy-r-Y)/T);j<=(cy+r-Y)/T;j++)for(let i=Math.floor((cx-r-X)/T);i<=(cx+r-X)/T;i++)if(i>=0&&j>=0&&i<NX&&j<NY)L.push([i,j,Math.hypot(X+(i+.5)*T-cx,Y+(j+.5)*T-cy)]);
   L.sort((a,b)=>a[2]-b[2]);let need=0;const keep=new Set();
@@ -169,7 +185,7 @@ function stream(cx,cy,r){
   const flat=(i,j)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(i+a>=0&&j+b>=0&&i+a<NX&&j+b<NY&&!land.has((j+b)*32+i+a))return true;return false};
   for(const[i,j]of L){const k=i+','+j;keep.add(k);if(tiles.has(k)){const t=tiles.get(k);if(t)t.used=st.t;continue}need++;if(pending.has(k)||flat(i,j))continue;if(pending.size>=4)continue;pending.set(k,1);
     bundle(i,j).then(text=>{const w=workers.reduce((a,b)=>b.busy<a.busy?b:a);w.busy++;w.postMessage({ti:i,tj:j,text})}).catch(e=>{console.warn(k,e.message);setTimeout(()=>pending.delete(k),3000)})}
-  if(tiles.size>20){const old=[...tiles.entries()].filter(([k,t])=>t&&!keep.has(k)).sort((a,b)=>a[1].used-b[1].used);while(tiles.size>17&&old.length){const[k,t]=old.shift();Gfx.drop(t);tiles.delete(k)}}
+  for(const[k,t]of tiles)if(!t&&!keep.has(k))tiles.delete(k);if(tiles.size>20){const old=[...tiles.entries()].filter(([k,t])=>t&&!keep.has(k)).sort((a,b)=>a[1].used-b[1].used);while(tiles.size>17&&old.length){const[k,t]=old.shift();Gfx.drop(t);tiles.delete(k)}}
   return need;
 }
 // ---------- input
@@ -184,7 +200,7 @@ const begin=()=>{if(!st.ready||st.playing)return;st.playing=true;$('start').clas
 $('bTime').onclick=e=>{act.time();e.currentTarget.blur()};$('bSnow').onclick=e=>{act.snow();e.currentTarget.blur()};$('bView').onclick=e=>{act.view();e.currentTarget.blur()};if($('bSound'))$('bSound').onclick=e=>{act.sound();e.currentTarget.blur()};if($('bEco'))$('bEco').onclick=e=>{act.eco();e.currentTarget.blur()};if($('bReal'))$('bReal').onclick=e=>{Homes.setReal(!Homes.real);say(Homes.real?'Oslo as it is, without the houses players have built':'Oslo with the houses players have built',2600);e.currentTarget.blur()};$('bMap').onclick=$('bMini').onclick=e=>{act.map(true);e.currentTarget.blur()};$('bClose').onclick=()=>act.map(false);
 addEventListener('keydown',e=>{if(e.target?.tagName==='INPUT')return;
   if(e.ctrlKey||e.metaKey||e.altKey||!pl)return;const k=e.code;
-  if(st.playing&&/^(Arrow|Space)/.test(k))e.preventDefault();if(e.repeat)return;if(hooks.key?.(e))return;
+  if(st.playing&&/^(Arrow|Space)/.test(k))e.preventDefault();if(e.repeat)return;if(hooks.key?.(e)){if(k==='Enter'||k==='Space')e.preventDefault();return}
   if(k==='Escape'){if(st.map)act.map(false);return}
   if(k==='KeyM')return act.map();if(k==='KeyT')return act.time();if(k==='KeyN')return act.snow();if(k==='KeyC')return act.view();if(k==='KeyV')return act.sound();
   if(!st.playing||st.map)return;if(k==='KeyE'||k==='Enter'||k==='KeyF')return act.use();
@@ -198,7 +214,7 @@ view.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)retur
   if(ptr.size===2){ptr.set(e.pointerId,[e.clientX,e.clientY]);const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)st.zoom=clamp(st.zoom*pinch/d,.45,16);pinch=d;return}
   if(!st.free&&Math.hypot(dx,dy)<6)return;const s=2*Math.tan(cam.fov/2)*cam.h/innerHeight;if(!st.free)st.free={x:cam.x,y:cam.y};{const c=Math.sin(cam.yaw),q=Math.cos(cam.yaw);st.free.x-=(dx*c+dy*-q)*s;st.free.y+=(dy*c+dx*q)*s}ptr.set(e.pointerId,[e.clientX,e.clientY])});
 for(const n of['pointerup','pointercancel'])view.addEventListener(n,e=>{ptr.delete(e.pointerId);pinch=0;if(tap&&n==='pointerup')hooks.tap?.(...tap);tap=null});
-{const s=$('stick'),k=s.firstChild,mv=e=>{const r=s.getBoundingClientRect();let x=(e.clientX-r.left-68)/52,y=(e.clientY-r.top-68)/52;const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l;touch.x=x;touch.y=-y;k.style.transform=`translate(${x*46}px,${y*46}px)`};
+{const s=$('stick'),k=s.firstChild,mv=e=>{const r=s.getBoundingClientRect(),c=r.width/2||68,m=c*.76;let x=(e.clientX-r.left-c)/m,y=(e.clientY-r.top-c)/m;const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l;touch.x=x;touch.y=-y;k.style.transform=`translate(${(x*c*.68).toFixed(1)}px,${(y*c*.68).toFixed(1)}px)`};
 s.onpointerdown=e=>{s.setPointerCapture(e.pointerId);mv(e)};s.onpointermove=e=>{if(e.buttons||e.pointerType==='touch')mv(e)};s.onpointerup=s.onpointercancel=()=>{touch.x=touch.y=0;k.style.transform=''};
 $('pB').onpointerdown=()=>touch.b=1;$('pB').onpointerup=$('pB').onpointercancel=()=>touch.b=0;$('pE').onclick=()=>act.use();$('pV').onpointerdown=()=>touch.r=1;$('pV').onpointerup=$('pV').onpointercancel=()=>touch.r=0;$('pF').onpointerdown=()=>touch.f=1;$('pF').onpointerup=$('pF').onpointercancel=()=>touch.f=0}
 function read(){
@@ -233,11 +249,11 @@ function tick(dt){
   world.snow=st.sn;world.rain=st.rn;world.fog=st.fg;world.wind=[3.4+4.2*st.rn+Math.sin(st.t*.7)*1.6*st.rn,3.4+2.4*st.rn+Math.cos(st.t*.5)*1.2*st.rn];
   st.ti+=((st.tilt?1:0)-st.ti)*(1-Math.exp(-dt*4));
   const here=world.tile(pl.x,pl.y),run=st.playing&&(!st.map||hooks.racing?.());
-  if(run){const f=st.hold?0:((pl.wait||pl.ride||pl.busy>0)&&(inp.brake||st.ff)?6:1);st.rate=f;bus.step(dt*f,cam,!!here||!!pl.ride);
+  if(run){if(!pl.wait&&!pl.ride&&!(pl.busy>0)&&st.ff)st.ff=false;const f=st.hold?0:((pl.wait||pl.ride||pl.busy>0)&&(inp.brake||st.ff)?6:1);st.rate=f;bus.step(dt*f,cam,!!here||!!pl.ride);
     const ev=bus.update(pl,hooks.exit?.());if(ev)hooks.ride?.(ev);if(pl.busy>0)pl.busy=Math.max(0,pl.busy-dt*f);
     // effort: sprinting on foot, bike or board (or Noir car turbo) drains, resting refills
     const turbo=!!(self.OSLO_NOIR&&pl.car&&pl.car.turbo&&!light(pl.car)),can=!pl.car||pl.car.ty===8||turbo;pl.boost=can&&inp.boost&&pl.puff>.02&&(turbo?inp.up>.05||touch.f:(inp.up||inp.down||inp.left||inp.right))?1:0;pl.puff=clamp(pl.puff+(pl.boost?-dt/(turbo?4.5:11):dt/(turbo?9:16)),0,1);if(pl.puff<=.02)inp.boost=0;
-    if(pl.fresh&&here)pl.settle(dt);pl.noSwim=!!hooks.racing?.();
+    if(pl.fresh&&here)pl.settle(dt);pl.noSwim=!self.OSLO_NOIR&&!!hooks.racing?.()&&!self.OSLO_RACE?.Ow?.active();
     if(hooks.flying?.());else if(self.OSLO_RACE?.Fn?.on()&&here&&!st.hold)self.OSLO_RACE.Fn.step(dt);else if(here&&!st.hold&&!pl.fresh&&!pl.wait&&!pl.ride&&!(pl.busy>0)){pl.step(dt,inp);self.OSLO_RACE?.Fn?.step(dt)}else if(!pl.ride)pl.vx=pl.vy=0;
     docks();hooks.tick?.(dt*f,dt)}else bus.step(st.playing?0:dt,cam,!!here);
   const v=Math.hypot(pl.vx,pl.vy),base=pl.tun?48:st.playing?(pl.ride?105:pl.wait?60:pl.car?(light(pl.car)?50+v*1.7:(pl.car.amb?74:62)+v*1.5):44):118;
@@ -253,14 +269,14 @@ function tick(dt){
   const hh=Math.tan(cam.fov/2)*cam.h,asp=innerWidth/innerHeight;cam.hx=hh*asp;cam.hy=hh;cam.r=Math.hypot(hh,hh*asp);
   st.gapNow=!here;intake();
   const need=st.need=av?stream(cam.x+Math.cos(av.yaw)*hh*.5,cam.y+Math.sin(av.yaw)*hh*.5,Math.max(cam.hx,cam.hy)*1.35+220):stream(cam.x,cam.y,Math.max(cam.hx,cam.hy)*(leans()?1.7:1.05)+260);
-  if(!st.ready){const L=[...tiles.values()].filter(Boolean).length;bar(.72+.28*Math.min(1,L/Math.max(1,L+need)));if(need===0||L>=4){st.ready=true;go.disabled=false;go.firstChild.textContent=self.OSLO_NOIR?'Enter the night':'Explore freely';go.lastChild.style.width='0';hooks.ready?.()}}
+  if(!st.ready){const L=[...tiles.values()].filter(Boolean).length;bar(.72+.28*Math.min(1,L/Math.max(1,L+need)));if(need===0||L>=4){st.ready=true;go.disabled=false;go.firstChild.textContent=self.OSLO_NOIR?'Enter the night':'Explore freely';go.lastChild.style.width='0';hooks.ready?.();loadBg()}}
   if((!st.map||hooks.racing?.())&&here)city.step(dt,pl,cam,[...tiles.values()].filter(Boolean));
 }
 const dock=new Map(),kicks=[];let dockT=0;
 // shared e-scooters stand along the pavements of the inner city
 function spots(){for(const e of city.R.E)if(e.s>1&&e.k>=3&&e.k<=6&&e.L>35&&!(e.f&12)&&!e.up){const x=e.p[0],y=e.p[1],d=Math.hypot(x+300,y-1200),n=e.L/70;for(let i=0;i<n;i++)if(rnd(e.i*13+i*7)<(d<3200?.17:d<6500?.07:.02)){const s=e.L*(.2+.6*rnd(e.i*5+i)),sd=rnd(e.i+i*3)<.5?1:-1,q=city.at(e,s),o=(e.w/2+e.s-.5)*sd;kicks.push([q.x-q.dy*o,q.y+q.dx*o,Math.atan2(q.dy,q.dx),1+(rnd(e.i*3+i)*3|0)])}}bus.kicks=kicks}
 // every bike, scooter and parked car back where it was
-function restock(){city.idle=[];dock.clear();dockT=0;for(const[t,i,x]of city.taken)t.cars[i*6]=x;city.taken=[]}
+function restock(){city.idle=[];dock.clear();dockT=0;for(const[k,i,x]of city.taken){const t=typeof k==='string'?tiles.get(k):k;if(t)t.cars[i*6]=x}city.taken=[]}
 function docks(){if((dockT-=.016)>0)return;dockT=.4;
   for(const[i,b]of kicks.entries()){const id='k'+i,d=Math.max(Math.abs(b[0]-pl.x),Math.abs(b[1]-pl.y));if(d<300&&!dock.has(id)&&world.tile(b[0],b[1])){const L=[];if(world.mat(b[0],b[1])!==200&&!inWay(b[0],b[1],b[2],8))for(let k=0;k<b[3];k++){const c={ty:9,c:rnd(i)<.5?[.02,.35,.20]:[.75,.20,.02],x:b[0]+Math.cos(b[2])*k*.62,y:b[1]+Math.sin(b[2])*k*.62,z:0,a:b[2]+1.35+rnd(i+k)*.3,v:0,vx:0,vy:0,om:0,dyn:0,roll:.1,pitch:0,br:0};city.idle.push(c);L.push(c)}dock.set(id,L)}else if(d>620&&dock.has(id)){const L=dock.get(id);city.idle=city.idle.filter(c=>!L.includes(c));dock.delete(id)}}
   for(const[i,b]of bus.bikes.entries()){const d=Math.max(Math.abs(b[0]-pl.x),Math.abs(b[1]-pl.y));if(d<320&&!dock.has(i)&&world.tile(b[0],b[1])){const n=city.near(b[0],b[1],40,e=>e.k<9),q=n?city.at(n.e,n.s):{dx:1,dy:0},L=[];
@@ -304,14 +320,14 @@ function frame(dt=.016){
 const mc=$('mini').firstChild,mx=mc.getContext('2d');let hudT=0,lastName='';
 const RC=['#ffc65c','#ffc65c','#fff6e0','#fff6e0','#f4efe4','#e6e1d8','#e6e1d8','#c9c4ba','#e8dcc6','#e6e1d8','#b5a888','#2f7fc4','#3a3a40','#e0702c'];
 function hud(){
-  const sp=Math.round(Math.hypot(pl.vx,pl.vy)*3.6);$('speed').firstChild.textContent=sp;$('speed').children[1].textContent='km/h · '+(pl.ride?pl.ride.l.M.n.toLowerCase()+' '+pl.ride.l.r:pl.car?pl.car.label||(pl.car.police?'police car':pl.car.fire?'fire engine':pl.car.amb?'ambulance':CAR[pl.car.ty].n.toLowerCase()):pl.swim?'swimming':'on foot');{const k=pl.car&&!light(pl.car);if(st.rvb!==k){st.rvb=k;document.body.classList.toggle('car',!!k);$('pV').style.display=k?'':'none';$('pF').style.display=k?'none':'';if(!k)touch.r=0}}$('puff').style.display=!pl.ride&&(!pl.car||pl.car.ty===8||pl.car.turbo)?'block':'none';$('puff').firstChild.style.width=pl.puff*100+'%';hooks.hud?.();
+  const sp=Math.round(Math.hypot(pl.vx,pl.vy)*3.6);$('speed').firstChild.textContent=sp;{const u='km/h · '+(self.OSLO_RACE?.He?.on?'helicopter':pl.ride?pl.ride.l.M.n.toLowerCase()+' '+pl.ride.l.r:pl.car?pl.car.label||(pl.car.police?'police car':pl.car.fire?'fire engine':pl.car.amb?'ambulance':CAR[pl.car.ty].n.toLowerCase()):pl.swim?'swimming':'on foot'),el=$('speed').children[1];if((el.firstChild?._en??el.textContent)!==u)el.textContent=u}{const k=pl.car&&!light(pl.car);if(st.rvb!==k){st.rvb=k;document.body.classList.toggle('car',!!k);$('pV').style.display=k?'':'none';$('pF').style.display=k?'none':'';if(!k)touch.r=0}}$('puff').style.display=!pl.ride&&(!pl.car||pl.car.ty===8||pl.car.turbo)?'block':'none';$('puff').firstChild.style.width=pl.puff*100+'%';hooks.hud?.();
   const px=st.free?st.free.x:pl.x,py=st.free?st.free.y:pl.y,n=(!st.free&&!st.air&&pl.on&&pl.on.e.n?{e:pl.on.e}:city.near(px,py,45,e=>e.n>0&&e.k<=8&&!!(e.f&4)===pl.tun)),dn=pl.tun||!!pl.sub&&!st.free,nm=n&&!(pl.sub&&dn)?meta.names[n.e.n]:'';
   let a=null,bd=1e9;for(const p of meta.places){const d=Math.hypot(p[1]-px,p[2]-py)/(p[3]===3?1.35:p[3]===2?1.1:1);if(d<bd){bd=d;a=p[0]}}
   let lm=null,ld=170;for(const m of MARK){const d=Math.hypot(m[1]-px,m[2]-py);if(d<ld){ld=d;lm=m[0]}}
   const key=nm+a+lm+dn;if(key!==lastName){lastName=key;$('street').textContent=nm||a||'Oslo';$('area').textContent=[lm,nm&&a!==lm?a:null,dn?'in the tunnel':null].filter(Boolean).join(' · ')}
   // minimap: 380 px across covers about 560 m
   const S=st.air?.2:.68,W=380,[X0,Y0,NX,NY,T]=meta.grid,Y1=Y0+NY*T;mx.fillStyle='#3d7391';mx.fillRect(0,0,W,W);const rot=st.air?0:cam.yaw-Math.PI/2,R=W/2/S*(rot?1.42:1);mx.imageSmoothingQuality='high';mx._rot=rot;mx.save();if(rot){mx.translate(W/2,W/2);mx.rotate(rot);mx.translate(-W/2,-W/2)}
-  mx.globalAlpha=.9;mx.drawImage(mapImg,(px-R-X0)/4,(Y1-py-R)/4,2*R/4,2*R/4,W/2-R*S,W/2-R*S,2*R*S,2*R*S);mx.globalAlpha=1;if(!st.air)Cm.mini(mx,px,py,S,R,x=>W/2+(x-px)*S,y=>W/2-(y-py)*S);mx.lineCap='round';mx.lineJoin='round';
+  if(mapImg.width>16){mx.globalAlpha=.9;mx.drawImage(mapImg,(px-R-X0)/4,(Y1-py-R)/4,2*R/4,2*R/4,W/2-R*S,W/2-R*S,2*R*S,2*R*S);mx.globalAlpha=1}if(!st.air)Cm.mini(mx,px,py,S,R,x=>W/2+(x-px)*S,y=>W/2-(y-py)*S);mx.lineCap='round';mx.lineJoin='round';
   const seen=new Set(),L=[];if(!st.air)city.scan(px,py,R+20,e=>{if(seen.has(e.i)||e.k===7&&e.f&64||!!(e.f&4)!==pl.tun||e.k===12)return;seen.add(e.i);L.push(e)});L.sort((a,b)=>(a.k>10?-a.k:b.k)-(b.k>10?-b.k:a.k)||b.k-a.k);
   for(const pass of[0,1])for(const e of L){if(e.k>10&&!pass)continue;mx.strokeStyle=pass?RC[e.k]:'rgba(30,34,40,.55)';mx.lineWidth=(e.k>10?1.6:Math.max(3,e.w*S*1.15))+(pass?0:2.4);mx.beginPath();for(let i=0;i<e.p.length;i+=3){const x=W/2+(e.p[i]-px)*S,y=W/2-(e.p[i+1]-py)*S;i?mx.lineTo(x,y):mx.moveTo(x,y)}mx.stroke()}
   hooks.mini?.(mx,x=>W/2+(x-px)*S,y=>W/2-(y-py)*S);
@@ -320,10 +336,10 @@ function hud(){
 }
 // ---------- city map
 const bc=$('map').firstChild,bx=bc.getContext('2d'),M={x:0,y:0,s:.12};let mapDirty=false,mp=null,Cm=null;
-function mapOpen(){M.x=pl.x;M.y=pl.y;M.s=Math.max(.13,innerWidth/7000);hooks.mapOpen?.($('map').querySelector('.hint'),M);mapDirty=true}
+function mapOpen(){loadBg();M.x=pl.x;M.y=pl.y;M.s=Math.max(.13,innerWidth/7000);hooks.mapOpen?.($('map').querySelector('.hint'),M);mapDirty=true}
 function mapDraw(){
   const d=Math.min(st.eco?1.25:2,devicePixelRatio||1),W=innerWidth,H=innerHeight;if(bc.width!==Math.round(W*d)||bc.height!==Math.round(H*d)){bc.width=Math.round(W*d);bc.height=Math.round(H*d)}
-  const[X0,Y0,NX,NY,T]=meta.grid,X=x=>W/2+(x-M.x)*M.s,Y=y=>H/2-(y-M.y)*M.s;bx.setTransform(d,0,0,d,0,0);bx.fillStyle='#2c5468';bx.fillRect(0,0,W,H);bx.imageSmoothingQuality='high';bx.drawImage(mapImg,X(X0),Y(Y0+NY*T),NX*T*M.s,NY*T*M.s);Cm.ground(bx,M,W,H,d);
+  const[X0,Y0,NX,NY,T]=meta.grid,X=x=>W/2+(x-M.x)*M.s,Y=y=>H/2-(y-M.y)*M.s;bx.setTransform(d,0,0,d,0,0);bx.fillStyle='#2c5468';bx.fillRect(0,0,W,H);bx.imageSmoothingQuality='high';if(mapImg.width>16)bx.drawImage(mapImg,X(X0),Y(Y0+NY*T),NX*T*M.s,NY*T*M.s);Cm.ground(bx,M,W,H,d);
   bx.font='700 15px Overpass,sans-serif';bx.textBaseline='middle';const used=[],race=hooks.racing?.();// the sights that will have a name, so that the names of districts can move aside for them
   const tr=s=>self.OSLO_LANG?.t(s)||s,meet=(L,b)=>L.some(u=>u[0]<b[0]+b[2]&&b[0]<u[0]+u[2]&&u[1]<b[1]+b[3]&&b[1]<u[1]+u[3]),room=[],marks=[];if(!race)for(const[n,x,y]of MARK){const px=X(x),py=Y(y);if(px<-80||py<-20||px>W+80||py>H+20)continue;const tn=tr(n),w=bx.measureText(tn).width+18,b=[px-8,py-14,w+16,28];marks.push([tn,px,py,w,b]);if(!meet(room,b))room.push(b);used.push([px-7,py-7,14,14,'dot'])}
   Cm.areas(bx,X,Y,M.s,W,H,used,true,room);if(race)Cm.names(bx,X,Y,M.s,W,H,used);bx.font='700 15px Overpass,sans-serif';hooks.map?.(bx,X,Y,M.s,used);
@@ -338,7 +354,7 @@ const mpt=new Map();let grab=false;let mm=0,md=0;
 bc.onpointerdown=e=>{bc.setPointerCapture(e.pointerId);if(!mpt.size&&hooks.grab?.(M.x+(e.clientX-innerWidth/2)/M.s,M.y-(e.clientY-innerHeight/2)/M.s,M.s)){grab=true;mm=0;mpt.set(e.pointerId,[e.clientX,e.clientY]);return}mpt.set(e.pointerId,[e.clientX,e.clientY]);if(mpt.size===1)mm=0;md=0};
 bc.onpointermove=e=>{const p=mpt.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];mpt.set(e.pointerId,[e.clientX,e.clientY]);mm+=Math.hypot(dx,dy);if(grab){if(mm>5)hooks.drag(M.x+(e.clientX-innerWidth/2)/M.s,M.y-(e.clientY-innerHeight/2)/M.s);return}if(mpt.size===2){const[a,b]=[...mpt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(md)zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,d/md);md=d;mm=99}else{M.x-=dx/M.s;M.y+=dy/M.s;mapDirty=true}};
 bc.oncontextmenu=e=>e.preventDefault();
-bc.onpointerup=e=>{mpt.delete(e.pointerId);if(grab){grab=false;hooks.drop(mm<=5);return}if(mm>7)return;if(hooks.racing?.()){hooks.point(M.x+(e.clientX-innerWidth/2)/M.s,M.y-(e.clientY-innerHeight/2)/M.s,M.s);return}let x=M.x+(e.clientX-innerWidth/2)/M.s,y=M.y-(e.clientY-innerHeight/2)/M.s,n=null;const wantGps=e.shiftKey||e.button===2||hooks.gpsArm?.();if(!wantGps&&hooks.mapTap?.(x,y,M.s))return;const hp=Homes.pins?.().find(p=>Math.hypot(p.x-x,p.y-y)*M.s<15);if(hp){if(!wantGps){act.map(false);Homes.tour(hp.h);return}n=[hp.n,hp.x,hp.y]}if(!n&&bus)for(const l of bus.L)if(l.m==='f')for(const q of l.st)if(q.q&&Math.hypot(q.q[0]-x,q.q[1]-y)*M.s<14)n=[q.n,q.q[0],q.q[1]];if(!n)for(const m of MARK)if(Math.abs((m[1]-x)*M.s-60)<78&&Math.abs((m[2]-y)*M.s)<15||Math.hypot(m[1]-x,m[2]-y)*M.s<16)n=m;if(n)[,x,y]=n;const[X0,Y0,NX,NY,T]=meta.grid;if(x<X0||y<Y0||x>X0+NX*T||y>Y0+NY*T)return;if(wantGps&&hooks.gpsPick?.(x,y,n&&n[0])){begin();return}travel(x,y,n&&n[0]);hooks.free?.();begin()};
+bc.onpointerup=e=>{mpt.delete(e.pointerId);if(grab){grab=false;hooks.drop(mm<=5);return}if(mm>7)return;if(hooks.racing?.()){hooks.point(M.x+(e.clientX-innerWidth/2)/M.s,M.y-(e.clientY-innerHeight/2)/M.s,M.s);return}let x=M.x+(e.clientX-innerWidth/2)/M.s,y=M.y-(e.clientY-innerHeight/2)/M.s,n=null;const wantGps=e.shiftKey||e.button===2||hooks.gpsArm?.()||!!self.OSLO_RACE?.Hu?.active();if(!wantGps&&hooks.mapTap?.(x,y,M.s))return;const hp=Homes.pins?.().find(p=>Math.hypot(p.x-x,p.y-y)*M.s<15);if(hp){if(!wantGps){act.map(false);Homes.tour(hp.h);return}n=[hp.n,hp.x,hp.y]}if(!n&&bus)for(const l of bus.L)if(l.m==='f')for(const q of l.st)if(q.q&&Math.hypot(q.q[0]-x,q.q[1]-y)*M.s<14)n=[q.n,q.q[0],q.q[1]];if(!n)for(const m of MARK)if(Math.abs((m[1]-x)*M.s-60)<78&&Math.abs((m[2]-y)*M.s)<15||Math.hypot(m[1]-x,m[2]-y)*M.s<16)n=m;if(n)[,x,y]=n;const[X0,Y0,NX,NY,T]=meta.grid;if(x<X0||y<Y0||x>X0+NX*T||y>Y0+NY*T)return;if(wantGps&&hooks.gpsPick?.(x,y,n&&n[0])){begin();return}travel(x,y,n&&n[0]);hooks.free?.();begin()};
 bc.onpointercancel=e=>{mpt.delete(e.pointerId);grab=false};
 function travel(x,y,n){pl.place(x,y);city.clear();st.free=null;if(n)say(n);act.map(false);save()}
 // ---------- loop with adaptive resolution

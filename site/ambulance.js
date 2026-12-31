@@ -3,7 +3,7 @@ function Ambulance(X){
 const{O,S,el,card,fmt,km,Net,mem,keep,tag,panel,enter,toMenu}=X,{st,city,pl,bus,world,say}=O,$=i=>document.getElementById(i);
 // the calls, the cases and the points are in rounds.js, which the server uses too. R is the round that is played
 const K=Rounds.KIND.am,{SHIFT,CALLS}=Rounds,COL=['#ff7a6b','#ffb938','#7fe3a6'],SEV=['Critical','Urgent','Stable'],BASE=K.base,RIGHT=K.right,DOOR=K.door,GATE=K.gate;
-const G={t:0,pts:0,calls:[],pat:null,done:[],body:100,on:false,gen:0,warn:0,open:true,cd:0,load:0,why:''};let H=null,D=null,J=null,R=null,tk=null,hitT=-9,hitD=0,rowT=0;
+const G={t:0,pts:0,calls:[],pat:null,done:[],body:100,on:false,gen:0,warn:0,open:true,cd:0,load:0,why:''};let H=null,D=null,J=null,R=null,tk=null,hitT=-9,hitD=0,rowT=0,cdT=0;
 // asked for once, also when Start is pressed twice while it loads: the hospitals must be the same ones all through the shift
 let wait=null;
 const get=()=>wait||=fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('ambulance '+r.status);return r.json()}).then(j=>{J=j;({H,A:D}=Rounds.places(j))}).catch(e=>{wait=null;throw e});
@@ -41,7 +41,7 @@ function ready(){
   st.hold=true;st.free=null;st.zoom=1;pl.reset();Object.assign(pl,{puff:1,road:null});city.clear();O.restock();bus.t=0;bus.D.clear();bus.N.clear();
   const h={x:-722,y:2925},n=city.near(h.x,h.y,30,e=>e.k<=6&&!(e.f&68)),d=n&&!(n.e.f&1)&&city.at(n.e,n.s).dx>0?-1:1,q=n?city.lane(n.e,d,d>0?n.s:n.e.L-n.s,-.9):{x:h.x,y:h.y,dx:1,dy:0};Object.assign(pl,{x:q.x,y:q.y,z:0,a:Math.atan2(q.dy,q.dx),vx:0,vy:0,om:0,jump:true,car:{ty:2,c:[.86,.60,.02],br:0,amb:true},tough:knock});city.siren=true;city.hitPed=hitPed}
 function start(){if(S.mode!=='abrief')return;if(!D||tk.v===undefined){say('Loading the addresses');Promise.all([get(),tk.p]).then(start,()=>say('The addresses did not load. Try again',4000));return}
-  if(!pl.car?.amb)ready();card(null);R=Rounds.open('am',tk.v?.seed??Math.random()*2**32,J,tk.v?.id);hitT=-9;hitD=0;Object.assign(G,{t:SHIFT,pts:0,calls:R.calls,pat:null,done:R.done,body:100,on:true,gen:3,warn:0,cd:3.2,go:false,still:true,open:true,load:0,why:'',late:0});S.mode='acount';for(let i=0;i<CALLS;i++)call();board()}
+  clearTimeout(cdT);cdT=0;if(!pl.car?.amb)ready();card(null);R=Rounds.open('am',tk.v?.seed??Math.random()*2**32,J,tk.v?.id);hitT=-9;hitD=0;Object.assign(G,{t:SHIFT,pts:0,calls:R.calls,pat:null,done:R.done,body:100,on:true,gen:3,warn:0,cd:3.2,go:false,still:true,open:true,load:0,why:'',late:0});S.mode='acount';for(let i=0;i<CALLS;i++)call();board()}
 function off(){pl.tough=null;city.siren=false;city.sz=null;city.hitPed=null}
 function end(){
   S.mode='adone';G.on=false;off();st.hold=true;if(st.map)O.act.map(false);pl.vx=pl.vy=pl.om=0;board();const T=G.pts,old=mem.amb?.best||0,best=T>old,rec=Net.ambs()[0],t0=performance.now(),n=G.done.length;
@@ -58,7 +58,7 @@ function knock(j,what){
   if(G.body<=0){G.why='The ambulance is wrecked after a crash into '+what;pl.injure(G.why,j*3.6);return}if(d>2)say((d>18?'Hard crash':'You hit '+what)+': '+Math.round(100-G.body)+' % damage'+(G.pat?', and the patient felt it':''),2000)}
 function hitPed(v){if(S.mode!=='amb'||pl.hurt)return;G.why='You hit a pedestrian';pl.injure(G.why,v*3.6)}
 function tick(dt,real){
-  if(S.mode==='acount'){G.cd-=real;updateRoute(real);const n=Math.ceil(G.cd-.2);$('count').textContent=n>0?n:'Go';$('count').style.opacity=1;if(G.cd<=.2){S.mode='amb';st.hold=false;board();setTimeout(()=>$('count').style.opacity=0,500)}return}
+  if(S.mode==='acount'){G.cd-=real;updateRoute(real);const n=Math.ceil(G.cd-.2);$('count').textContent=n>0?n:'Go';$('count').style.opacity=1;if(G.cd<=.2){S.mode='amb';st.hold=false;board();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;$('count').style.opacity=0},500)}return}
   if(S.mode!=='amb')return;updateRoute(real);const v=speed();
   if(pl.hurt){if(!G.why)G.why=pl.hurt.wet?'The ambulance drove into deep water and sank':pl.hurt.why;if(pl.down>1.7&&!(pl.wet&&pl.wet.t<3.2))end();return}
   // the clock waits until the player sets off, and setting off folds the list away
@@ -105,4 +105,4 @@ function hud(){const on=shown();if(!self.OSLO_RACE?.Fi?.active()&&!self.OSLO_RAC
   $('rh').style.display='';$('rhLeg').textContent=n===1?'1 patient delivered':n+' patients delivered';$('rhT').textContent=clock(G.t);$('rhS').textContent=pts(G.pts)+' · ambulance '+Math.ceil(G.body)+' %'+(G.pat&&G.pat.ok<.995?' · patient '+Math.round(G.pat.ok*100)+' %':'');return true}
 function key(k){if(S.mode!=='amb')return false;if(k==='KeyO'){flip();return true}return false}
 $('bAmb').onclick=e=>{e.currentTarget.blur();brief()};
-return{G,active,brief,start,tick,frame,mini,map,view,hud,key,end,hint,call,worth,flip,stop(){G.on=false;G.pat=null;off();document.body.classList.remove('amb')},get H(){return H},get D(){return D}}}
+return{G,active,brief,start,tick,frame,mini,map,view,hud,key,end,hint,call,worth,flip,stop(){clearTimeout(cdT);cdT=0;$('count').style.opacity=0;G.on=false;G.pat=null;off();document.body.classList.remove('amb');$('jobs').style.display=$('jstrip').style.display=$('bJobs').style.display='none'},get H(){return H},get D(){return D}}}

@@ -4,8 +4,8 @@ const{O,S,el,card,fmt,km,Net,mem,keep,tag,panel,enter,toMenu}=X,{st,city,pl,bus,
 // the alarms, the cases and the points are in rounds.js, which the server uses too. R is the round that is played
 const K=Rounds.KIND.fi,{SHIFT,CALLS}=Rounds,COL=['#ff5a4a','#ff9f2e','#ffd23c'],SEV=['Major fire','Building fire','Small fire'],BASE=K.base,DOSE=K.dose,TIME=K.time,RANGE=K.range,ST_R=K.station,STATIONS=K.at;
 const G={t:0,pts:0,calls:[],done:[],body:100,water:100,spray:null,fill:0,on:false,gen:0,warn:0,lowW:0,open:true,cd:0,why:'',late:0};
-let D=null,ST=null,J=null,R=null,tk=null,hitT=-9,hitD=0,rowT=0;
-const snapSt=()=>{if(ST)return;ST=STATIONS.map(s=>{const n=city.near(s.x,s.y,120,e=>e.k<=6&&!(e.f&68));if(!n)return{...s};const q=city.at(n.e,n.s);return{...s,x:Math.round(q.x),y:Math.round(q.y)}})};
+let D=null,ST=null,J=null,R=null,tk=null,hitT=-9,hitD=0,rowT=0,cdT=0;
+const snapSt=()=>{if(ST)return;ST=STATIONS.map(s=>{const n=city.near(s.x,s.y,30,e=>e.k<=6&&!(e.f&68));if(!n)return{...s};const q=city.at(n.e,n.s);return{...s,x:Math.round(q.x),y:Math.round(q.y)}})};
 const get=()=>D?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('fire '+r.status);return r.json()}).then(j=>{J=j;D=Rounds.places(j).A});
 const hyp=Math.hypot,dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),addr=p=>p.st+' '+p.nr,active=()=>/^(kbrief|kcount|fire|kdone)$/.test(S.mode),speed=()=>hyp(pl.vx,pl.vy),pts=n=>Math.round(n).toLocaleString('en-US')+(Math.round(n)===1?' point':' points');
 const clock=t=>t>0?fmt(t,0)==='–'?'0:00':fmt(t,0):'0:00';
@@ -47,7 +47,7 @@ function ready(){
   const h=ST[0],n=city.near(h.x,h.y,50,e=>e.k<=6&&!(e.f&68)),d=n&&!(n.e.f&1)&&city.at(n.e,n.s).dy>0?-1:1,q=n?city.lane(n.e,d,d>0?n.s:n.e.L-n.s,-.9):{x:h.x,y:h.y,dx:0,dy:-1};
   Object.assign(pl,{x:q.x,y:q.y,z:0,a:Math.atan2(q.dy,q.dx),vx:0,vy:0,om:0,jump:true,car:{ty:7,c:[.78,.035,.02],br:0,amb:true,fire:true},tough:knock});city.siren=true;city.hitPed=hitPed}
 function start(){if(S.mode!=='kbrief')return;if(!D||tk.v===undefined){say('Loading the addresses');Promise.all([get(),tk.p]).then(start,()=>say('The addresses did not load. Try again',4000));return}
-  if(!pl.car?.fire)ready();card(null);R=Rounds.open('fi',tk.v?.seed??Math.random()*2**32,J,tk.v?.id);hitT=-9;hitD=0;Object.assign(G,{t:SHIFT,pts:0,calls:R.calls,done:R.done,body:100,water:100,spray:null,fill:0,on:true,gen:3,warn:0,lowW:0,cd:3.2,go:false,still:true,open:true,why:'',late:0});S.mode='kcount';for(let i=0;i<CALLS;i++)alarm();board()}
+  clearTimeout(cdT);cdT=0;if(!pl.car?.fire)ready();card(null);R=Rounds.open('fi',tk.v?.seed??Math.random()*2**32,J,tk.v?.id);hitT=-9;hitD=0;Object.assign(G,{t:SHIFT,pts:0,calls:R.calls,done:R.done,body:100,water:100,spray:null,fill:0,on:true,gen:3,warn:0,lowW:0,cd:3.2,go:false,still:true,open:true,why:'',late:0});S.mode='kcount';for(let i=0;i<CALLS;i++)alarm();board()}
 function off(){G.spray=null;pl.tough=null;city.siren=false;city.sz=null;city.hitPed=null}
 function end(){
   S.mode='kdone';G.on=false;off();st.hold=true;if(st.map)O.act.map(false);pl.vx=pl.vy=pl.om=0;$('jobs').style.display=$('jstrip').style.display='none';const T=G.pts,old=mem.fire?.best||0,best=T>old,t0=performance.now(),n=G.done.length;
@@ -64,7 +64,7 @@ function knock(j,what){
 function hitPed(v){if(S.mode!=='fire'||pl.hurt)return;G.why='You hit a pedestrian';pl.injure(G.why,v*3.6)}
 
 function tick(dt,real){
-  if(S.mode==='kcount'){G.cd-=real;updateRoute(real);const n=Math.ceil(G.cd-.2);$('count').textContent=n>0?n:'Go';$('count').style.opacity=1;if(G.cd<=.2){S.mode='fire';st.hold=false;board();setTimeout(()=>$('count').style.opacity=0,500)}return}
+  if(S.mode==='kcount'){G.cd-=real;updateRoute(real);const n=Math.ceil(G.cd-.2);$('count').textContent=n>0?n:'Go';$('count').style.opacity=1;if(G.cd<=.2){S.mode='fire';st.hold=false;board();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;$('count').style.opacity=0},500)}return}
   if(S.mode!=='fire')return;updateRoute(real);const v=speed();
   if(pl.hurt){if(!G.why)G.why=pl.hurt.wet?'The fire engine drove into deep water and sank':pl.hurt.why;if(pl.down>1.7&&!(pl.wet&&pl.wet.t<3.2))end();return}
   if(!G.go&&v>1)G.go=true;if(G.open&&G.still&&v>1.6){G.open=false;board()}if(!G.go)return;
@@ -131,4 +131,4 @@ function hud(){const on=shown();if(Am_or_Fire())document.body.classList.toggle('
 const Am_or_Fire=()=>active();
 function key(k){if(S.mode!=='fire')return false;if(k==='KeyO'){flip();return true}return false}
 if($('bFire'))$('bFire').onclick=e=>{e.currentTarget.blur();brief()};
-return{G,active,brief,start,tick,frame,mini,map,view,hud,key,end,hint,alarm,worth,flip,stop(){G.on=false;off();document.body.classList.remove('amb')},get ST(){return ST},get D(){return D}}}
+return{G,active,brief,start,tick,frame,mini,map,view,hud,key,end,hint,alarm,worth,flip,stop(){clearTimeout(cdT);cdT=0;$('count').style.opacity=0;G.on=false;off();document.body.classList.remove('amb');$('jobs').style.display=$('jstrip').style.display=$('bJobs').style.display='none'},get ST(){return ST},get D(){return D}}}

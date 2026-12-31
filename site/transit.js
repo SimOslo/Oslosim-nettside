@@ -107,12 +107,12 @@ class Transit{
   // stops near a place, one entry per name and kind, for signs and the map
   signs(x,y,r){const m=new Map();for(const l of this.L)for(const s of l.st)if(s.n)for(const p of UNDER(l.m)?s.e:s.q?[s.q]:[[s.x,s.y]]){const d=Math.hypot(p[0]-x,p[1]-y);if(d>r)continue;const k=l.m+s.n+(UNDER(l.m)?p[0]:'');const q=m.get(k);if(q){q.r.add(l.r)}else m.set(k,{m:l.m,n:s.n,x:p[0],y:p[1],d,r:new Set([l.r])})}return[...m.values()].sort((a,b)=>a.d-b.d)}
   update(pl,goal){ // boarding, riding, getting off
-    if(pl.wait){const d=pl.wait;d.at=d.l.ph+d.k*d.l.H+d.l.A[d.i]+this.late(d.l,d.k);if(this.t>=d.at+.4){pl.ride={l:d.l,k:d.k,from:d.i,off:null};pl.wait=null;return'on'}return null}
+    if(pl.wait){const d=pl.wait;d.at=d.l.ph+d.k*d.l.H+d.l.A[d.i]+this.late(d.l,d.k);while(this.t>d.at+d.l.hd[d.i]+2){d.k++;d.at=d.l.ph+d.k*d.l.H+d.l.A[d.i]+this.late(d.l,d.k)}if(this.t>=d.at+.4){pl.ride={l:d.l,k:d.k,from:d.i,off:null};pl.wait=null;return'on'}return null}
     if(!pl.ride)return null;const r=pl.ride,l=r.l,w=this.now(l,r.k);if(!w){r.off=l.end}
-    const at=w||{i:l.st.length-1,s:l.st[l.st.length-1].s,stop:true,v:0};r.w=at;
-    if(at.stop&&at.i>r.from&&(at.i===r.off||at.i>=l.end||!w)){
-      const s=l.st[at.i];pl.ride=null;pl.sub='';pl.a=Math.atan2(s.dy,s.dx);pl.roll=pl.pitch=0;
-      if(UNDER(l.m)){let e=s.e[0],b=1e18;for(const q of s.e){const g=goal||[s.x,s.y],d=Math.hypot(q[0]-g[0],q[1]-g[1]);if(d<b){b=d;e=q}}pl.x=e[0];pl.y=e[1];const up=l.m==='T'||this.pt(l,s.s).u;pl.busy=up?9:5;pl.why=(up?'Up the stairs at ':'Out of the station at ')+s.n}
+    const at=w||{i:l.end,s:l.st[l.end].s,stop:true,v:0};r.w=at;
+    if((at.stop&&at.i>r.from&&(at.i===r.off||at.i>=l.end))||at.i>l.end||!w){
+      const s=l.st[Math.min(at.i,l.end)];pl.ride=null;pl.sub='';pl.a=Math.atan2(s.dy,s.dx);pl.roll=pl.pitch=0;
+      if(UNDER(l.m)){let e=s.e?.[0]||[s.x,s.y],b=1e18;for(const q of s.e||[]){const g=goal||[s.x,s.y],d=Math.hypot(q[0]-g[0],q[1]-g[1]);if(d<b){b=d;e=q}}pl.x=e[0];pl.y=e[1];const up=l.m==='T'||this.pt(l,s.s).u;pl.busy=up?9:5;pl.why=(up?'Up the stairs at ':'Out of the station at ')+s.n}
       else if(l.m==='f'&&s.q){pl.x=s.q[0];pl.y=s.q[1]}
       else{pl.x=s.x+s.dy*3.4;pl.y=s.y-s.dx*3.4}
       pl.z=this.pt(l,s.s).z*(UNDER(l.m)?0:1);pl.vx=pl.vy=0;pl.car=null;pl.on=null;pl.tun=false;return'off'}

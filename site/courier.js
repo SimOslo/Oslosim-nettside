@@ -47,16 +47,16 @@ function brief(){
   get().catch(e=>{console.error(e);say('The addresses did not load. Try again',4000);P=null})}
 function home(){st.hold=true;st.free=null;st.zoom=1;pl.reset();Object.assign(pl,{puff:1,road:null});city.clear();O.restock();bus.t=0;bus.D.clear();bus.N.clear();pl.place(...HOME)}
 function start(){if(S.mode!=='cbrief')return;if(!P){say('Loading the addresses');get().then(start,()=>say('The addresses did not load. Try again',4000));return}
-  card(null);Object.assign(G,{t:SHIFT,pay:0,jobs:[],offers:[],done:[],ev:[[0,HOME[0],HOME[1],0]],lost:0,on:true,gen:0,warn:0,cd:3.2,fell:0,go:false,still:true,open:true});P0=[];pv=null;S.mode='ccount';for(let i=0;i<OPEN;i++){const o=offer();if(o)G.offers.push(o)}}
+  clearTimeout(cdT);cdT=0;card(null);Object.assign(G,{t:SHIFT,pay:0,jobs:[],offers:[],done:[],ev:[[0,HOME[0],HOME[1],0]],lost:0,on:true,gen:0,warn:0,cd:3.2,fell:0,go:false,still:true,open:true});P0=[];pv=null;S.mode='ccount';for(let i=0;i<OPEN;i++){const o=offer();if(o)G.offers.push(o)}board()}
 function end(){
   S.mode='cdone';G.on=false;st.hold=true;st.ff=false;if(st.map)O.act.map(false);pl.vx=pl.vy=0;board();const T=G.pay,old=mem.courier?.best||0,best=T>old,rec=Net.shifts()[0],t0=performance.now();
   mem.courier={best:Math.max(T,old),n:(mem.courier?.n||0)+1,d:best?G.done.length:mem.courier?.d||0,log:best?{kr:T,d:G.ev}:mem.courier?.log};keep();if(best)Net.saveShift();
   card(c=>{c.append(el('p','over','Shift over'),el('h2','',kr(T)),el('p','',(G.done.length===1?'1 delivery. ':G.done.length+' deliveries. ')+(!T?'Nothing was delivered this time.':best?(!rec||T>rec.t?(rec?'New record! ':''):'')+(old?kr(T-old)+' better than your best.':'Your first paid shift.'):T===old?'The same as your best.':kr(old-T)+' behind your best.')+(G.lost?' '+(G.lost===1?'1 order was':G.lost+' orders were')+' lost in falls.':'')+(G.jobs.some(j=>j.st==='go')?' What was still in the box is not paid.':'')));
     if(G.done.length){const L=el('div','res');G.done.forEach((j,i)=>{const r=el('div','who');r.append(el('b','',i+1),el('span','',j.what+' to '+addr(j.d)),el('em','',kr(j.got)));L.append(r)});c.append(L)}
     const B=el('div','btns'),a=el('button','pri','Another shift'),m=el('button','sec','Menu');a.onclick=brief;m.onclick=toMenu;B.append(a,m);c.append(B);return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>700)brief();return true}}})}
-let pv=null,boardT=0;
+let pv=null,boardT=0,cdT=0;
 function tick(dt,real){
-  if(S.mode==='ccount'){G.cd-=real;updateRoute(real);const n=Math.ceil(G.cd-.2);$('count').textContent=n>0?n:'Go';$('count').style.opacity=1;if(G.cd<=.2){S.mode='courier';st.hold=false;board();setTimeout(()=>$('count').style.opacity=0,500)}return}
+  if(S.mode==='ccount'){G.cd-=real;updateRoute(real);const n=Math.ceil(G.cd-.2);$('count').textContent=n>0?n:'Go';$('count').style.opacity=1;if(G.cd<=.2){S.mode='courier';st.hold=false;board();clearTimeout(cdT);cdT=setTimeout(()=>{cdT=0;$('count').style.opacity=0},500)}return}
   if(S.mode!=='courier')return;updateRoute(real);const sp=speed();
   // the clock waits until the first order is chosen or the player sets off, and setting off folds the list away
   if(!G.go&&(G.jobs.length||sp>1))G.go=true;if(G.open&&G.still&&sp>1.4){G.open=false;board()}if(!G.go)return;G.t-=dt;if(G.t<=60&&!G.warn){G.warn=1;say('One minute left of the shift',3000)}
@@ -96,4 +96,4 @@ function hud(){const on=S.mode==='courier'||S.mode==='ccount';if(S.mode!=='hunt'
   $('rh').style.display='';$('rhLeg').textContent=G.done.length===1?'1 delivery':G.done.length+' deliveries';$('rhT').textContent=fmt(G.t,0)==='–'?'0:00':fmt(G.t,0);$('rhS').textContent=kr(G.pay)+' earned · '+G.jobs.filter(j=>j.st==='go').length+' of 3 in the box';return true}
 function key(k){if(S.mode!=='courier')return false;if(k==='KeyO'){flip();return true}return false}
 $('bCour').onclick=e=>{e.currentTarget.blur();brief()};for(const b of['jstrip','bJobs'])$(b).onclick=e=>{e.currentTarget.blur();(S.mode==='hunt'?()=>self.OSLO_RACE.Hu.diploma(self.OSLO_RACE.Hu.G.found.size===self.OSLO_RACE.Hu.PLACES.length):S.mode==='amb'||S.mode==='acount'?self.OSLO_RACE.Am.flip:S.mode==='fire'||S.mode==='kcount'?self.OSLO_RACE.Fi.flip:S.mode==='police'||S.mode==='pcount'?self.OSLO_RACE.Po.flip:flip)()};
-return{G,active,brief,start,tick,frame,mini,map,hud,key,end,take,worth,stop(){G.on=false;$('jobs').style.display='none';$('bJobs').style.display=$('jstrip').style.display='none'},get P(){return P},get D(){return D}}}
+return{G,active,brief,start,tick,frame,mini,map,hud,key,end,take,worth,stop(){clearTimeout(cdT);cdT=0;$('count').style.opacity=0;G.on=false;$('jobs').style.display='none';$('bJobs').style.display=$('jstrip').style.display='none'},get P(){return P},get D(){return D}}}

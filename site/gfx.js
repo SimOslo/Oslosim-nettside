@@ -339,7 +339,7 @@ function size(w,h){
 }
 let arr=null,mapT=null;
 // the overview map, shown wherever a detailed tile has not arrived yet
-function backdrop(img){const c=document.createElement('canvas');c.width=2048;c.height=1724;c.getContext('2d').drawImage(img,0,0,2048,1724);mapT=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,mapT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+function backdrop(img){let src=img;if(img.width>16){const c=document.createElement('canvas');c.width=2048;c.height=1724;c.getContext('2d').drawImage(img,0,0,2048,1724);src=c}if(mapT)gl.deleteTexture(mapT);mapT=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,mapT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
 function textures(img){
   arr=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,arr);const n=img.height/512;
   const c=document.createElement('canvas');c.width=512;c.height=img.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);

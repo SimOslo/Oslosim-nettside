@@ -185,8 +185,24 @@ const ST_DEFS=[
   ['hel','Helsfyr',2855,307,'ind',['pass','goods'],['timber','goods'],1966],
   ['eke','Ekebergparken',529,-1356,'ski',['pass','timber'],['pass','goods'],1917],
   ['rye','Ryen',3063,-1597,'ind',['pass','goods'],['timber','goods'],1966],
-  ['ber','Bergkrystallen',3974,-4773,'suburb',['pass','mail'],['goods','pass'],1957]
+  ['ber','Bergkrystallen',3974,-4773,'suburb',['pass','mail'],['goods','pass'],1957],
+  ['ska','Skarpsno',-2734,473,'suburb',['pass'],['goods','pass'],1896],
+  ['ada','Adamstuen',-1122,2637,'suburb',['pass'],['goods','pass'],1896],
+  ['sag','Sagene',833,2827,'ind',['pass','goods'],['timber','goods'],1896],
+  ['kam','Kampen',1481,-75,'suburb',['pass'],['goods','pass'],1896]
 ];
+
+// The ring railway that was proposed about 1884 (docs/ringbanen.md): each link between two stops, and the line of the old plan along it, read off the map
+const RING=[
+  ['ska','maj',[-2734,473,-2914,691,-3060,961,-3078,1167,-3021,1306,-2904,1431,-2671,1662,-2389,1947,-2203,2039,-1982,2116]],
+  ['maj','ada',[-1982,2116,-1560,2371,-1122,2637]],
+  ['ada','sag',[-1122,2637,-718,2898,-286,3136,367,3155,566,3076,742,2962,850,2828]],
+  ['sag','cbp',[850,2828,1032,2524,1216,2186,1373,1910]],
+  ['cbp','toy',[1373,1910,1431,1712,1454,1438,1442,1093,1425,766]],
+  ['toy','kam',[1425,766,1427,508,1454,234,1481,-75]],
+  ['kam','jbt',[1481,-75,1461,-196,1333,-259,1194,-222,988,-229,605,-87,117,102]]
+];
+const ringBuilt=()=>RING.filter(([a,b])=>trackBetween(a,b)).length;
 
 const TUNNEL_PAIRS=new Set(['maj-nat','nat-sto','sto-jbt','nat-jbt','sto-toy','jbt-toy']);
 const pairKey=(a,b)=>a<b?a+'-'+b:b+'-'+a;
@@ -263,11 +279,23 @@ const rankOf=nw=>(RANKS.find(r=>nw>=r[0])||RANKS[RANKS.length-1])[1];
 // Period-authentic map eras are shared via self.OSLO_ERAS
 const curEraIdx=()=>G.eraPin>=0?G.eraPin:eraForYear(G.year);
 const curEra=()=>ERAS[curEraIdx()];
+// Real old maps laid on the ground of their era, the lowest first: x0, y1 is the north-west corner, w the width in metres. The city is placed by the streets that are still there, the land around it by lakes, shores and hills.
+// Fetched the first time they are needed; a phone, with less memory, gets half the size
+const SMALL=matchMedia('(pointer:coarse)').matches?'s':'';
+const OLD={0:[{f:'map1908',x0:-7000,y1:8700,w:15296.4},{f:'map1898',x0:-3865.6,y1:4236.8,w:6678.4}]};
+const oldOn=()=>store().old!==false;
+// the old maps of an era that have come, or null
+function oldMaps(ei){const L=OLD[ei];if(!L||!oldOn())return null;
+  for(const o of L)if(!o.im){o.im=new Image();o.im.onload=()=>{o.ok=true;o.m=o.w/o.im.width;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.drawImage(o.im,0,0,64,64);o.in=x.getImageData(0,0,64,64).data;if(active()&&G.cv)drawMap()};o.im.onerror=()=>console.warn('old map',o.f);o.im.src='data/'+o.f+SMALL+'.webp'}
+  const R=L.filter(o=>o.ok);return R.length?R:null}
+// is x,y on an old map? There the small names of today are left out, for it has its own
+const onOld=(L,x,y)=>L.some(o=>{const i=Math.floor((x-o.x0)/o.w*64),j=Math.floor((o.y1-y)/o.im.height/o.m*64);return i>=0&&j>=0&&i<64&&j<64&&o.in[(j*64+i)*4+3]>99});
 
 // Historic station names evolving with Oslo's real timeline
 const HIST_NAMES={
   jbt:y=>y>=1980?'Oslo S':y>=1925?'Jernbanetorget':'Østbanen',
   akb:y=>y>=1986?'Aker brygge':'Vestbanen',
+  cbp:y=>y>=1925?'Carl Berners plass':'Rodeløkken',
   bes:y=>y>=1915?'Besserud':'Holmenkollen',
   hko:y=>y>=1915?'Holmenkollen':'Tryvandsveien',
   sto:y=>y>=1987?'Stortinget':'Wessels plass',
@@ -341,6 +369,8 @@ const GOALS=[
    done:()=>!!G.eventsSeen.frogner,prog:()=>findPath('maj','frs')?1:stById('hko')?.owned?0.7:stById('bes')?.owned?0.45:0},
   {id:'tunnel',title:'Underground tunnel (1928)',desc:'Build Majorstuen → Nationaltheatret',reward:'+18 shares',
    done:()=>!!G.eventsSeen.tunnel,prog:()=>trackBetween('maj','nat')?1:0},
+  {id:'ringbane',title:'The ring railway (c. 1884)',desc:'Build the old plan: Skarpsno, Majorstuen, Adamstuen, Sagene, Rodeløkken (Carl Berners plass), Tøyen, Kampen and Østbanen (Jernbanetorget)',reward:'+kr 150 000',
+   done:()=>!!G.eventsSeen.ringbane,prog:()=>ringBuilt()/RING.length},
   {id:'eastwest',title:'East meets West',desc:'Connect Majorstuen with Tøyen or Oslo S',reward:'+kr 100 000',
    done:()=>!!G.eventsSeen.eastwest,prog:()=>(findPath('maj','toy')||findPath('maj','jbt'))?1:stById('nat')?.owned?0.5:0},
   {id:'st12',title:'City network',desc:'Connect 12 stations across Oslo',reward:'+kr 150 000',
@@ -428,9 +458,9 @@ function initGame(startYear=1896,diff='normal',silent=false){
     G.trains.push(mkTrain(sp,['maj','jbt']));
     G.hist=[{y:startYear,stock:135,nw:netWorth(),rev:0,profit:0}]}
   if(!silent){
-    if(startYear===1896)showNews('17 February 1896','A/S Holmenkolbanen founded!','Halvor Emil Heyerdahl and Albert Fenger-Krog have founded the company! Build your first electric suburban line from Majorstuen up to Slemdal and Holmenkollen (Besserud).');
-    else if(startYear===1925)showNews('1 January 1925','Welcome to Oslo!','Holmenkollbanen already runs to Holmenkollen. Next up: Frognerseteren (468 m a.s.l.) and the underground tunnel to Nationaltheatret!');
-    else showNews('1960 · The T-bane era','The city grows eastwards!','Majorstuen is linked to the center. Build the whole T-bane network to Groruddalen, Ryen, Bergkrystallen and Sognsvann!')}}
+    if(startYear===1896)showNews('17 February 1896','A/S Holmenkolbanen founded!','Halvor Emil Heyerdahl and Albert Fenger-Krog have founded the company! Build your first electric suburban line from Majorstuen up to Slemdal and Holmenkollen (Besserud).','1896');
+    else if(startYear===1925)showNews('1 January 1925','Welcome to Oslo!','Holmenkollbanen already runs to Holmenkollen. Next up: Frognerseteren (468 m a.s.l.) and the underground tunnel to Nationaltheatret!','1925');
+    else showNews('1960 · The T-bane era','The city grows eastwards!','Majorstuen is linked to the center. Build the whole T-bane network to Groruddalen, Ryen, Bergkrystallen and Sognsvann!','1960')}}
 
 function seedLink(aid,bid){
   const a=stById(aid),b=stById(bid);if(!a||!b||trackBetween(aid,bid))return;
@@ -588,14 +618,26 @@ function popup(x,y,text,col){
 
 // Old photos in the paper: file, what it shows, and who must be named. THIRD_PARTY.md has the sources and licences
 const PHOTOS={
-  1898:{f:'old1898.webp',w:960,h:743,t:'The line at Frøen, 1898–1910.',by:'Marthinius Skøien / Nasjonalbiblioteket'},
+  1884:{f:'plan1884.webp',w:960,h:726,t:'The plan for a ring railway, about 1884.',from:'Supplement to Dagbladet / Nasjonalbiblioteket'},
+  1896:{f:'old1896.webp',w:800,h:600,t:'Horse trams in Karl Johans gate, about 1898.',from:'Oslo Museum'},
+  1898:{f:'old1898.webp',w:960,h:658,t:'Slemdal station in the first years of the line.',from:'Wikimedia Commons, CC BY-SA 4.0'},
+  1912:{f:'old1912.webp',w:708,h:511,t:'Tram crews at the Majorstuen depot, about 1912.',from:'Oslo byarkiv'},
+  1916:{f:'old1916.webp',w:960,h:601,t:'Skogen station on the Tryvann line, about 1916.',from:'Nasjonalbiblioteket'},
+  1917:{f:'old1917.webp',w:960,h:666,t:'The Ekeberg line at Stortorvet, 1917.',by:'Narve Skarpmoen / Nasjonalbiblioteket'},
+  1925:{f:'old1925.webp',w:960,h:540,t:'A Bergen train at Østbanen in Oslo, about 1927.',by:'Anders Beer Wilse'},
+  1926:{f:'old1926.webp',w:643,h:471,t:'Digging the station at Nationaltheatret, 25 August 1926.',from:'Oslo byarkiv, CC BY-SA 3.0'},
+  1928:{f:'old1928.webp',w:861,h:532,t:'Valkyrie plass, a station on the new underground.',by:'Mittet & Co. / Nasjonalbiblioteket'},
+  1933:{f:'old1933.webp',w:698,h:305,t:'The pit at Valkyrie plass, about 1925.',from:'Wikimedia Commons'},
   1937:{f:'old1937.webp',w:708,h:441,t:'Goldfish no. 158 at Sagene, 1937.',by:'Anders Beer Wilse / Oslo byarkiv'},
   1952:{f:'old1952.webp',w:682,h:960,t:'Holmenkollen during the Olympics, 1952.',by:'Robert Charles Wilse / Oslo Museum, CC BY-SA 4.0'},
-  1966:{f:'old1966.webp',w:708,h:452,t:'Opening day at Jernbanetorget, 22 May 1966.',by:'P. A. Røstad-Foto / Oslo byarkiv, CC BY-SA 3.0'}};
-// written in English, and translated when shown
-function showNews(date,title,body,photo){
+  1960:{f:'old1960.webp',w:676,h:469,t:'Building the Grorud line at Veitvet, May 1960.',by:'Erik Næss / Oslo byarkiv, CC BY-SA 3.0'},
+  1966:{f:'old1966.webp',w:708,h:452,t:'Opening day at Jernbanetorget, 22 May 1966.',by:'P. A. Røstad-Foto / Oslo byarkiv, CC BY-SA 3.0'},
+  1977:{f:'old1977.webp',w:800,h:651,t:'Sentrum station, 3 October 1977.',by:'Leif Ørnelund / Oslo Museum, CC BY-SA 3.0'},
+  2006:{f:'old2006.webp',w:708,h:531,t:'MX3000 at Blindern, 18 November 2007.',by:'Hans Petter Lyshaug / Oslo byarkiv, CC BY-SA 3.0'}};
+// written in English, and translated when shown. act: one more button, [text, what it does]
+function showNews(date,title,body,photo,act){
   G.prevSpeed=G.speed||1;G.speed=0;
-  G.news={date,title,body,photo:PHOTOS[photo]};
+  G.news={date,title,body,photo:PHOTOS[photo],act};
   self.Sound?.bell?.();
   renderModal()}
 
@@ -610,15 +652,15 @@ function checkMilestones(){
   if(!G.eventsSeen.frogner&&findPath('maj','frs')){
     G.eventsSeen.frogner=true;G.cash+=50000;G.revYr+=50000;G.yrLog.bonus+=50000;
     self.Sound?.fanfare?.();
-    showNews('16 May 1916','Frognerseteren reached!','The line climbs all the way to 469 m a.s.l.! Skiers and timber bring a bonus of +kr 50 000.')}
+    showNews('16 May 1916','Frognerseteren reached!','The line climbs all the way to 469 m a.s.l.! Skiers and timber bring a bonus of +kr 50 000.','1916')}
   if(!G.eventsSeen.tunnel&&has('maj','nat')){
     G.eventsSeen.tunnel=true;G.stock+=18;
     self.Sound?.fanfare?.();
-    showNews('28 June 1928','The first underground in the Nordics!','The tunnel between Majorstuen and Nationaltheatret is open! The collapse at Valkyrie plass made it costly, but passenger numbers are soaring.')}
+    showNews('28 June 1928','The first underground in the Nordics!','The tunnel between Majorstuen and Nationaltheatret is open! The collapse at Valkyrie plass made it costly, but passenger numbers are soaring.','1928')}
   if(!G.eventsSeen.eastwest&&(findPath('maj','toy')||findPath('maj','jbt'))){
     G.eventsSeen.eastwest=true;G.cash+=100000;G.revYr+=100000;G.yrLog.bonus+=100000;
     self.Sound?.fanfare?.();
-    showNews('The T-bane is joined up!','East meets west through the center!','A historic breakthrough for Oslo: +kr 100 000 in state investment support!')}
+    showNews('The T-bane is joined up!','East meets west through the center!','A historic breakthrough for Oslo: +kr 100 000 in state investment support!','1977')}
   if(!G.eventsSeen.st12&&ownedCnt>=12){
     G.eventsSeen.st12=true;G.cash+=150000;G.revYr+=150000;G.yrLog.bonus+=150000;
     self.Sound?.fanfare?.();
@@ -626,7 +668,23 @@ function checkMilestones(){
   if(!G.eventsSeen.st20&&ownedCnt>=20){
     G.eventsSeen.st20=true;G.cash+=250000;G.revYr+=250000;G.yrLog.bonus+=250000;
     self.Sound?.fanfare?.();
-    showNews('Greater Oslo united!','20 stations in service!','You have built one of the densest suburban networks in Europe! +kr 250 000 in jubilee grants.')}}
+    showNews('Greater Oslo united!','20 stations in service!','You have built one of the densest suburban networks in Europe! +kr 250 000 in jubilee grants.')}
+  if(!G.eventsSeen.ringbane&&ringBuilt()===RING.length){
+    G.eventsSeen.ringbane=true;G.cash+=150000;G.revYr+=150000;G.yrLog.bonus+=150000;
+    self.Sound?.fanfare?.();
+    showNews('The ring is complete!','Around the city by train','The old plan from about 1884 has become a railway at last, from Skarpsno to Østbanen! The city pays +kr 150 000.','1884')}}
+
+// the old plan as a dashed line on the oldest map: only the links that are not built yet
+const planOn=()=>!!store().plan&&curEraIdx()===0&&!G.eventsSeen.ringbane;
+function showPlan(on){store().plan=on;keep();if(on&&curEraIdx()===0){
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[,,p]of RING)for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1])}
+    G.zoom=clamp(Math.min(G.cv.W/(x1-x0+900),G.cv.H/(y1-y0+1500)),0.032,ZMAX);G.panX=(x0+x1)/2;G.panY=(y0+y1)/2}
+  drawMap()}
+function drawPlan(ctx){
+  ctx.save();ctx.lineJoin=ctx.lineCap='round';
+  for(const[col,w,dash]of[['rgba(250,240,214,.92)',7,[]],['#8e1b3a',3.4,[9,7]]]){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(dash);
+    for(const[a,b,p]of RING){if(trackBetween(a,b))continue;ctx.beginPath();for(let i=0;i<p.length;i+=2)ctx.lineTo(...w2s(p[i],p[i+1]));ctx.stroke()}}
+  ctx.restore()}
 
 function stepRivals(){
   for(const r of G.rivals){
@@ -678,37 +736,40 @@ function monthlyTick(){
     // Historic timeline events
     if(G.year===1912&&!G.eventsSeen.y1912){
       G.eventsSeen.y1912=true;
-      showNews('1912 · Competition','A/S Akersbanene starts up!','A new rival heads for Smestad, Røa and Sognsvann. You can buy shares in both Akersbanene and Sporveisselskabet in Stock & Bank!')}
+      showNews('1912 · Competition','A/S Akersbanene starts up!','A new rival heads for Smestad, Røa and Sognsvann. You can buy shares in both Akersbanene and Sporveisselskabet in Stock & Bank!','1912')}
     if(G.year===1917&&!G.eventsSeen.y1917){
       G.eventsSeen.y1917=true;
-      showNews('1917 · Southeast','A/S Ekebergbanen opens!','A third rival builds a tram line up to Ekebergåsen. Keep an eye on the stock market!')}
+      showNews('1917 · Southeast','A/S Ekebergbanen opens!','A third rival builds a tram line up to Ekebergåsen. Keep an eye on the stock market!','1917')}
     if(G.year===1925&&!G.eventsSeen.y1925){
       G.eventsSeen.y1925=true;
-      showNews('1 January 1925 · New name!','Kristiania becomes Oslo!','The capital takes back its old name! The map changes to the new city map of Oslo, and Østbanen becomes Jernbanetorget.')}
+      showNews('1 January 1925 · New name!','Kristiania becomes Oslo!','The capital takes back its old name! The map changes to the new city map of Oslo, and Østbanen becomes Jernbanetorget.','1925')}
+    if(G.year===1897&&G.startYear===1896&&!G.eventsSeen.y1897&&!G.eventsSeen.ringbane){
+      G.eventsSeen.y1897=true;
+      showNews('January 1897','The forgotten ring railway','About 1884 a railway around the whole city was proposed, from Skarpsno by Majorstuen, Sagene and Kampen to Østbanen. Build all seven links, and the city pays +kr 150 000.','1884',['Show the plan on the map',()=>showPlan(true)])}
     if(G.year===1928&&!G.eventsSeen.y1928&&!G.eventsSeen.tunnel){
       G.eventsSeen.y1928=true;
-      showNews('1928 · New era','Time to go underground!','Can you build the underground tunnel Majorstuen → Nationaltheatret?')}
+      showNews('1928 · New era','Time to go underground!','Can you build the underground tunnel Majorstuen → Nationaltheatret?','1926')}
     if(G.year===1937&&!G.eventsSeen.y1937){
       G.eventsSeen.y1937=true;
       showNews('1937 · New tram','Gullfisken, the Goldfish tram, is here!','New modern cars are ready to buy.','1937')}
     if(G.year===1933&&!G.eventsSeen.y1933&&G.debt>0){
       G.eventsSeen.y1933=true;
-      showNews('1933 · Supreme Court','Damages after the tunnel works','Damage to buildings at Valkyrie plass is expensive — keep your debt down or issue a bond in Stock & Bank!')}
+      showNews('1933 · Supreme Court','Damages after the tunnel works','Damage to buildings at Valkyrie plass is expensive — keep your debt down or issue a bond in Stock & Bank!','1933')}
     if(G.year===1952&&!G.eventsSeen.y1952){
       G.eventsSeen.y1952=true;
       showNews('February 1952 · Winter Olympics!','Olympics in Oslo — Holmenkollen is roaring!','Thousands flock to the hill! Passenger income to Besserud, Holmenkollen and Frognerseteren is doubled all year, and the HøKa tram is ready!','1952')}
     if(G.year===1960&&!G.eventsSeen.y1960){
       G.eventsSeen.y1960=true;
-      showNews('1960 · New map era','The city grows eastwards!','The map changes to the city plan of the 1960s. New suburbs grow up around Helsfyr, Ryen and Lambertseter!')}
+      showNews('1960 · New map era','The city grows eastwards!','The map changes to the city plan of the 1960s. New suburbs grow up around Helsfyr, Ryen and Lambertseter!','1960')}
     if(G.year===1966&&!G.eventsSeen.y1966){
       G.eventsSeen.y1966=true;
       showNews('1966 · The T-bane opens!','T1000 red T-bane available','New, fast T-bane trains are ready for the whole Oslo network — from Frognerseteren to Bergkrystallen!','1966')}
     if(G.year===2006&&!G.eventsSeen.y2006){
       G.eventsSeen.y2006=true;
-      showNews('2006 · Modernisation','MX3000 enters service','Modern high-capacity trains are now available. You have almost built the whole rail history of Oslo!')}
+      showNews('2006 · Modernisation','MX3000 enters service','Modern high-capacity trains are now available. You have almost built the whole rail history of Oslo!','2006')}
     if(G.year>=1995&&!G.eventsSeen.win&&G.tracks.length>=12){
       G.eventsSeen.win=true;saveBest();self.Sound?.fanfare?.();
-      showNews('1995 · Jubilee','East and west are one!','A/S Holmenkolbanen has made history! Keep building, or press Summary to finish and see your rank.')}
+      showNews('1995 · Jubilee','East and west are one!','A/S Holmenkolbanen has made history! Keep building, or press Summary to finish and see your rank.','1977')}
     // Debt warning / bankruptcy protection
     if(G.cash<-250000&&!G.warnDebt){
       G.warnDebt=true;
@@ -841,7 +902,8 @@ function drawMap(){
   const effYear=G.eraPin>=0?[1896,1935,1975,2010][G.eraPin]:G.year;
   const LBL_OFF={sto:[-4,-24],nat:[-36,-2],akb:[-22,16],jbt:[24,14],fro:[24,-2],hko:[-34,-28],bes:[18,-2],sch:[30,-2]};
   // 1. The city map: the ground in the colours of the era, or the streets of today, with hills and names. Names keep clear of the stations
-  OE.drawGround(ctx,G,world,ei,{today:ei===3,key:effYear+','+G.stations.length+self.OSLO_LANG?.lang,paint:(c,X,Y,s)=>{
+  const old=oldMaps(ei);
+  OE.drawGround(ctx,G,world,ei,{today:ei===3,key:effYear+','+G.stations.length+self.OSLO_LANG?.lang+(old?old.map(o=>o.f):''),paint:(c,X,Y,s)=>{
     if(ei<3){
       // expanding historical urban districts
       for(const[n0,n1,bx,by,br,fe]of URBAN_BLOBS){
@@ -856,7 +918,8 @@ function drawMap(){
       for(const t of OE.getTrees(world)){
         if(ei>t.e+1)continue;
         const sx=X(t.x),sy=Y(t.y);
-        if(sx>-12&&sy>-12&&sx<W+12&&sy<H+12)drawPine(c,sx,sy,sz*t.s,E.treeCol)}}
+        if(sx>-12&&sy>-12&&sx<W+12&&sy<H+12)drawPine(c,sx,sy,sz*t.s,E.treeCol)}
+      if(old)for(const o of old)c.drawImage(o.im,X(o.x0),Y(o.y1),o.w*s,o.im.height*o.m*s)}
     // surveying grid
     c.strokeStyle=E.grid;c.lineWidth=1;c.beginPath();
     for(let gx=-7000;gx<=12000;gx+=1000){c.moveTo(X(gx),0);c.lineTo(X(gx),H)}
@@ -866,8 +929,9 @@ function drawMap(){
     for(const q of G.stations){const x=X(q.x),y=Y(q.y),[ox,oy]=LBL_OFF[q.id]||[0,0];c.font='700 12px '+E.font;const w=c.measureText(stName(q,effYear)).width+14;used.push([x-12,y-14,24,28],[x+ox-w/2,y+oy+10,w,24])}
     const big=(n,x,y,z,col)=>{c.font=`italic 700 ${z}px ${E.font}`;c.textAlign='center';c.textBaseline='middle';const w=c.measureText(n).width;c.fillStyle=col;c.fillText(n,X(x),Y(y));used.push([X(x)-w/2,Y(y)-z*.7,w,z*1.4])};
     big(ei===0?'KRISTIANIAFJORDEN':'OSLOFJORDEN',-1850,-2500,16,ei===0?'rgba(232,220,192,.85)':'rgba(255,255,255,.88)');
-    const not=new Set(G.stations.map(q=>stName(q,effYear)));Cm.areas(c,X,Y,s,W,H,used,true,used,ei<3&&E,not);Cm.areas(c,X,Y,s,W,H,used,false,null,ei<3&&E,not);
+    const own=new Set(G.stations.map(q=>stName(q,effYear))),not=old?{has:(n,p)=>own.has(n)||p.o>.6&&onOld(old,p.x,p.y)}:own;Cm.areas(c,X,Y,s,W,H,used,true,used,ei<3&&E,not);Cm.areas(c,X,Y,s,W,H,used,false,null,ei<3&&E,not);
     if(ei===3)Cm.names(c,X,Y,s,W,H,used)}});
+  if(planOn())drawPlan(ctx);
   // 7. Rival tracks
   for(const r of G.rivals)if(r.active){
     ctx.strokeStyle=r.col;ctx.globalAlpha=.55;ctx.lineWidth=3.2;ctx.setLineDash([7,6]);
@@ -1032,6 +1096,8 @@ function ensureUI(){
   for(const[lbl,fn,tt]of[['+',()=>{G.zoom=clamp(G.zoom*1.28,0.032,ZMAX)},tr('Zoom in')],['−',()=>{G.zoom=clamp(G.zoom/1.28,0.032,ZMAX)},tr('Zoom out')],['⌖',fitView,tr('Center map')]]){
     const b=el('button','sec',lbl);b.type='button';b.title=tt;b.style.cssText='padding:0;font-size:17px;background:rgba(36,28,18,.88);border-color:#c9a24b';
     b.onclick=fn;zc.append(b)}
+  const om=el('button','sec','1898');om.id='tycOld';om.type='button';om.title=tr('Real maps from 1884–1908');om.style.cssText='padding:0;font-size:12px;border-color:#c9a24b';
+  om.onclick=()=>{store().old=!oldOn();keep();renderHud();drawMap()};zc.append(om);
   const cart=el('button','');cart.id='tycCartouche';cart.type='button';
   cart.title=tr('Click to see other map eras (Auto / 1896 / 1925 / 1960 / 1995)');
   cart.style.cssText='position:absolute;left:16px;top:16px;text-align:left;padding:7px 12px;border-radius:4px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);line-height:1.2;z-index:3';
@@ -1113,6 +1179,7 @@ function renderHud(){
     const on=+b.dataset.spd===G.speed;b.style.background=on?'#ffd23c':'';b.style.color=on?'#16181c':''}
   for(const[id,k]of[['tycTTrack','track'],['tycTDbl','double'],['tycTInfo','info']]){
     const b=$(id);if(b){const on=G.tool===k;b.style.background=on?'#ffd23c':'';b.style.color=on?'#16181c':''}}
+  const om=$('tycOld');if(om){const on=oldOn();om.style.display=OLD[curEraIdx()]?'':'none';om.setAttribute('aria-pressed',on);om.style.background=on?'#ffd23c':'rgba(36,28,18,.88)';om.style.color=on?'#16181c':''}
   const ct=$('tycCartouche');if(ct){
     const E=curEra(),pin=G.eraPin>=0?' ('+tr('preview')+')':'';
     ct.style.background=E.lblBg;ct.style.color=E.lblFg;ct.style.border=`2px solid ${E.lblBd}`;ct.style.fontFamily=E.font;
@@ -1161,10 +1228,12 @@ function renderModal(){
       const f=el('figure',''),i=el('img',''),c=el('figcaption','');f.style.cssText='margin:0 0 8px';
       i.src='data/'+ph.f;i.alt=tr(ph.t);i.width=ph.w;i.height=ph.h;i.onerror=()=>f.remove();
       i.style.cssText='display:block;width:100%;height:auto;max-height:clamp(110px,calc(100dvh - 440px),42vh);object-fit:contain;background:#211a11';
-      c.style.cssText='font-size:11px;opacity:.8;margin-top:3px';c.textContent=tr(ph.t)+' '+tr('Photo by')+' '+ph.by;
+      c.style.cssText='font-size:11px;opacity:.8;margin-top:3px';c.textContent=tr(ph.t)+' '+(ph.from?tr('Source:')+' '+tr(ph.from):tr('Photo by')+' '+ph.by);
       f.append(i,c);m.append(f)}
     m.append(el('p','',tr(G.news.body)));
-    const ok=el('button','pri',tr('OK'));ok.style.cssText='margin-top:12px;width:100%';ok.onclick=closeModal;m.append(ok);return}
+    const ok=el('button','pri',tr('OK'));ok.style.cssText='margin-top:12px;width:100%';ok.onclick=closeModal;m.append(ok);
+    if(G.news.act){const[t,fn]=G.news.act,b=el('button','sec',tr(t));b.style.cssText='margin-top:7px;width:100%;color:#211a11;border-color:#5a4222;background:transparent';b.onclick=()=>{closeModal();fn()};m.append(b)}
+    return}
   if(!G.modal){m.style.display='none';return}
   m.style.display='block';
   const hdr=(title)=>{const h=el('div','');h.style.cssText='display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #5a4222;padding-bottom:6px;margin-bottom:10px';const t=el('h3','',title);t.style.margin='0';const x=smBtn('✕',closeModal);h.append(t,x);m.append(h)};
@@ -1305,6 +1374,7 @@ function renderModal(){
       const ok=g.done(),pr=Math.round(clamp(g.prog(),0,1)*100);
       const row=el('div','');row.style.cssText='padding:7px 0;border-bottom:1px solid rgba(90,66,34,.22)';
       row.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><b>${ok?'✅ ':'○ '}${tr(g.title)}</b><small style="color:#1b7a46;font-weight:700">${tr(g.reward)}</small></div><small style="opacity:.82">${tr(g.desc)}</small><div style="height:5px;background:rgba(90,66,34,.18);border-radius:3px;margin-top:4px;overflow:hidden"><div style="height:100%;width:${ok?100:pr}%;background:${ok?'#1b7a46':'#c9a24b'}"></div></div>`;
+      if(g.id==='ringbane'&&!ok&&curEraIdx()===0){const on=!!store().plan,b=smBtn(tr(on?'Hide the plan':'Show the plan on the map'),()=>{showPlan(!on);if(on)renderModal();else closeModal()});b.style.marginTop='6px';row.append(b)}
       m.append(row)}}
 
   else if(G.modal?.station){

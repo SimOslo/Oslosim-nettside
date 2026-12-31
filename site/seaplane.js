@@ -9,7 +9,7 @@ const PHONE=matchMedia('(pointer:coarse)').matches;
 // Verified real-water / pier coordinates in Oslo Simulator space (metres east/north of 59.91 N, 10.75 E)
 const PIER={x:-6538,y:-1725},DOCK={x:-6506,y:-1710,a:-.06};
 const CRATES_1=[[-5550,-1650],[-4850,-1850],[-4100,-2150]];
-const BAY={x:-1520,y:-3680,r:125};
+const BAY={x:-1310,y:-2960,r:125}; // the mouth of the bay on the east side of Gressholmen
 const BOATS_2=[{x:-1280,y:-520,a:-.25,v:5.2},{x:-1020,y:-900,a:2.65,v:4.6}];
 const STAGES=[
   {n:'Stage 1: Takeoff in the Mist',sub:'Sjøflyhavna, Fornebu → Bygdøy',goal:'Collect the 3 gold crates & clear 2 scouts',s:[DOCK.x,DOCK.y],a:DOCK.a,z:.2,takeoff:true,
@@ -17,9 +17,9 @@ const STAGES=[
   {n:'Stage 2: Battle over Pipervika',sub:'Bygdøynes → Pipervika → Akershus',goal:'Down 5 enemy fighters & dodge flak fire',s:[-2400,-1050],a:.42,z:42,takeoff:false,
     route:[[-3450,-1950],[-2400,-1050],[-1280,-520],[-980,-1020],[-1680,-1750]]},
   {n:'Stage 3: Escape to Gressholmen',sub:'Akershus → Hovedøya → Gressholmen',goal:'Defeat the Ace & land in Gressholmen bay',s:[-1680,-1750],a:-1.48,z:48,takeoff:false,
-    route:[[-1680,-1750],[-1860,-2450],[-1920,-3150],[-1520,-3680]]}
+    route:[[-1680,-1750],[-1520,-2100],[-1290,-2550],[-1310,-2960]]}
 ];
-const FULL_ROUTE=[[-6506,-1710],[-5550,-1650],[-4850,-1850],[-4100,-2150],[-3150,-1620],[-2400,-1050],[-1280,-520],[-980,-1020],[-1680,-1750],[-1860,-2450],[-1920,-3150],[-1520,-3680]];
+const FULL_ROUTE=[[-6506,-1710],[-5550,-1650],[-4850,-1850],[-4100,-2150],[-3150,-1620],[-2400,-1050],[-1280,-520],[-980,-1020],[-1680,-1750],[-1520,-2100],[-1290,-2550],[-1310,-2960]];
 
 // Stylized Oslo fjord coastlines in world coordinates for the sepia briefing parchment map
 const COAST=[
@@ -27,6 +27,9 @@ const COAST=[
   [[-5900,350],[-5400,-180],[-4600,-350],[-4100,-800],[-3600,-1350],[-2900,-1450],[-2600,-850],[-2820,-550],[-3100,350],[-5900,350]],
   [[-2600,350],[-1750,80],[-1260,120],[-950,20],[-740,-380],[-640,-720],[-200,-620],[220,-800],[560,-1400],[800,-2600],[800,350],[-2600,350]],
   [[-1260,-1380],[-820,-1400],[-720,-1780],[-1050,-1940],[-1340,-1740],[-1260,-1380]],
+  [[-1880,-1800],[-1700,-2000],[-1650,-2350],[-1860,-2540],[-2150,-2380],[-2600,-2640],[-2620,-2320],[-2300,-2020],[-1880,-1800]],
+  [[-1320,-2650],[-1440,-2860],[-1460,-3030],[-1920,-3140],[-1960,-2960],[-1700,-2780],[-1320,-2650]],
+  [[-1480,-3120],[-1380,-3240],[-1640,-3420],[-1920,-3500],[-1950,-3180],[-1480,-3120]],
   [[-1900,-3900],[-1520,-3880],[-1240,-4080],[-1340,-4380],[-1820,-4320],[-1980,-4080],[-1900,-3900]]
 ];
 const PINS=[
@@ -34,7 +37,7 @@ const PINS=[
   {x:-3350,y:-1200,t:'Bygdøy'},
   {x:-770,y:-430,t:'Akershus'},
   {x:-1030,y:-1660,t:'Hovedøya'},
-  {x:-1520,y:-3680,t:'Gressholmen'}
+  {x:-1310,y:-2960,t:'Gressholmen'}
 ];
 
 const PLANE_COL=[.86,.72,.44],FIGHTER_COL=[.20,.23,.26],ACE_COL=[.36,.16,.12];
@@ -82,7 +85,8 @@ function ensureUI(){
 #spCard .spOver{margin:0;font:900 11px/1.2 Overpass,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#8c2a1e}
 #spCard p{margin:6px 0;font-size:14px;line-height:1.4}
 #spCard .spDim{font-size:12px;color:#533d24}
-#spCard canvas{display:block;width:100%;height:auto;max-height:240px;border:2px solid #5e3f1d;border-radius:6px;margin:8px 0;background:#e4cfa1}
+#spCard .spSrc{margin:-4px 0 6px;font-size:10.5px;color:#533d24;text-align:right}
+#spCard canvas{display:block;box-sizing:border-box;width:min(100%,max(180px,calc(115vh - 240px)));height:auto;margin-inline:auto!important;border:2px solid #5e3f1d;border-radius:6px;margin:8px 0;background:#e4cfa1}
 #spCard .spBtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #spCard button{min-height:42px;padding:7px 16px;border-radius:6px;font:900 14px Overpass,sans-serif;border:2px solid #5a3c19;background:#f5e9ce;color:#2a1d11;cursor:pointer}
 #spCard button.pri{background:#a6261d;border-color:#5a130e;color:#fff7e6}
@@ -110,9 +114,14 @@ function restoreSky(){
   hideOverlays();document.body.classList.remove('seaplane');
 }
 
+// The German army map of April 1940 (THIRD_PARTY.md): x0, y1 is its north-west corner, w and h the size in metres. Without the file the map is drawn as before
+const OLD40={f:'data/fornebu1940.webp',x0:-7200,y1:300,w:8320,h:4784,im:null};
+const old40=()=>{const o=OLD40;if(!o.im){o.im=new Image();o.im.onerror=()=>{o.bad=true;document.querySelector('#spCard .spSrc')?.remove();console.warn('old map',o.f)};o.im.src=o.f}return o.im.complete&&o.im.naturalWidth?o.im:null};
+
 // ---------- Indiana Jones sepia map drawing
 function drawMap(cv,progress){
-  const c=cv.getContext('2d'),W=cv.width,H=cv.height;
+  // drawn in units of about a point on the page, whatever the size of the card
+  const c=cv.getContext('2d'),u=clamp(cv.width/(cv.clientWidth||560),1.8,2.9),W=cv.width/u,H=cv.height/u,im=old40();c.setTransform(u,0,0,u,0,0);
   const g=c.createRadialGradient(W*.5,H*.48,40,W*.5,H*.5,W*.65);
   g.addColorStop(0,'#f2e4c2');g.addColorStop(.65,'#dfc693');g.addColorStop(1,'#bfa067');
   c.fillStyle=g;c.fillRect(0,0,W,H);
@@ -120,21 +129,24 @@ function drawMap(cv,progress){
   c.strokeStyle='rgba(88,60,30,.16)';c.lineWidth=1;
   for(let x=40;x<W;x+=56){c.beginPath();c.moveTo(x,0);c.lineTo(x,H);c.stroke()}
   for(let y=32;y<H;y+=48){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}
-  // World -> canvas mapping covering Sjøflyhavna (-7000) to Akershus (+800), Gressholmen (-4500) to Frogner (+200)
-  const mx=x=>30+(x+7000)/7800*(W-60),my=y=>H-28-(y+4550)/4900*(H-56);
+  // World -> canvas, the same scale both ways: Sjøflyhavna to the west, Akershus to the east, Gressholmen to the south
+  const mx=x=>(x-OLD40.x0)/OLD40.w*W,my=y=>(OLD40.y1-y)/OLD40.h*H;
+  if(im){c.imageSmoothingQuality='high';c.drawImage(im,0,0,W,H);
+    const v=c.createRadialGradient(W/2,H/2,H*.45,W/2,H/2,W*.62);v.addColorStop(0,'rgba(120,84,40,0)');v.addColorStop(1,'rgba(92,58,22,.34)');c.fillStyle=v;c.fillRect(0,0,W,H)}
+  else{
   // Fjord tint wash
   c.fillStyle='rgba(86,120,130,.24)';c.fillRect(14,14,W-28,H-28);
   // Stylized landmasses in aged ink wash
   c.save();c.beginPath();c.rect(14,14,W-28,H-28);c.clip();
   c.fillStyle='rgba(176,146,96,.62)';c.strokeStyle='#634420';c.lineWidth=1.8;
   for(const poly of COAST){c.beginPath();poly.forEach(([x,y],i)=>i?c.lineTo(mx(x),my(y)):c.moveTo(mx(x),my(y)));if(poly[0][0]===poly[poly.length-1][0]&&poly[0][1]===poly[poly.length-1][1])c.fill();c.stroke()}
-  c.restore();
+  c.restore()}
   // Route progress (animated red dashed line!)
   const pts=FULL_ROUTE.map(([x,y])=>[mx(x),my(y)]),lens=[0];let tot=0;
   for(let i=1;i<pts.length;i++){tot+=hyp(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);lens.push(tot)}
   const cut=clamp(progress,0,1)*tot;
   // Faint planned route
-  c.save();c.strokeStyle='rgba(120,30,22,.28)';c.lineWidth=2.5;c.setLineDash([5,6]);c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();c.restore();
+  c.save();c.strokeStyle=im?'rgba(150,24,18,.72)':'rgba(120,30,22,.28)';c.lineWidth=2.5;c.setLineDash([5,6]);c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();c.restore();
   // Active bright crimson dashed line
   let px=pts[0][0],py=pts[0][1],pa=0;
   if(cut>0){
@@ -150,7 +162,8 @@ function drawMap(cv,progress){
   for(const p of PINS){
     const x=mx(p.x),y=my(p.y);
     c.fillStyle='#b81d18';c.strokeStyle='#f7e8c4';c.lineWidth=2;c.beginPath();c.arc(x,y,5,0,7);c.fill();c.stroke();
-    c.fillStyle='#2a1d11';c.fillText(tr(p.t),x+(p.x<-5000?8:-32),y+(p.y<-3000?-14:13));
+    const t=tr(p.t),tw=c.measureText(t).width,tx=clamp(p.x<-5000?x+9:x-tw/2,12,W-tw-12),ty=y+(p.y<-3000?16:p.x<-5000?0:14);
+    c.lineWidth=3.6;c.lineJoin='round';c.strokeStyle='rgba(247,232,196,.94)';c.strokeText(t,tx,ty);c.fillStyle='#2a1d11';c.fillText(t,tx,ty);
   }
   // Tiny plane silhouette at route tip
   c.save();c.translate(px,py);c.rotate(pa);c.fillStyle='#8c1410';c.strokeStyle='#fff4d6';c.lineWidth=1.2;
@@ -187,7 +200,7 @@ function showBrief(isTrans=false){
   const stg=STAGES[G.stage],rec=store();
   c.append(el('p','spOver',tr(isTrans?'Next stage · Oslofjorden 1940':'Sjøflyhavna, Fornebu · 9 April 1940')));
   c.append(el('h2','',tr(isTrans?stg.n:'Fornebu 1940')));
-  const cv=el('canvas');cv.width=560;cv.height=240;cv.id='spMapCv';c.append(cv);
+  const cv=el('canvas');cv.width=1120;cv.height=644;cv.id='spMapCv';c.append(cv);if(!OLD40.bad)c.append(el('p','spSrc',tr('German army map, special edition April 1940')+' · Nasjonalbiblioteket'));
   if(isTrans){
     c.append(el('p','',tr(stg.sub)+' — '+tr(stg.goal)));
     const btns=el('div','spBtns'),go=el('button','pri',tr('Continue'));

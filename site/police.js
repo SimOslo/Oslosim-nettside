@@ -5,7 +5,7 @@ const{O,S,el,card,fmt,km,Net,mem,keep,tag,panel,enter,toMenu}=X,{st,city,pl,bus,
 const K=Rounds.KIND.po,{SHIFT,CALLS}=Rounds,COL=['#4da3ff','#ffd23c','#94d8ff'],SEV=['Priority','Urgent','Routine'],BASE=K.base,ESCORT=K.right,DOOR=K.door,GATE=K.gate,STATIONS=K.at;
 const G={t:0,pts:0,calls:[],suspect:null,done:[],body:100,on:false,gen:0,warn:0,open:true,cd:0,load:0,why:'',late:0};
 let D=null,ST=null,J=null,R=null,tk=null,hitT=-9,hitD=0,rowT=0;
-const snapSt=()=>{if(ST)return;ST=STATIONS.map(s=>{const n=city.near(s.x,s.y,140,e=>e.k<=6&&!(e.f&68));if(!n)return{...s};const q=city.at(n.e,n.s);return{...s,x:Math.round(q.x),y:Math.round(q.y)}})};
+const snapSt=()=>{if(ST)return;ST=STATIONS.map(s=>{const n=city.near(s.x,s.y,30,e=>e.k<=6&&!(e.f&68));if(!n)return{...s};const q=city.at(n.e,n.s);return{...s,x:Math.round(q.x),y:Math.round(q.y)}})};
 const get=()=>D?Promise.resolve():fetch(self.osloUrl?self.osloUrl('data/ambulance.json'):'data/ambulance.json').then(r=>{if(!r.ok)throw new Error('police '+r.status);return r.json()}).then(j=>{J=j;D=Rounds.places(j).A});
 const hyp=Math.hypot,dist=(a,b)=>hyp(a.x-b.x,a.y-b.y),addr=p=>p.st+' '+p.nr,active=()=>/^(pbrief|pcount|police|pdone)$/.test(S.mode),speed=()=>hyp(pl.vx,pl.vy),pts=n=>Math.round(n).toLocaleString('en-US')+(Math.round(n)===1?' point':' points');
 const nearest=p=>(ST||STATIONS).reduce((a,s)=>dist(s,p)<dist(a,p)?s:a),clock=t=>t>0?fmt(t,0)==='–'?'0:00':fmt(t,0):'0:00';
@@ -78,7 +78,7 @@ function tick(dt,real){
       if(G.suspect){const c=G.suspect;R.finish(c,e,pl.x,pl.y,at);if(c.late)G.late++;G.pts=R.pts;G.suspect=null;
         self.Sound?.safe?.();say('Suspect booked at '+at.n+'! +'+pts(c.got),3000);
         while(G.calls.length<2)call()}
-      else if(at.escort){R.take(at,e,pl.x,pl.y);G.suspect=at;self.Sound?.whistle?.();say('Suspect in custody! Escort to a police station (P)',3200)}
+      else if(at.escort){R.take(at,e,pl.x,pl.y);G.suspect=at;G.gen=2;self.Sound?.whistle?.();say('Suspect in custody! Escort to a police station (P)',3200)}
       else{R.finish(at,e,pl.x,pl.y);if(at.late)G.late++;G.pts=R.pts;
         self.Sound?.safe?.();say('Call resolved! +'+pts(at.got),2800);
         while(G.calls.length<2)call()}}}
@@ -112,4 +112,4 @@ function hud(){const on=shown();if(!self.OSLO_RACE?.Fi?.active()&&!self.OSLO_RAC
   $('rh').style.display='';$('rhLeg').textContent=(n===1?'1 call handled':n+' calls handled')+(G.suspect?' · suspect aboard':'');$('rhT').textContent=clock(G.t);$('rhS').textContent=pts(G.pts)+' · patrol car '+Math.ceil(G.body)+' %';return true}
 function key(k){if(S.mode!=='police')return false;if(k==='KeyO'){flip();return true}return false}
 if($('bPolice'))$('bPolice').onclick=e=>{e.currentTarget.blur();brief()};
-return{G,active,brief,start,tick,frame,mini,map,view,hud,key,end,hint,call,worth,flip,stop(){clearTimeout(cdT);cdT=0;$('count').style.opacity=0;G.on=false;G.suspect=null;off();document.body.classList.remove('amb')},get ST(){return ST||STATIONS},get D(){return D}}}
+return{G,active,brief,start,tick,frame,mini,map,view,hud,key,end,hint,call,worth,flip,stop(){clearTimeout(cdT);cdT=0;$('count').style.opacity=0;G.on=false;G.suspect=null;off();document.body.classList.remove('amb');$('jobs').style.display=$('jstrip').style.display=$('bJobs').style.display='none'},get ST(){return ST||STATIONS},get D(){return D}}}

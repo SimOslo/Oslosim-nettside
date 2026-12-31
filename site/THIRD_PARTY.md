@@ -58,11 +58,38 @@ The body of the ski jumper is made from the MakeHuman base mesh (https://github.
 
 Terrain, trees, houses and land cover are made from elevation data and the topographic map of ©Kartverket, CC BY 4.0. They have been processed for the game.
 
+## Old map (`data/map1898.webp`, and `data/map1898s.webp` for phones)
+
+The ground of Kristiania Railways 1896 (`tycoon.js`): [Kart over Kristiania](https://urn.nb.no/URN:NBN:no-nb_digikart_21g096127), 1898, O. Fabricius / Kart- og Litograferingskontoret, from the National Library of Norway. Public domain. Turned to face north, fitted to the streets of today, made smaller, and cut so that the title, the small map and the key are left out.
+
+## Old maps around the city (`data/map1908.webp`, and `data/map1908s.webp` for phones)
+
+The land around it in the same game: Kristiania omegn 1:25 000, sheet [I](https://urn.nb.no/URN:NBN:no-nb_digikart_21g067498) (1884), [II](https://urn.nb.no/URN:NBN:no-nb_digikart_21g067485) (1908), [III](https://urn.nb.no/URN:NBN:no-nb_digikart_21g067488) (1907) and [IV](https://urn.nb.no/URN:NBN:no-nb_digikart_21g067492) (1908), Norges geografiske Opmaaling, from the National Library of Norway. Public domain. Joined, fitted to the lakes, shores and hills of the game, made smaller, a little lighter, and with the water in the colour of the game.
+
+## Plan for a ring railway (`data/plan1884.webp`)
+
+Shown in the newspaper of the same game, and the dashed line on its map is read off it: [En Ringbane om Christiania i Forbindelse med en event. Nordbane](https://urn.nb.no/URN:NBN:no-nb_digikart_24g032932), supplement to Dagbladet, about 1884, from the National Library of Norway. Public domain. Cut and made smaller.
+
+## Map of April 1940 (`data/fornebu1940.webp`)
+
+The map in the briefing of Fornebu 1940 (`seaplane.js`): [Oslo, Norwegen 1:100 000, sheet 5327, Sonderausgabe IV.1940](https://urn.nb.no/URN:NBN:no-nb_digikart_21g013715), Chef des Kriegskarten- und Vermessungswesens, from the National Library of Norway. Public domain. Cut, turned to the axes of the game, sharpened and a little warmer in colour.
+
 ## Old photos (`data/old*.webp`)
 
-Shown in the newspaper of Kristiania Railways 1896 (`tycoon.js`), with the photographer's name. Made smaller and saved as WebP, otherwise unchanged. The two under CC BY-SA keep that licence.
+Shown in the newspaper of Kristiania Railways 1896 (`tycoon.js`), with the photographer's name, or the source where the photographer is not known. Made smaller and saved as WebP. The mount or black edge is cut away on `old1916`, `old1917` and `old1928`; the others are otherwise unchanged. Those under CC BY-SA keep that licence. The number is the year in the game, not always the year of the photo.
 
-- `old1898.webp`: [Fra Holmenkolbanen. Solheim](https://commons.wikimedia.org/wiki/File:Fra_Holmenkolbanen._Solheim_-_NB_MS_G4_0562.jpg), Marthinius Skøien / National Library of Norway. Public domain.
+- `old1896.webp`: [Horse trams in Karl Johans gate](https://commons.wikimedia.org/wiki/File:KSS_horsecars_Karl_Johans_gate_1898.jpg), unknown photographer / Oslo Museum, OB.F10197. Public domain.
+- `old1898.webp`: [Slemdal 1898](https://commons.wikimedia.org/wiki/File:Slemdal_1898.tif), unknown photographer. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- `old1912.webp`: [Trams and crew at Majorstuen](https://commons.wikimedia.org/wiki/File:KES_trams_and_crew_at_Majorstuen.jpg), unknown photographer / Oslo byarkiv, A-70036/Ub/0013/351. Public domain.
+- `old1916.webp`: [Skogen St. Tryvandsbanen](https://urn.nb.no/URN:NBN:no-nb_digifoto_20151005_00120_bldsa_PK05182), postcard, unknown photographer / National Library of Norway. Public domain.
+- `old1917.webp`: [Ekebergbanen på Stortorvet i 1917](https://urn.nb.no/URN:NBN:no-nb_digifoto_20160218_00021_NB_NS_NM_05466), Narve Skarpmoen / National Library of Norway. Public domain.
+- `old1925.webp`: [The Bergen Line at Oslo Østbanen](https://commons.wikimedia.org/wiki/File:Bergensbanen_km000_Oslo_%C3%98stbanen_003_1927NF.W29385.jpg), Anders Beer Wilse, NF.W 29385. CC0.
+- `old1926.webp`: [Nationaltheatret station](https://commons.wikimedia.org/wiki/File:Nationaltheatret_stasjon_6.jpg), unknown photographer / Oslo byarkiv, A-40203/Uaa/0004/009. [CC BY-SA 3.0 NO](https://creativecommons.org/licenses/by-sa/3.0/no/).
+- `old1928.webp`: [Undergrundsbanen. Valkyrie plass st.](https://urn.nb.no/URN:NBN:no-nb_digifoto_20161121_00032_NB_MIT_GNR_11973), Mittet & Co. / National Library of Norway. Public domain. The catalogue says 1900, but the station opened in 1928.
+- `old1933.webp`: [Valkyrie plass under construction](https://commons.wikimedia.org/wiki/File:Valkyrie_plass_stasjon_under_bygging_i_rasgropen.jpg), unknown photographer. Public domain.
 - `old1937.webp`: [Goldfish tram at Sagene](https://commons.wikimedia.org/wiki/File:Gullfisk_Sagene.jpg), Anders Beer Wilse / Oslo byarkiv, A-70036/Ub/0014/482. Public domain.
 - `old1952.webp`: [Holmenkollbakken, Winter Olympics 1952](https://commons.wikimedia.org/wiki/File:25461_Vinter-OL_1952_-_Holmenkollen.jpg), Robert Charles Wilse / Oslo Museum, OB.X1523. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- `old1960.webp`: [Construction of the Grorud line](https://commons.wikimedia.org/wiki/File:Grorudbanen_construction_1.jpg), Erik Næss / Oslo byarkiv, A-40209/Uaa/0003/016. [CC BY-SA 3.0 NO](https://creativecommons.org/licenses/by-sa/3.0/no/).
 - `old1966.webp`: [Opening of Lambertseterbanen at Jernbanetorget, 22 May 1966](https://commons.wikimedia.org/wiki/File:Jernbanetorget_%C3%A5pning_av_Lambertseterbanen_A-40209_Uba_0008_039.jpg), P. A. Røstad-Foto / Oslo byarkiv, A-40209/Uba/0008/039. [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+- `old1977.webp`: [Sentrum station](https://commons.wikimedia.org/wiki/File:Sentrum_stasjon_1.jpg), Leif Ørnelund / Oslo Museum, OB.Ø77/4099. [CC BY-SA 3.0 NO](https://creativecommons.org/licenses/by-sa/3.0/no/).
+- `old2006.webp`: [MX3000 at Blindern](https://commons.wikimedia.org/wiki/File:Blindern_MX3000.jpg), Hans Petter Lyshaug / Oslo byarkiv, A-70036/Ub/0004/055. [CC BY-SA 3.0 NO](https://creativecommons.org/licenses/by-sa/3.0/no/).

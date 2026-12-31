@@ -76,13 +76,13 @@ function downloadDiploma(){
     say(tr('Diploma downloaded!'),2600)},'image/png')}
 
 function diploma(isDone=false){
-  const P=places();
+  st.hold=true;const t0=performance.now(),P=places();
   card(c=>{
     c.append(el('p','over',tr('Discover Oslo')),el('h2','',isDone?tr('All 6 stars collected!'):G.found.size+' / '+P.length+' '+tr('stars')));
     // Route selector tabs
     const tabs=el('div','btns');tabs.style.marginBottom='10px';
     for(const[id,r]of Object.entries(ROUTES)){
-      const b=el('button',id===G.route?'pri':'sec',tr(r.n));
+      const b=el('button',id===G.route?'pri':'sec',tr(r.n));b.type='button';
       b.onclick=()=>{G.route=id;sync();diploma(G.found.size===places().length)};
       tabs.append(b)}
     c.append(tabs);
@@ -96,13 +96,13 @@ function diploma(isDone=false){
       L.append(r)});
     c.append(L);
     const B=el('div','btns');
-    const go=el('button','pri',isDone?tr('Explore freely'):G.found.size?tr('Keep exploring'):tr('Start hunt'));
-    go.onclick=()=>{card(null);S.mode='hunt';st.hold=false;const t=tgt();if(t)say(tr('Hint')+': '+tr(t.hint),4000)};
-    const dl=el('button','sec',tr('Download diploma'));dl.onclick=downloadDiploma;
-    const rs=el('button','sec',tr('Reset stamps'));rs.onclick=()=>{G.found.clear();G.cur=0;save();diploma(false)};
-    const me=el('button','sec',tr('Menu'));me.onclick=toMenu;
+    const go=el('button','pri',isDone?tr('Explore freely'):G.found.size?tr('Keep exploring'):tr('Start hunt'));go.type='button';
+    go.onclick=()=>{card(null);st.hold=false;if(isDone){G.on=false;S.mode='free';if($('bJobs'))$('bJobs').style.display='none';return}S.mode='hunt';const t=tgt();if(t)say(tr('Hint')+': '+tr(t.hint),4000)};
+    const dl=el('button','sec',tr('Download diploma'));dl.type='button';dl.onclick=downloadDiploma;
+    const rs=el('button','sec',tr('Reset stamps'));rs.type='button';rs.onclick=()=>{G.found.clear();G.cur=0;save();diploma(false)};
+    const me=el('button','sec',tr('Menu'));me.type='button';me.onclick=toMenu;
     B.append(go,dl,rs,me);c.append(B);
-    return k=>{if(k==='Enter'||k==='Space'){go.click();return true}}})}
+    return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>500)go.click();return true}}})}
 
 function brief(){
   if(!st.ready)return;sync();G.on=true;S.mode='hbrief';S.full=false;S.live=null;S.riv=[];S.wp=[];S.wi=0;
@@ -161,4 +161,4 @@ function hud(){
 
 function key(k){if(S.mode==='hunt'&&k==='KeyO'){diploma(G.found.size===places().length);return true}return false}
 if($('bHunt'))$('bHunt').onclick=e=>{e.currentTarget.blur();brief()};
-return{G,ROUTES,get PLACES(){return places()},active,brief,diploma,downloadDiploma,tick,frame,mini,map,hud,key,stop(){G.on=false}}}
+return{G,ROUTES,get PLACES(){return places()},active,brief,diploma,downloadDiploma,tick,frame,mini,map,hud,key,stop(){G.on=false;if($('bJobs'))$('bJobs').style.display='none'}}}
