@@ -298,7 +298,7 @@ const HIST_NAMES={
   cbp:y=>y>=1925?'Carl Berners plass':'Rodeløkken',
   bes:y=>y>=1915?'Besserud':'Holmenkollen',
   hko:y=>y>=1915?'Holmenkollen':'Tryvandsveien',
-  sto:y=>y>=1987?'Stortinget':'Wessels plass',
+  sto:y=>y>=1987?'Stortinget':y>=1977?'Sentrum':'Wessels plass',
   ull:y=>y>=1926?'Ullevål stadion':'Ullevål',
   eke:y=>y>=2013?'Ekebergparken':'Ekeberg'
 };
@@ -498,7 +498,7 @@ function buildTrack(a,b){
     say(tr('First train launched!')+' '+tr(spec.name),2400);self.Sound?.whistle?.()}
   checkMilestones();
   // the first line of all also shows the station it starts from
-  const L=G.tracks.length===1?[a,b].sort((p,q)=>fresh.includes(p)-fresh.includes(q)):fresh,by=PASSED.filter(s=>s.by.includes(key)&&!G.eventsSeen[s.id]);for(const s of by)G.eventsSeen[s.id]=true;
+  const L=G.tracks.length===1?[a,b].sort((p,q)=>fresh.includes(p)-fresh.includes(q)):fresh,by=PASSED.filter(s=>s.by.includes(key)&&G.year>=(s.from||0)&&!G.eventsSeen[s.id]);for(const s of by)G.eventsSeen[s.id]=true;
   showStations([...L.slice(0,-1),...by,...L.slice(-1)]);
   return true}
 
@@ -646,15 +646,24 @@ function showNews(date,title,body,photo,act){
 // Stations with a model in stasjon.js: built up in 3D the first time a line reaches them, and faded into a real photo. The file is fetched when the game starts. Without it, or without 3D, the game goes on as before
 const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad',vin:'vinderen',skg:'skogen',vok:'voksenkollen'};let modelLoad=null;
 // Three of them are not stops in the game. They are shown the first time a line is built past them. by: the links that pass, at: the station with the button in its panel
-const PASSED=[{id:'vin',name:'Vinderen',at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
+// Some of them change. LATER has the first year of each new look and its model. A stop that is only there had no model before that. from: there was no house before that year, only a platform
+const LATER={maj:[[1930,'majorstuen30']],nat:[[1956,'nationaltheatret56']],sto:[[1977,'stortinget75'],[1987,'stortinget87']],hko:[[1978,'holmenkollen78']],vin:[[1971,'vinderen71']]};
+const PASSED=[{id:'vin',name:'Vinderen',from:1912,at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
 const loadModels=()=>{if(self.OSLO_STATION||modelLoad)return;modelLoad=document.createElement('script');modelLoad.src=self.osloUrl?self.osloUrl('stasjon.js'):'stasjon.js';modelLoad.onerror=()=>{modelLoad=null};document.head.append(modelLoad)};
 const nextWord=()=>{const b=$('tycNext');if(b)b.textContent=tr(G.news||G.queue?.length?'Next':'OK')};
-function showStation(s,next=false){const def=self.OSLO_STATION?.STATIONS[MODELS[s.id]];if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.prevSpeed=G.speed||1;G.speed=0}G.scene={s,def,view:null};renderModal()}
+const looks=s=>[[s.from||0,MODELS[s.id]],...(LATER[s.id]||[])].filter(l=>l[1]&&l[0]<=G.year),look=s=>looks(s).pop()?.[1];
+function showStation(s,next=false,key=look(s)){const def=self.OSLO_STATION?.STATIONS[key];if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.prevSpeed=G.speed||1;G.speed=0}G.scene={s,def,view:null};renderModal()}
 // when they are long out of date, after 1930 or the year in until, the old stations are only shown from their panels
-const showStations=L=>{const S=self.OSLO_STATION?.STATIONS||{},q=L.filter(s=>S[MODELS[s.id]]&&G.year<=(S[MODELS[s.id]].until||1930)),s=q.shift();if(!s)return;showStation(s);if(G.scene){G.queue=q;nextWord()}};
+// L: stations as they look this year, or [station, model] for a change that is always shown
+const showStations=L=>{const S=self.OSLO_STATION?.STATIONS||{},q=L.map(s=>Array.isArray(s)?s:[s,look(s),1]).filter(([,k,now])=>S[k]&&(!now||!S[k].down&&G.year<=(S[k].until||1930))),f=q.shift();if(!f)return;showStation(f[0],false,f[1]);if(G.scene){G.queue=q;nextWord()}};
+// a new year: what is built, rebuilt or pulled down along the lines
+const onLine=p=>G.tracks.some(t=>p.by.includes(t.key));
+function newLooks(){const L=[],seen=G.eventsSeen;for(const p of PASSED)if(p.from===G.year&&onLine(p)&&!seen[p.id]){seen[p.id]=true;L.push(p)}
+  for(const id in LATER){const s=stById(id)||PASSED.find(p=>p.id===id);for(const[y,k]of LATER[id])if(y===G.year&&(s.by?onLine(s):s.owned)&&!seen[k]){seen[k]=true;L.push([s,k])}}
+  showStations(L)}
 const freeScene=()=>{G.scene?.view?.free();G.scene=null;G.queue=[]};
 // what waited behind it comes now: one more station, the paper, or the panel it was opened from
-function closeScene(){const q=G.queue||[],s=q.shift();freeScene();if(s){showStation(s,true);G.queue=q;nextWord()}else if(G.news||G.modal)renderModal();else closeModal()}
+function closeScene(){const q=G.queue||[],f=q.shift();freeScene();if(f){showStation(f[0],true,f[1]);G.queue=q;nextWord()}else if(G.news||G.modal)renderModal();else closeModal()}
 
 function checkMilestones(){
   const has=(a,b)=>!!trackBetween(a,b);
@@ -791,6 +800,7 @@ function monthlyTick(){
       showNews('The bank warns you!','The company is short of cash!','You are deep in the red. Sell rival shares, issue a bond or sell trains that lose money before the bank declares bankruptcy at −kr 500 000!')}
     else if(G.cash<-500000){
       finishGame(true);return}
+    newLooks();
     saveBest();saveGame(true)}
   // Cargo generation at every station (seasonal & facility bonuses!)
   const eMult=(ECON[G.econ]?.mult)||1;
@@ -1257,11 +1267,11 @@ function renderModal(){
   const smBtn=(lbl,fn,pri=false)=>{const b=el('button',pri?'pri':'sec',lbl);b.style.cssText='padding:2px 9px;font-size:12px'+(pri?'':';color:#211a11;border-color:#5a4222;background:transparent');b.onclick=fn;return b};
   if(G.scene){
     const{s,def}=G.scene,box=el('div','scene'),hd=el('div','hd'),host=el('div','host'),row=el('div','acts');m.style.display='block';m.scrollTop=0;
-    hd.append(el('small','',tr('New station')+' · '+G.year),el('h3','',stName(s)));
+    hd.append(el('small','',tr(def.head||'New station')+' · '+(def.year||G.year)),el('h3','',stName(s)));
     box.append(hd,host,el('p','',tr(def.text)),el('small','src',`${tr(def.photo.t)} ${tr('Source:')} ${tr(def.photo.from)}. ${tr(def.note)}`),row);m.append(box);
     const v=G.scene.view=self.OSLO_STATION.show(host,def,{tr,still:matchMedia('(prefers-reduced-motion:reduce)').matches,knock:()=>self.Sound?.tap?.(),bell:()=>self.Sound?.bell?.()}),btn=(t,fn,pri)=>{const b=el('button',pri?'pri':'sec',tr(t));b.type='button';if(!pri)b.style.cssText='color:#211a11;border-color:#5a4222;background:transparent';b.onclick=fn;row.append(b);return b},
       ways={},mark=()=>{for(const k in ways){const on=v.mode===k;ways[k].setAttribute('aria-pressed',on);ways[k].style.background=on?'#d9c79a':'transparent'}},way=(k,t)=>ways[k]=btn(t,()=>{v.set(v.mode===k?'build':k);mark()});
-    if(v.works){way('compare','Compare');way('turn','Turn the model');btn('Build again',()=>{v.again();mark()})}
+    if(v.works){way('compare','Compare');way('turn','Turn the model');btn(def.down?'See it again':'Build again',()=>{v.again();mark()})}
     btn('OK',closeScene,true).id='tycNext';nextWord();return}
   if(G.news){
     m.style.display='block';
@@ -1431,7 +1441,7 @@ function renderModal(){
     const sd=el('p','');sd.style.fontSize='12.5px';sd.innerHTML=`<b>${tr('Exports')}:</b> ${prod}<br><b>${tr('Demand (bonus)')}:</b> ${dem}`;m.append(sd);
     const cg=Object.entries(s.cargo).filter(([,v])=>v>0).map(([k,v])=>`${tr(CARGO[k].n)}: ${v}`).join(' · ')||tr('None waiting');
     m.append(el('p','',tr('Waiting cargo')+': '+cg));
-    if(self.OSLO_STATION)for(const p of[s.owned&&MODELS[s.id]?s:0,...PASSED.filter(p=>p.at===s.id&&G.tracks.some(t=>p.by.includes(t.key)))])if(p){const b=smBtn(tr('See the station being built')+(p===s?'':': '+p.name),()=>showStation(p));b.style.cssText+=';padding:7px 12px;margin-bottom:10px;display:block';m.append(b)}
+    if(self.OSLO_STATION)for(const p of[s.owned?s:0,...PASSED.filter(p=>p.at===s.id&&onLine(p))])if(p)for(const[,k]of looks(p)){const b=smBtn(tr(self.OSLO_STATION.STATIONS[k].btn||'See the station being built')+(p===s||k!==MODELS[p.id]?'':': '+p.name),()=>showStation(p,false,k));b.style.cssText+=';padding:7px 12px;margin-bottom:10px;display:block';m.append(b)}
     if(s.owned){
       if(s.tier<3){
         const cost=s.tier===1?35000:75000;
