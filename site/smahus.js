@@ -33,10 +33,12 @@ const MIN_PW={window:.2,door:.5,band:.05,balcony:.6},MIN_PH={window:.2,door:1,ba
 
 function detectZone(o={}){
   const x=+o.x||0,y=+o.y||0,st=String(o.street||''),no=parseInt(o.houseNo,10)||0;
-  // Ullevål hageby (e.g. John Colletts allé 1–72): cooperative garden-city parcels under S-2864 & Byantikvaren Yellow List
   const jca=/john\s+colletts\s+all[eé]/i.test(st);
-  if(jca&&(no>0?no<=72:y<3920))return{zone:'hageby',auto:'hageby',reason:'Ullevål hageby (John Colletts allé 1–72): shared garden-city parcel on Byantikvaren’s Yellow List (S-2864). Real additions require heritage approval; numbers 74+ follow Småhusplanen directly.'};
-  if(x>=-1420&&x<=-780&&y>=3240&&y<=3860&&(/eventyrveien|tyrihansveien|askeladdveien|vålveien|damplassen|hageby/i.test(st)||(x>-1120&&x<-980&&y>3380&&y<3490)))
+  // John Colletts allé 3 (gnr. 47 bnr. 38, 1 822 m²): freehold plot governed directly by Småhusplanen S-5190, with street-front preservation/archaeology strip
+  if(jca&&no===3)return{zone:'std',auto:'std',reason:'John Colletts allé 3 (gnr. 47/38, 1 822 m²): Småhusplanen S-5190 main rule (18 %-BYA), with a heritage and archaeology preservation strip along the street front.'};
+  // Ullevål hageby (e.g. John Colletts allé 7–72): cooperative garden-city parcels under S-2864 & Byantikvaren Yellow List
+  if(jca&&(no>=7?no<=72:!no&&y<3920))return{zone:'hageby',auto:'hageby',reason:'Ullevål hageby (John Colletts allé 7–72): shared garden-city parcel on Byantikvaren’s Yellow List (S-2864). Real additions require heritage approval; numbers 74+ follow Småhusplanen directly.'};
+  if(x>=-1420&&x<=-780&&y>=3240&&y<=3860&&(/eventyrveien|tyrihansveien|askeladdveien|vålveien|damplassen|hageby/i.test(st)||(x>-1120&&x<-980&&y>3445&&y<3490)))
     return{zone:'hageby',auto:'hageby',reason:'Ullevål hageby: heritage-listed garden city on Byantikvaren’s Yellow List (S-2864). New building volume is strictly restricted by heritage conservation.'};
   // Area B: Bygdøy peninsula (16 % BYA)
   if(x>=-4650&&x<=-1880&&y>=-1750&&y<=1120&&!(x>-2450&&y>650))
@@ -55,20 +57,29 @@ function blockExtArea(p,a0,b0,a1,b1){
   const ox=Math.max(0,Math.min(a1,x1)-Math.max(a0,x0)),oy=Math.max(0,Math.min(b1,y1)-Math.max(b0,y0));
   return Math.max(0,p.w*p.d-ox*oy);
 }
+// Narrow roof chimneys (piper, TEK17 § 6-2) do not count as cornice/ridge height; dormers (arker) sitting mostly inside the main roof belong to the main roof
+const isChimney=p=>p&&p.t==='block'&&p.z>2&&(p.w*p.d<=2.5||Math.min(p.w,p.d)<=.95);
+const isDormer=(p,a0,b0,a1,b1)=>p&&p.t==='block'&&!isChimney(p)&&p.z>=2.4&&blockExtArea(p,a0,b0,a1,b1)<p.w*p.d*.5;
 
 function designMetrics(design,lotSize,H){
   const lib=H||(typeof House!=='undefined'?House:null);
   if(!design||!lotSize)return{houseBya:0,mainBya:0,extBya:0,shedBya:0,carCount:0,hardExtra:0,eaveM:0,ridgeM:0,mainEaveM:0,mainRidgeM:0,extEaveM:0,extRidgeM:0,greenTrees:0};
-  const mainBya=design.w*design.d;
-  let extBya=0,extEaveM=0,extRidgeM=0;
+  const mainBya=design.w*design.d,baseH=design.style==='custom'?design.base||0:0;
+  let extBya=0,extEaveM=0,extRidgeM=0,dormerEaveM=0,dormerRidgeM=0;
   if(design.style==='custom'&&Array.isArray(design.parts)&&design.parts.length){
-    // Main body plus any ground-reaching extension blocks outside main footprint, plus extension heights
+    // Main body plus any ground-reaching extension blocks > 0.5 m above terrain (TEK17 § 5-2 / NS 3940), plus extension heights
     const[a0,b0,a1,b1]=[design.u-design.w/2,design.v-design.d/2,design.u+design.w/2,design.v+design.d/2];
     for(const p of design.parts)if(p&&p.t==='block'){
-      if(p.z<=1.2)extBya+=blockExtArea(p,a0,b0,a1,b1);
+      if(isChimney(p))continue;
+      if(p.z<=1.2&&p.z+p.h+baseH>.5)extBya+=blockExtArea(p,a0,b0,a1,b1);
       const be=Math.max(0,p.z)+p.h,br=be+(p.roof==='flat'?0:p.rh||0);
-      if(be>extEaveM)extEaveM=be;
-      if(br>extRidgeM)extRidgeM=br;
+      if(isDormer(p,a0,b0,a1,b1)){
+        if(be>dormerEaveM)dormerEaveM=be;
+        if(br>dormerRidgeM)dormerRidgeM=br;
+      }else{
+        if(be>extEaveM)extEaveM=be;
+        if(br>extRidgeM)extRidgeM=br;
+      }
     }
   }
   const houseBya=mainBya+extBya;
@@ -83,9 +94,10 @@ function designMetrics(design,lotSize,H){
     else if(q.k==='oak'||q.k==='spruce'||q.k==='palm')greenTrees++;
   }
   const flat=design.roof==='flat'||design.style==='villa';
-  const mainEaveM=design.style==='villa'?design.floors*4:lib?lib.height(design):(design.h||design.floors*3.2);
+  const rawMainEave=design.style==='villa'?design.floors*4:lib?lib.height(design):(design.h||design.floors*3.2);
   const roofH=flat?0:design.style==='custom'?(design.rh||0):Math.min(6,r1(Math.min(design.w,design.d)/2*(design.style==='castle'?.9:.75)));
-  const mainRidgeM=mainEaveM+roofH+(design.style==='castle'?6.2:0);
+  const rawMainRidge=rawMainEave+roofH+(design.style==='castle'?6.2:0);
+  const mainEaveM=Math.max(rawMainEave,dormerEaveM),mainRidgeM=Math.max(rawMainRidge,dormerRidgeM);
   const eaveM=Math.max(mainEaveM,extEaveM),ridgeM=Math.max(mainRidgeM,extRidgeM);
   return{houseBya:r1(houseBya),mainBya:r1(mainBya),extBya:r1(extBya),shedBya:r1(shedBya),carCount,hardExtra:r1(hardExtra),eaveM:r1(eaveM),ridgeM:r1(ridgeM),mainEaveM:r1(mainEaveM),mainRidgeM:r1(mainRidgeM),extEaveM:r1(extEaveM),extRidgeM:r1(extRidgeM),flat,greenTrees,floors:design.floors||1};
 }
@@ -152,7 +164,7 @@ function assess(opts={}){
   const designGreenM2=Math.max(0,r1(lotM2-designHardM2));
   const designGreenPct=r1(designGreenM2/lotM2*100);
   const eaveLim=dm.flat?RULES.eaveFlat:RULES.eaveGable,ridgeLim=dm.flat?RULES.eaveFlat:RULES.ridgeGable;
-  const existH=lockPhoto&&opts.existingMapHeightM>0?opts.existingMapHeightM:0;
+  const existH=lockPhoto&&opts.existingMapHeightM>0?opts.existingMapHeightM+.8:0;
   const okBya=designByaM2<=maxByaM2+.05||(lockPhoto&&existingMapByaM2>0&&dm.mainBya<=existingMapByaM2+.5&&dm.extBya<=.05&&dm.shedBya<=.05);
   const okGreen=designGreenPct+.05>=RULES.greenMinPct;
   const okHeight=opts.design?.style==='custom'
@@ -267,40 +279,45 @@ function fitDesign(design,lotSize,opts={}){
   };
 
   if(d.style==='custom'){
-    const origMain={w:d.w,d:d.d,h:d.h||6.5,z:0};
-    const existH=lockMain&&opts.existingMapHeightM>0?opts.existingMapHeightM:0;
+    const origMain={w:d.w,d:d.d,h:d.h||6.5,z:0},baseH=d.base||0;
+    const[ma0,mb0,ma1,mb1]=[d.u-d.w/2,d.v-d.d/2,d.u+d.w/2,d.v+d.d/2];
+    const existH=lockMain&&opts.existingMapHeightM>0?opts.existingMapHeightM+.8:0;
     const eLim=Math.max(d.roof==='flat'?RULES.eaveFlat:RULES.eaveGable,existH);
     const rLim=Math.max(d.roof==='flat'?RULES.eaveFlat:RULES.ridgeGable,existH);
     d.h=r2(Math.min(origMain.h,eLim));
     d.rh=d.roof==='flat'?0:r2(Math.max(0,Math.min(d.rh||2,rLim-d.h)));
 
-    // 1. Clamp every extension block's height to S-5190 (7.0 m eave / 9.0 m ridge) and drop blocks perched above eave limit
+    // 1. Clamp extension blocks' height to S-5190 (7.0 m eave / 9.0 m ridge); preserve narrow chimneys and existing roof dormers when lockMain is on
     d.parts=rebuildCustomParts(d.parts,b=>{
-      const bFlat=b.roof==='flat',z0=Math.max(0,b.z);
-      if(z0>=RULES.eaveGable-.4)return null;
-      b.h=r2(Math.min(b.h,Math.max(.5,(bFlat?RULES.eaveFlat:RULES.eaveGable)-z0)));
-      b.rh=bFlat?0:r2(Math.max(0,Math.min(b.rh||0,RULES.ridgeGable-z0-b.h)));
+      if(isChimney(b))return b;
+      const bFlat=b.roof==='flat',z0=Math.max(0,b.z),dorm=isDormer(b,ma0,mb0,ma1,mb1);
+      const bELim=dorm&&lockMain?eLim:bFlat?RULES.eaveFlat:RULES.eaveGable;
+      const bRLim=dorm&&lockMain?rLim:RULES.ridgeGable;
+      if(z0>=bELim-.4)return null;
+      b.h=r2(Math.min(b.h,Math.max(.5,bELim-z0)));
+      b.rh=bFlat?0:r2(Math.max(0,Math.min(b.rh||0,bRLim-z0-b.h)));
       return b;
     },d.h<origMain.h?{orig:origMain,cur:{w:d.w,d:d.d,h:d.h}}:null);
 
     // 2. If total BYA or hard surface still exceeds cap, trim removable hard/BYA garden sheds before touching main house
     if(lockMain)trimGarden();
 
-    // 3. Fit ground-level extension blocks (`on >= 1`) into remaining BYA budget around `on: 0`, anchored flush to the main house wall
+    // 3. Fit ground-level extension blocks (`on >= 1`, > 0.5 m above terrain) into remaining BYA budget around `on: 0`, anchored flush to the main house wall
     const dm1=designMetrics(d,lotSize,lib),carsBya=Math.max(parkSlots,dm1.carCount)*RULES.parkingM2;
     const houseBudget=Math.max(lib.MAX.min*lib.MAX.min,Math.min(maxBya-dm1.shedBya-carsBya-.3,lotM2*.39-dm1.shedBya-dm1.hardExtra-carsBya));
     const extBudget=Math.max(0,houseBudget-d.w*d.d);
     if(dm1.extBya>extBudget){
       const[a0,b0,a1,b1]=[d.u-d.w/2,d.v-d.d/2,d.u+d.w/2,d.v+d.d/2];
+      const countsBya=b=>!isChimney(b)&&b.z<=1.2&&b.z+b.h+baseH>.5&&blockExtArea(b,a0,b0,a1,b1)>.05;
       if(extBudget<1.2){
-        d.parts=rebuildCustomParts(d.parts,b=>b.z<=1.2&&blockExtArea(b,a0,b0,a1,b1)>.05?null:b,null);
+        d.parts=rebuildCustomParts(d.parts,b=>countsBya(b)?null:b,null);
       }else{
         for(let it=0;it<3;it++){
           const curExt=designMetrics(d,lotSize,lib).extBya;
           if(curExt<=extBudget)break;
           const ke=Math.sqrt(extBudget/curExt)*.985;
           d.parts=rebuildCustomParts(d.parts,b=>{
-            if(b.z>1.2||blockExtArea(b,a0,b0,a1,b1)<=.05)return b;
+            if(!countsBya(b))return b;
             const x0=b.u-b.w/2,x1=b.u+b.w/2,y0=b.v-b.d/2,y1=b.v+b.d/2;
             let nx0=x0,nx1=x1,ny0=y0,ny1=y1;
             if(x1>a1+.05&&x0>=a0-.05){nx0=Math.min(x0,a1);nx1=a1+(x1-a1)*ke}
@@ -443,12 +460,13 @@ function cacheKey(h){
 async function scanLot(O,kit,h,axesFn){
   const key=cacheKey(h);
   if(cache.has(key))return cache.get(key);
-  const X=axesFn(h),[W,D]=h.size,c=X.out(0,D/2);
-  const inL=(x,y)=>{const[u,v]=X.into(x,y);return Math.abs(u)<=W/2+.2&&v>=-.2&&v<=D+.2};
+  const X=axesFn(h),[W,D]=h.size,c=X.out(0,D/2),eb=optsEntry(h),parcel=Array.isArray(eb?.parcel)&&eb.parcel.length===3?eb.parcel:null;
+  const sCenter=parcel?X.out(parcel[0],parcel[1]):c,sRad=parcel?parcel[2]+18:Math.hypot(W,D)/2+16;
+  const inL=(x,y)=>{const[u,v]=X.into(x,y);return(Math.abs(u)<=W/2+.2&&v>=-.2&&v<=D+.2)||(parcel?Math.hypot(u-parcel[0],v-parcel[1])<=parcel[2]:false)};
   // 1. Existing real OSM buildings on the lot
   let mapBya=0,mapH=0;
   try{
-    const blds=await kit.near(c[0],c[1],Math.hypot(W,D)/2+16);
+    const blds=await kit.near(sCenter[0],sCenter[1],sRad);
     for(const b of blds){
       const o=b.r;let cx=0,cy=0,vin=0;
       for(let i=0;i<o.length;i+=2){cx+=o[i];cy+=o[i+1];if(inL(o[i],o[i+1]))vin++}
@@ -458,9 +476,9 @@ async function scanLot(O,kit,h,axesFn){
     }
   }catch(e){}
   // 2. LiDAR-measured trees & nearby streams from tile bundle(s)
-  const trees=[],TS=1000,[GX,GY,NX,NY]=O.meta.grid;
+  const trees=[],TS=1000,[GX,GY,NX,NY]=O.meta.grid,trRad=Math.max(45,sRad);
   let nearStream=false;
-  const ti0=Math.floor((c[0]-45-GX)/TS),ti1=Math.floor((c[0]+45-GX)/TS),tj0=Math.floor((c[1]-45-GY)/TS),tj1=Math.floor((c[1]+45-GY)/TS);
+  const ti0=Math.floor((sCenter[0]-trRad-GX)/TS),ti1=Math.floor((sCenter[0]+trRad-GX)/TS),tj0=Math.floor((sCenter[1]-trRad-GY)/TS),tj1=Math.floor((sCenter[1]+trRad-GY)/TS);
   for(let tj=tj0;tj<=tj1;tj++)for(let ti=ti0;ti<=ti1;ti++){
     if(ti<0||tj<0||ti>=NX||tj>=NY)continue;
     try{
@@ -478,7 +496,7 @@ async function scanLot(O,kit,h,axesFn){
       r.reset();
       for(let n=r.u();n--;){
         const ty=r.c();r.u();const fl=r.c(),cnt=r.u();
-        for(let i=0;i<cnt;i++){r.p();const sx=r.x/10+ox,sy=r.y/10+oy;if(fl&2)r.u();if(ty===10&&!nearStream&&Math.hypot(sx-c[0],sy-c[1])<38)nearStream=true}
+        for(let i=0;i<cnt;i++){r.p();const sx=r.x/10+ox,sy=r.y/10+oy;if(fl&2)r.u();if(ty===10&&!nearStream&&Math.hypot(sx-sCenter[0],sy-sCenter[1])<38)nearStream=true}
       }
       r.reset();
       for(let n=r.u();n--;){
@@ -509,15 +527,19 @@ async function scanLot(O,kit,h,axesFn){
 }
 
 let baseList=[];
+function optsEntry(h){
+  for(const b of baseList)if(b.name&&b.hide?.some(p=>h.hide?.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))return b;
+  return null;
+}
 function optsName(h){
-  for(const b of baseList)if(b.name&&b.hide?.some(p=>h.hide?.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))return b.name;
-  return h._addr||'';
+  return optsEntry(h)?.name||h._addr||'';
 }
 
 function stateFor(h,scan){
   let s=uiState.get(h.id);
   if(!s){
-    s={lotM2:Math.round(h.size[0]*h.size[1]),mapBya:scan?scan.existingMapByaM2:0,parkingSlots:1,zone:'',lockMain:true,open:true};
+    const eb=optsEntry(h),defLot=eb?.lotM2>0?Math.round(eb.lotM2):Math.round(h.size[0]*h.size[1]);
+    s={lotM2:defLot,mapBya:scan?scan.existingMapByaM2:0,parkingSlots:1,zone:'',lockMain:true,open:true};
     uiState.set(h.id,s);
   }else if(scan&&!s.touchedMap){s.mapBya=scan.existingMapByaM2}
   return s;

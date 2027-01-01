@@ -14,9 +14,9 @@ const RU=self.OSLO_RULES,shown=()=>theirs.filter(t=>!RU.hid('h',t.id)&&!mine.som
 let real=false;try{real=localStorage.getItem('oslo-real')==='1'}catch(e){}
 const CKEY='oslo-cleared-claims',claimKey=b=>b.hide?.[0]?.join(',')||'';
 let cleared=new Set();try{for(const k of JSON.parse(localStorage.getItem(CKEY)||'[]'))if(k)cleared.add(String(k))}catch(e){}
-const liveClaim=b=>b.claim&&!cleared.has(claimKey(b));
-function setReal(v){if(real===v)return;real=v;LS.set('oslo-real',v?'1':null);if(!O)return;const k=new Set();for(const h of[...shown(),...mine,...base.filter(b=>b.claim).map(b=>({...b.claim,hide:b.hide}))])for(const q of tilesOf(h))k.add(q);O.setExtra(all(),[...k]);if(v){$('guest').style.display='none';visiting=null}O.showLayer?.()}
-const all=()=>real?base.filter(b=>!b.claim):[...base.filter(b=>(!b.claim||!cleared.has(claimKey(b)))&&![...mine,...shown()].some(h=>b.hide.some(p=>inLot(h,...p))||h.hide.some(p=>b.hide.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))),...[...shown(),...mine].map(House.build)];
+const liveClaim=b=>b.claim&&(b.real||!cleared.has(claimKey(b)));
+function setReal(v){if(real===v)return;real=v;LS.set('oslo-real',v?'1':null);if(!O)return;const k=new Set();for(const h of[...shown(),...mine,...base.filter(b=>b.claim&&!b.real).map(b=>({...b.claim,hide:b.hide}))])for(const q of tilesOf(h))k.add(q);O.setExtra(all(),[...k]);if(v){$('guest').style.display='none';visiting=null}O.showLayer?.()}
+const all=()=>real?base.filter(b=>!b.claim||b.real):[...base.filter(b=>(!b.claim||b.real||!cleared.has(claimKey(b)))&&![...mine,...shown()].some(h=>b.hide.some(p=>inLot(h,...p))||h.hide.some(p=>b.hide.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))),...[...shown(),...mine].map(House.build)];
 // ---------- the shared houses
 const HOST=self.OSLO_HOMES||'hus.oslosim.no',API=(/^localhost:/.test(HOST)?'http://':'https://')+HOST,LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 const keepCleared=()=>LS.set(CKEY,cleared.size?JSON.stringify([...cleared]):null);
@@ -98,7 +98,7 @@ function walk(e){if(cur||e.ctrlKey||e.metaKey||e.altKey||!/^(Tab|ArrowDown|Arrow
   if(!i&&d>0&&found!==null&&foundFor!==L[0].value&&L[0].value.trim().length>2){e.preventDefault();eager='list';return}
   if(L[i+d]){e.preventDefault();L[i+d].focus()}}
 async function visit(a){if(busyPick)return;busyPick=true;O.st.zoom=.8;O.st.free=aside(...a.xy);try{const h=await standsAt(...a.xy);if(!on||cur)return;if(h){asked='';found=[];await choose(h);if(cur&&a.n)cur._addr=a.n;panel()}else O.say('Click the house on the map',3500)}catch(e){console.error(e);O.say('That house did not load. Try again',2600)}finally{busyPick=false}}
-async function tryCollett(){if(kid)setKid(false);await visit({n:'John Colletts allé 3',xy:[-1033,3423]})}
+async function tryCollett(){if(kid)setKid(false);await visit({n:'John Colletts allé 3',xy:[-1034,3425]})}
 function findMe(){if(!navigator.geolocation){O.say('This browser cannot tell where you are',3000);return}O.say('Looking for you …',8000);
   navigator.geolocation.getCurrentPosition(p=>{if(!on||cur)return;const[x,y]=metres(p.coords.latitude,p.coords.longitude),[X,Y,NX,NY,T]=O.meta.grid;if(x<X||y<Y||x>X+NX*T||y>Y+NY*T){O.say('You are outside the part of Oslo in the game',3500);return}O.st.zoom=.8;O.st.free=aside(x,y);O.say(p.coords.accuracy>40?'You are somewhere near here. Click your house':'You are here. Click your house',4000)},e=>O.say(e.code===1?'Allow location for this page to use this':'Could not find where you are',3500),{enableHighAccuracy:true,timeout:12000,maximumAge:60000})}
 // what the camera wrote in a photo: position, compass direction and lens. Works for JPEG and for most HEIC
@@ -182,7 +182,7 @@ function opened(){past=[];shots=[];sel=-1;tool=null;hover=null;drag=null;ghost=n
 function aside(x,y){const b=$('build').getBoundingClientRect(),m=2*Math.tan(O.cam.fov/2)*O.st.h*O.st.zoom/innerHeight;return b.width<innerWidth*.7?{x:x+b.width/2*m,y}:{x,y:y-b.height/2*m}}
 function restore(){const h=cur;if(!h)return;if(h.shared&&token&&me&&my&&h.shared===my.id){told=note='Stop showing the house to everyone first.';self.Sound?.nope?.();O.say(told,3800);panel();const d=$('build').querySelector('details.badult');if(d)d.open=true;$('build').querySelector('.bshare')?.scrollIntoView({block:'nearest',behavior:'smooth'});return}
   if(h.shared&&theirs.some(t=>t.id===h.shared))hideHouse({id:h.shared,origin:h.origin,u:h.u,size:h.size});
-  let cl=false;for(const b of base)if(b.claim&&(b.hide.some(p=>inLot(h,...p))||h.hide.some(p=>inLot(b.claim,...p)||b.hide.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))){cleared.add(claimKey(b));cl=true}if(cl)keepCleared();
+  let cl=false;for(const b of base)if(b.claim&&!b.real&&(b.hide.some(p=>inLot(h,...p))||h.hide.some(p=>inLot(b.claim,...p)||b.hide.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))){cleared.add(claimKey(b));cl=true}if(cl)keepCleared();
   mine=mine.filter(q=>q!==h);pets.delete(h.id);cur=null;sel=-1;tool=null;ghost=null;note='';keep();show(h,0);draw();self.Sound?.tap?.();door();panel();O.say('The old house is back',2600)}
 // ---------- clicks, dragging and presets on the lot
 const itemAt=(I,u,v)=>{let b=-1,bd=1e9;I.forEach((q,i)=>{const[a,c]=House.reach(q),d=Math.max(Math.abs(u-q.u)-a,Math.abs(v-q.v)-c);if(d<.7&&d<bd){bd=d;b=i}});return b};

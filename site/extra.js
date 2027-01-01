@@ -23,7 +23,7 @@ const lotOf=(h,ox,oy)=>{const X=extraAxes(h);return h.lot.flatMap(([u,v])=>{cons
 const MATS={plain:23,stone:30,leaf:29,metal:31,tile:20,slate:21,glass:24,neon:40,gold:41,pool:42,disco:43};
 
 // a house with `foot` stands on the highest ground under those points; the others say how high they stand themselves
-function drawExtra(h,env){const X=extraAxes(h),z=h.foot&&Math.max(...h.foot.map(([u,v])=>{const p=X.at(u,v);return env.HG(p[0]-env.ox,p[1]-env.oy)}))+.15;drawParts(X,h.foot?z:h.level,h.parts,env)}
+function drawExtra(h,env){const X=extraAxes(h),z=h.foot&&Math.max(...h.foot.map(([u,v])=>{const p=X.at(u,v);return env.HG(p[0]-env.ox,p[1]-env.oy)}))+.15+(h.base||0);drawParts(X,h.foot?z:h.level,h.parts,env)}
 function drawParts(X,L,list,env){
   const{ox,oy,M,I,B,K,HG,seg,ras,rf,cars,wood}=env,P=(u,v)=>{const p=X.at(u,v);return[p[0]-ox,p[1]-oy]};
   const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),col=(c,m)=>rgbm(...hex(c||'#ffffff'),MATS[m]??MATS.plain);
