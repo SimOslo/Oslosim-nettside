@@ -30,11 +30,14 @@ vec3 lin(vec3 c){return c*c*(c*.305+.695);}
 vec4 tx(vec2 w,int l){return texture(uT,vec3(w,float(l)));}
 `;
 const FOG=``;
+// The programs are made side by side while the map is fetched. Asking about one makes the page wait for it, so nothing is asked before finish(), just before the first picture
+const late=[],finish=()=>{while(late.length)late.shift()()};
 const prog=(vs,fs,name)=>{
-  const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const o=gl.createShader(t);gl.shaderSource(o,HEAD+s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(name+': '+gl.getShaderInfoLog(o));gl.attachShader(p,o)}
+  const p=gl.createProgram(),u={},S=[];for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const o=gl.createShader(t);gl.shaderSource(o,HEAD+s);gl.compileShader(o);gl.attachShader(p,o);S.push(o)}
   ['aP','aU','aN','aC','iA','iB','iC','iD'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));
-  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(name+': '+gl.getProgramInfoLog(p));
-  const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name)}
+  gl.linkProgram(p);late.push(()=>{
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS)){for(const o of S)if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(name+': '+gl.getShaderInfoLog(o));throw new Error(name+': '+gl.getProgramInfoLog(p))}
+    for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name)}});
   return{p,u};
 };
 const VS=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aU;layout(location=2)in vec4 aN;layout(location=3)in vec4 aC;
@@ -699,7 +702,7 @@ const persp=(f,a,n,z)=>{const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0
 const look=(e,c,u)=>{let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]],l=Math.hypot(...z);z=z.map(v=>v/l);let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(...x);x=x.map(v=>v/l);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],d=v=>-(v[0]*e[0]+v[1]*e[1]+v[2]*e[2]);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,d(x),d(y),d(z),1])};
 const use=(p,o)=>{gl.useProgram(p.p);for(const k in o){const l=p.u[k];if(!l)continue;const v=o[k];if(typeof v==='number')gl.uniform1f(l,v);else if(v.length===2)gl.uniform2fv(l,v);else if(v.length===3)gl.uniform3fv(l,v);else if(v.length===4)gl.uniform4fv(l,v);else gl.uniformMatrix4fv(l,false,v)}};
 const samp=p=>{gl.useProgram(p.p);for(const[n,i]of[['uSh',0],['uAO',1],['uLM',2],['uT',3],['uA',0],['uB',1],['uB2',2],['uHt',4],['uSv',5],['uLf',6]])if(p.u[n])gl.uniform1i(p.u[n],i)};
-[gridP,ground,bld,tree,obj,blur,post,tun,base,skid,dTree,dObj].forEach(samp);
+late.push(()=>[gridP,ground,bld,tree,obj,blur,post,tun,base,skid,dTree,dObj].forEach(samp));
 const inst=(b,l,n,stride,off)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,stride,off);gl.vertexAttribDivisor(l,1)};
 const stats={tri:0,draw:0};
 const tunnelMesh={};let frameN=0,lastSh=null;
@@ -803,5 +806,5 @@ function render(V){frameN++;
 const setTunnels=(k,v,i)=>{tunnelMesh[k]=i.length?vao(v,i):null};
 // a new order of painting: first dim pieces, which belong to other tunnels, and then the one the player is in
 const sortTunnels=(k,i,dim)=>{const m=tunnelMesh[k];if(!m)return;gl.bindVertexArray(null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,i,gl.DYNAMIC_DRAW);m.n=i.length;m.dim=dim};
-return{gl,cv,size,textures,backdrop,origin,land,slot,upload,pump,drop,render,setTunnels,sortTunnels,project,stats,get dim(){return S}};
+return{gl,cv,size,finish,textures,backdrop,origin,land,slot,upload,pump,drop,render,setTunnels,sortTunnels,project,stats,get dim(){return S}};
 })();

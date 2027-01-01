@@ -11,13 +11,16 @@ const hnrm=(x,y)=>{const gx=(hgt(x+2.5,y)-hgt(x-2.5,y))/5,gy=(hgt(x,y+2.5)-hgt(x
 const BN=512,BS=1000,TOL=.10,blocks=new Map();
 function block(bi,bj){
   const key=bi+','+bj;let b=blocks.get(key);if(b)return b;const n=BN+1,x0=G[0]+bi*BS,y0=G[1]+bj*BS,h=new Float32Array(n*n),er=new Float32Array(n*n),t=HM.get(bj*32+bi),w=t&&t.w;if(t)for(let i=0;i<n*n;i++)h[i]=t.h[i]/25-20;else for(let j=0;j<n;j++)for(let i=0;i<n;i++)h[j*n+i]=hgt(x0+i*SP,y0+j*SP);
-  const nt=BN*BN*2-2,np=nt-BN*BN;
-  for(let i=nt-1;i>=0;i--){let id=i+2,ax=0,ay=0,bx=0,by=0,cx=0,cy=0;if(id&1)bx=by=cx=BN;else ax=ay=cy=BN;while((id>>=1)>1){const mx=(ax+bx)>>1,my=(ay+by)>>1;if(id&1){bx=ax;by=ay;ax=cx;ay=cy}else{ax=bx;ay=by;bx=cx;by=cy}cx=mx;cy=my}
-    const mx=(ax+bx)>>1,my=(ay+by)>>1,m=my*n+mx;let e=Math.abs((h[ay*n+ax]+h[by*n+bx])/2-h[m]);if(w&&!w[m])e*=.25;if(mx===0||my===0||mx===BN||my===BN)e=9;er[m]=Math.max(er[m],e);
-    if(i<np){const l=((ay+cy)>>1)*n+((ax+cx)>>1),q=((by+cy)>>1)*n+((bx+cx)>>1);er[m]=Math.max(er[m],er[l],er[q])}}
+  // from the smallest triangles to the largest. A point is the middle of the long side of two triangles, and is at least as far off as the middles of their short sides
+  const off=(x,y,dx,dy)=>{const m=y*n+x,k=dy*n+dx;if(x===0||y===0||x===BN||y===BN)return 9;const e=Math.abs((h[m-k]+h[m+k])/2-h[m]);return w&&!w[m]?e*.25:e};
+  for(let d=1;d<BN;d*=2){const q=d>>1;
+    for(let y=0;y<n;y+=d)for(let x=y/d&1?0:d;x<n;x+=d*2){let e=y/d&1?off(x,y,0,d):off(x,y,d,0);if(q){if(y){if(x)e=Math.max(e,er[(y-q)*n+x-q]);if(x<BN)e=Math.max(e,er[(y-q)*n+x+q])}if(y<BN){if(x)e=Math.max(e,er[(y+q)*n+x-q]);if(x<BN)e=Math.max(e,er[(y+q)*n+x+q])}}er[y*n+x]=e}
+    for(let y=d;y<n;y+=d*2)for(let x=d;x<n;x+=d*2){const m=y*n+x;er[m]=Math.max(off(x,y,d,(x/d&3)===(y/d&3)?d:-d),er[m-d],er[m+d],er[m-d*n],er[m+d*n])}}
   b={x0,y0,h,er,n};blocks.set(key,b);if(blocks.size>24)blocks.delete(blocks.keys().next().value);return b}
 // cut a convex polygon (7 numbers a corner) by a line; keeps the left side
 function half(P,ax,ay,dx,dy){const o=[];const n=P.length;if(!n)return o;let q=n-7,sq=dx*(P[q+1]-ay)-dy*(P[q]-ax);for(let i=0;i<n;i+=7){const sp=dx*(P[i+1]-ay)-dy*(P[i]-ax);if((sp>=0)!==(sq>=0)){const t=sq/(sq-sp);for(let k=0;k<7;k++)o.push(P[q+k]+(P[i+k]-P[q+k])*t)}if(sp>=0)for(let k=0;k<7;k++)o.push(P[i+k]);q=i;sq=sp}return o}
+// 1 or -1 when all of it is on one side of the line, and there is nothing to cut
+function side(P,ax,ay,dx,dy){let a=0,b=0;for(let i=0;i<P.length;i+=7){const s=dx*(P[i+1]-ay)-dy*(P[i]-ax);if(s>0)a=1;else if(s<0)b=1;else return 0;if(a&&b)return 0}return a-b}
 // which 125 m cell a point of a tile is in; 16 x 16 cells reach 500 m outside
 const cellAt=(x,y)=>Math.max(0,Math.min(15,Math.floor((y+500)/125)))*16+Math.max(0,Math.min(15,Math.floor((x+500)/125)));
 // lay flat triangles on the terrain: same planes for every layer, so nothing pokes through
@@ -28,7 +31,7 @@ function drape(M,I,N,ox,oy,dz,qf){
   const leaf=(b,P,ax,ay,bx,by,cx,cy,col,z)=>{cur=cell((ax+bx+cx)*SP/3+b.x0,(ay+by+cy)*SP/3+b.y0);const n=b.n,ha=b.h[ay*n+ax],hb=b.h[by*n+bx],hc=b.h[cy*n+cx],X0=ax*SP,Y0=ay*SP,ux=bx*SP-X0,uy=by*SP-Y0,vx=cx*SP-X0,vy=cy*SP-Y0,D=ux*vy-uy*vx,p=((hb-ha)*vy-(hc-ha)*uy)/D,q=(ux*(hc-ha)-vx*(hb-ha))/D;let v0=-1,v1=-1;
     for(let i=0;i<P.length;i+=7){const x=P[i],y=P[i+1],lx=x+b.x0-ox,ly=y+b.y0-oy,gz=ha+p*(x-X0)+q*(y-Y0),qh=qf?qf(lx,ly):-1e9,fl=qh>gz,w=N.w(lx,ly,(fl?qh:gz)+P[i+2]+z,P[i+3],P[i+4],P[i+5],P[i+6],col,x+b.x0,y+b.y0,fl?UP:0);if(i===0)v0=w;else if(i>7&&v0!==v1&&v1!==w&&w!==v0)cur.push(v0,v1,w);v1=w}};
   const rec=(b,P,ax,ay,bx,by,cx,cy,col,z)=>{const mx=(ax+bx)>>1,my=(ay+by)>>1;
-    if(Math.abs(ax-cx)+Math.abs(ay-cy)>1&&(b.er[my*b.n+mx]>TOL||Math.abs(ax-cx)+Math.abs(ay-cy)>64)){const dx=mx-cx,dy=my-cy,s=dx*(ay-cy)-dy*(ax-cx)>0?1:-1,L=half(P,cx*SP,cy*SP,dx*s,dy*s),R=half(P,cx*SP,cy*SP,-dx*s,-dy*s);if(L.length>14)rec(b,L,cx,cy,ax,ay,mx,my,col,z);if(R.length>14)rec(b,R,bx,by,cx,cy,mx,my,col,z)}
+    if(Math.abs(ax-cx)+Math.abs(ay-cy)>1&&(b.er[my*b.n+mx]>TOL||Math.abs(ax-cx)+Math.abs(ay-cy)>64)){const dx=mx-cx,dy=my-cy,s=dx*(ay-cy)-dy*(ax-cx)>0?1:-1,g=side(P,cx*SP,cy*SP,dx*s,dy*s),L=g>0?P:g<0?[]:half(P,cx*SP,cy*SP,dx*s,dy*s),R=g<0?P:g>0?[]:half(P,cx*SP,cy*SP,-dx*s,-dy*s);if(L.length>14)rec(b,L,cx,cy,ax,ay,mx,my,col,z);if(R.length>14)rec(b,R,bx,by,cx,cy,mx,my,col,z)}
     else leaf(b,P,ax,ay,bx,by,cx,cy,col,z)};
   for(let i=0;i<I.length;i+=3){
     const a=I[i]*9,b=I[i+1]*9,c=I[i+2]*9,col=u[a+8],T=[];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const k of[a,b,c]){const x=f[k]+ox,y=f[k+1]+oy;T.push(x,y,f[k+2],f[k+3],f[k+4],f[k+5],f[k+6]);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
@@ -208,6 +211,13 @@ function custom(M,I,h,ox,oy,G){
     face([[u0,v0,z0],[u1,v0,z0],[u1,v0,z1],[u0,v0,z1]],k,m);face([[u1,v0,z0],[u1,v1,z0],[u1,v1,z1],[u1,v0,z1]],k,m);face([[u1,v1,z0],[u0,v1,z0],[u0,v1,z1],[u1,v1,z1]],k,m);face([[u0,v1,z0],[u0,v0,z0],[u0,v0,z1],[u0,v1,z1]],k,m);face([[u0,v0,z1],[u1,v0,z1],[u1,v1,z1],[u0,v1,z1]],k,m);if(z0>low)face([[u0,v1,z0],[u1,v1,z0],[u1,v0,z0],[u0,v0,z0]],k,m)}};
   run(h.parts);
 }
+// Loops over every corner have functions of their own: the browser never makes one as long as build fast
+function bounds(F){let a=0,b=0,c=1000,d=1000;for(const f of F)for(let i=0;i<f.length;i+=9){const x=f[i],y=f[i+1];if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y}return[a,b,c,d]}
+function roofs(bi,bf){
+  const top=new Uint16Array(N2*N2);for(let i=0;i<bi.length;i+=3){const a=bi[i]*9,b=bi[i+1]*9,c=bi[i+2]*9,x0=bf[a],y0=bf[a+1],x1=bf[b],y1=bf[b+1],x2=bf[c],y2=bf[c+1],D=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);if(Math.abs(D)<.02)continue;
+    const p=Math.max(0,Math.ceil((Math.min(x0,x1,x2)-1)/2)),q=Math.min(N2-1,Math.floor((Math.max(x0,x1,x2)-1)/2)),u=Math.max(0,Math.ceil((Math.min(y0,y1,y2)-1)/2)),v=Math.min(N2-1,Math.floor((Math.max(y0,y1,y2)-1)/2));
+    for(let j=u;j<=v;j++)for(let k=p;k<=q;k++){const X=k*2+1-x0,Y=j*2+1-y0,s=(X*(y2-y0)-(x2-x0)*Y)/D,t=((x1-x0)*Y-X*(y1-y0))/D;if(s<-.01||t<-.01||s+t>1.01)continue;const z=Math.round((bf[a+2]+(bf[b+2]-bf[a+2])*s+(bf[c+2]-bf[a+2])*t+20)*10);if(z>top[j*N2+k])top[j*N2+k]=z}}
+  return top}
 function build(ti,tj,text){
   const [X0,Y0,,,TS]=G,ox=X0+ti*TS,oy=Y0+tj*TS,sd=(ti*73856093^tj*19349663)|0;let rs=sd;const rand=()=>rnd(rs++);
   const r=new Reader(b64(text));
@@ -258,9 +268,11 @@ function build(ti,tj,text){
   // granite quays: a wall down to the water and a flat edge on top
   // no stone edge on top where a street or a bridge comes out over the water
   const RB=new Map();if(quay.length)for(let q=ti-1;q<=ti+1;q++)for(let w=tj-1;w<=tj+1;w++)for(const i of byTile[q+','+w]||[]){const e=R.E[i];if(e.f&4||e.k>12)continue;const p=e.p,h=e.w/2+(e.s||0)+1.2;for(let k=3;k<p.length;k+=3){const ax=p[k-3]-ox,ay=p[k-2]-oy,bx=p[k]-ox,by=p[k+1]-oy,x0=Math.min(ax,bx)-h,x1=Math.max(ax,bx)+h,y0=Math.min(ay,by)-h,y1=Math.max(ay,by)+h;if(x1<-10||x0>1010||y1<-10||y0>1010)continue;const s=[ax,ay,bx-ax,by-ay,h];for(let gy=Math.floor(y0/32);gy<=Math.floor(y1/32);gy++)for(let gx=Math.floor(x0/32);gx<=Math.floor(x1/32);gx++){const c=gy*1024+gx;let a=RB.get(c);if(!a)RB.set(c,a=[]);a.push(s)}}}
-  const DK=[];for(let q=ti-1;q<=ti+1;q++)for(let w=tj-1;w<=tj+1;w++)for(const i of byTile[q+','+w]||[]){const e=R.E[i];if(!e.up||e.k>12)continue;const p=e.p;for(let k=3;k<p.length;k+=3)DK.push([p[k-3]-ox,p[k-2]-oy,p[k]-ox,p[k+1]-oy,e.w/2+(e.s||0)+.4,p[k-1]+hgt(p[k-3],p[k-2]),p[k+2]+hgt(p[k],p[k+1]),i])}
+  // in squares of 32 m, so that only those near a point are looked at
+  const DK=new Map(),addDeck=d=>{const h=d[4]+.01;for(let y=Math.floor((Math.min(d[1],d[3])-h)/32);y<=Math.floor((Math.max(d[1],d[3])+h)/32);y++)for(let x=Math.floor((Math.min(d[0],d[2])-h)/32);x<=Math.floor((Math.max(d[0],d[2])+h)/32);x++){const k=y*1024+x,a=DK.get(k);if(a)a.push(d);else DK.set(k,[d])}};
+  for(let q=ti-1;q<=ti+1;q++)for(let w=tj-1;w<=tj+1;w++)for(const i of byTile[q+','+w]||[]){const e=R.E[i];if(!e.up||e.k>12)continue;const p=e.p;for(let k=3;k<p.length;k+=3)addDeck([p[k-3]-ox,p[k-2]-oy,p[k]-ox,p[k+1]-oy,e.w/2+(e.s||0)+.4,p[k-1]+hgt(p[k-3],p[k-2]),p[k+2]+hgt(p[k],p[k+1]),i])}
   // is there no other deck at the same height right beside this one?
-  const edgeOf=self=>(x,y,z)=>!DK.some(([ax,ay,bx,by,h,za,zb,i])=>{if(i===self)return false;const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-dx*t,y-ay-dy*t)<h&&Math.abs(za+(zb-za)*t-z)<1.6});
+  const edgeOf=self=>(x,y,z)=>!DK.get(Math.floor(y/32)*1024+Math.floor(x/32))?.some(([ax,ay,bx,by,h,za,zb,i])=>{if(i===self)return false;const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-dx*t,y-ay-dy*t)<h&&Math.abs(za+(zb-za)*t-z)<1.6});
   const onRoad=(x,y)=>{const A=RB.get(Math.floor(y/32)*1024+Math.floor(x/32));if(!A)return false;for(const[ax,ay,dx,dy,h]of A){const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));if(Math.hypot(x-ax-dx*t,y-ay-dy*t)<h)return true}return false};
   const qtop=(x,y,ex,ey,r)=>Math.max(HG(x,y)+.04,HG(x+ex*1.4,y+ey*1.4),HG(x+ex*2.8,y+ey*2.8),r?HG(x+ex*3.8,y+ey*3.8):-1e9);
   const Q2=[],QR=[];let qx0=1e9,qy0=1e9,qx1=-1e9,qy1=-1e9;
@@ -422,7 +434,7 @@ function build(ti,tj,text){
     if(fl&1&&HOMES.some(h=>h.span&&h.t===ti+'_'+tj&&h.span.off.some(z=>Math.hypot(z[0]-ox-(p[0]+p[c*3-3])/2,z[1]-oy-(p[1]+p[c*3-2])/2)<z[2])))continue;
     if(fl&1){let L=0;const S=[0];for(let i=3;i<p.length;i+=3){L+=Math.hypot(p[i]-p[i-3],p[i+1]-p[i-2]);S.push(L)}
       let q=[];const H=L>28?4.9:.35,sl=L>28?Math.max(.12,2*H/L*1.6):.2;for(let s=0;s<=L;s+=Math.min(4,L/2)){let j=1;while(j<S.length-1&&S[j]<s)j++;const t=(s-S[j-1])/((S[j]-S[j-1])||1);q.push(p[j*3-3]+(p[j*3]-p[j*3-3])*t,p[j*3-2]+(p[j*3+1]-p[j*3-2])*t,Math.min(H,s*sl,(L-s)*sl))}
-      if(fl&2)q=p;const[qa,hb]=lift(q);band(M,J[0],qa,w/2,cc,0,0,.05,false);if(fl&4)for(let i=3;i<qa.length;i+=3)DK.push([qa[i-3],qa[i-2],qa[i],qa[i+1],w/2+.4,qa[i-1],qa[i+2],-1]); // a platform: no railing, and none on the track beside it
+      if(fl&2)q=p;const[qa,hb]=lift(q);band(M,J[0],qa,w/2,cc,0,0,.05,false);if(fl&4)for(let i=3;i<qa.length;i+=3)addDeck([qa[i-3],qa[i-2],qa[i],qa[i+1],w/2+.4,qa[i-1],qa[i+2],-1]); // a platform: no railing, and none on the track beside it
       sides(M,J[0],qa,w/2,false,!(fl&4)&&Math.max(...q.filter((_,i)=>i%3===2))>1,rgbm(150,146,140,22),hb);walkPaths.push(q);decks.push({w:w/2,p:new Float32Array(q)})}
     else{band(M,I[1],p,w/2,cc,0,0,0,ty<4||ty===5);if(ty<4){walkPaths.push(p);PW.push([p,w/2])}if(ty<5)pave(p,w/2,ty===4?206:205)}
     if(ty===10)for(let i=3;i<p.length;i+=3){const L=Math.hypot(p[i]-p[i-3],p[i+1]-p[i-2]);for(let s=0;s<=L;s+=1){const x=(p[i-3]+(p[i]-p[i-3])*s/L)/2|0,y=(p[i-2]+(p[i+1]-p[i-2])*s/L)/2|0;if(x>=0&&y>=0&&x<N2&&y<N2)ras[y*N2+x]=20}}
@@ -551,13 +563,11 @@ function build(ti,tj,text){
   const pack=A=>{let n=0;for(const L of A)for(const c of L)n+=c.length;const gi=new Uint32Array(n),go=new Uint32Array(A.length*257);let i=0;A.forEach((L,k)=>{L.forEach((c,q)=>{go[k*257+q]=i;gi.set(c,i);i+=c.length});go[k*257+256]=i});return[gi,go]};
   const[gi,go]=pack(all),[bi,bo]=pack([cells(K,B)]);
   let hz=0;const bf=B.out();for(let i=0;i<bf.length;i+=27){const z=bf[i+2]-HG(bf[i],bf[i+1]);if(z>hz)hz=z}
-  const gf=N.out();const bb=[0,0,1000,1000];for(const f of[gf,bf])for(let i=0;i<f.length;i+=9){if(f[i]<bb[0])bb[0]=f[i];if(f[i]>bb[2])bb[2]=f[i];if(f[i+1]<bb[1])bb[1]=f[i+1];if(f[i+1]>bb[3])bb[3]=f[i+1]}
+  const gf=N.out();const bb=bounds([gf,bf]);
   const wp=walkPaths.filter(p=>p.length>3).map(p=>new Float32Array(p));
   const rb=new Uint8Array(N2*N2+7>>3);for(let i=0;i<rf.length;i++)if(rf[i])rb[i>>3]|=1<<(i&7);
   // how high the roofs are, in tenths of a metre above -20, for whoever comes from the air
-  const top=new Uint16Array(N2*N2);for(let i=0;i<bi.length;i+=3){const a=bi[i]*9,b=bi[i+1]*9,c=bi[i+2]*9,x0=bf[a],y0=bf[a+1],x1=bf[b],y1=bf[b+1],x2=bf[c],y2=bf[c+1],D=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);if(Math.abs(D)<.02)continue;
-    const p=Math.max(0,Math.ceil((Math.min(x0,x1,x2)-1)/2)),q=Math.min(N2-1,Math.floor((Math.max(x0,x1,x2)-1)/2)),u=Math.max(0,Math.ceil((Math.min(y0,y1,y2)-1)/2)),v=Math.min(N2-1,Math.floor((Math.max(y0,y1,y2)-1)/2));
-    for(let j=u;j<=v;j++)for(let k=p;k<=q;k++){const X=k*2+1-x0,Y=j*2+1-y0,s=(X*(y2-y0)-(x2-x0)*Y)/D,t=((x1-x0)*Y-X*(y1-y0))/D;if(s<-.01||t<-.01||s+t>1.01)continue;const z=Math.round((bf[a+2]+(bf[b+2]-bf[a+2])*s+(bf[c+2]-bf[a+2])*t+20)*10);if(z>top[j*N2+k])top[j*N2+k]=z}}
+  const top=roofs(bi,bf);
   const o={top,rf:rb,ti,tj,gv:gf,gi,go,bv:bf,bi,bo,tf,to,cf,co,lf,lo,seg:new Float32Array(seg),sc:cnt,sl:li,ras,hz,bb,wp,decks,heli};
   postMessage(o,[o.gv.buffer,gi.buffer,o.bv.buffer,o.bi.buffer,tf.buffer,cf.buffer,lf.buffer,o.seg.buffer,cnt.buffer,li.buffer,ras.buffer,rb.buffer,top.buffer]);
 }

@@ -105,7 +105,7 @@ let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog
     city=new City(R,m.grid);bar(.7);Cm=CityMap({meta,bundle,city,code:MW_&&src[0]+'\n'+MW_,rough:()=>RG,hedges:HE_,labels:LB_});Cm.ready=()=>{mapDirty=true};pl=new Player(city,world);bus=new Transit(tr,city);if(TU){for(const[i,j]of TU.apart){(R.E[i].ap||(R.E[i].ap=new Set())).add(j);(R.E[j].ap||(R.E[j].ap=new Set())).add(i)}for(const i in TU.level)R.E[i].lv=TU.level[i]}tunnels(R);
     if(self.OSLO_NOIR)pl.place(500,-40);else pl.place(rc.legs[0].s[0]-60,rc.legs[0].s[1]-40);
     lanes();city.prepare(against);spots();
-    bar(.72,'Building the streets');window.OSLO={hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:Race)(window.OSLO);Homes.start(window.OSLO);requestAnimationFrame(loop);
+    bar(.72,'Building the streets');window.OSLO={hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:Race)(window.OSLO);Homes.start(window.OSLO);Gfx.finish();requestAnimationFrame(loop);
   }catch(e){console.error(e);fail('The city data did not load. Reload to retry.')}
 })();
 // a coarse index of every tram and bus path
