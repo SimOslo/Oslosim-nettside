@@ -63,14 +63,16 @@ const isDormer=(p,a0,b0,a1,b1)=>p&&p.t==='block'&&!isChimney(p)&&p.z>=2.4&&block
 
 const polyArea=g=>{let a=0;for(let i=0,n=g.length;i<n;i++){const p=g[i],q=g[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a/2)};
 function designMetrics(design,lotSize,H){
-  const lib=H||(typeof House!=='undefined'?House:null);
+  const lib=H||(typeof House!=='undefined'?House:null),pos=v=>Number.isFinite(+v)&&+v>0?+v:0;
   if(!design||!lotSize)return{houseBya:0,mainBya:0,extBya:0,shedBya:0,carCount:0,hardExtra:0,eaveM:0,ridgeM:0,mainEaveM:0,mainRidgeM:0,extEaveM:0,extRidgeM:0,greenTrees:0};
+  const dw=pos(design.w),dd=pos(design.d);
   const hasPoly=design.style==='custom'&&Array.isArray(design.poly)&&design.poly.length>=3;
-  const mainBya=hasPoly?polyArea(design.poly):design.w*design.d,baseH=design.style==='custom'?design.base||0:0;
+  const mainBya=hasPoly?polyArea(design.poly):dw*dd,baseH=design.style==='custom'?pos(design.base):0;
   let extBya=0,extEaveM=0,extRidgeM=0,dormerEaveM=0,dormerRidgeM=0;
   if(design.style==='custom'&&Array.isArray(design.parts)&&design.parts.length){
     // Main body plus any ground-reaching extension blocks > 0.5 m above terrain (TEK17 § 5-2 / NS 3940), plus extension heights
-    const[a0,b0,a1,b1]=[design.u-design.w/2,design.v-design.d/2,design.u+design.w/2,design.v+design.d/2];
+    const du=Number.isFinite(+design.u)?+design.u:0,dv=Number.isFinite(+design.v)?+design.v:0;
+    const[a0,b0,a1,b1]=[du-dw/2,dv-dd/2,du+dw/2,dv+dd/2];
     for(const p of design.parts)if(p&&p.t==='block'){
       if(isChimney(p))continue;
       if(p.z<=1.2&&p.z+p.h+baseH>.5)extBya+=blockExtArea(p,a0,b0,a1,b1);
@@ -97,7 +99,7 @@ function designMetrics(design,lotSize,H){
   }
   const flat=design.roof==='flat'||design.style==='villa';
   const rawMainEave=design.style==='villa'?design.floors*4:lib?lib.height(design):(design.h||design.floors*3.2);
-  const roofH=flat?0:design.style==='custom'?(design.rh||0):Math.min(6,r1(Math.min(design.w,design.d)/2*(design.style==='castle'?.9:.75)));
+  const roofH=flat?0:design.style==='custom'?(design.rh||0):Math.min(6,r1(Math.min(dw,dd)/2*(design.style==='castle'?.9:.75)));
   const rawMainRidge=rawMainEave+roofH+(design.style==='castle'?6.2:0);
   const mainEaveM=Math.max(rawMainEave,dormerEaveM),mainRidgeM=Math.max(rawMainRidge,dormerRidgeM);
   const eaveM=Math.max(mainEaveM,extEaveM),ridgeM=Math.max(mainRidgeM,extRidgeM);
@@ -105,7 +107,8 @@ function designMetrics(design,lotSize,H){
 }
 
 function assess(opts={}){
-  const lotSize=opts.lotSize||[24,30],estLotM2=r1(lotSize[0]*lotSize[1]);
+  const rawLot=Array.isArray(opts.lotSize)&&opts.lotSize.length>=2?opts.lotSize:[24,30];
+  const lotSize=[Math.max(6,+rawLot[0]>0?+rawLot[0]:24),Math.max(6,+rawLot[1]>0?+rawLot[1]:30)],estLotM2=r1(lotSize[0]*lotSize[1]);
   const lotM2=Math.max(50,r1(+opts.lotM2>0?+opts.lotM2:estLotM2));
   const det=detectZone(opts),zone=opts.zone||det.zone;
   const byaPct=zone==='ab'?RULES.byaAB:RULES.byaStd;
@@ -167,15 +170,16 @@ function assess(opts={}){
   const designGreenPct=r1(designGreenM2/lotM2*100);
   const eaveLim=dm.flat?RULES.eaveFlat:RULES.eaveGable,ridgeLim=dm.flat?RULES.eaveFlat:RULES.ridgeGable;
   const existH=lockPhoto&&opts.existingMapHeightM>0?opts.existingMapHeightM+.8:0;
-  const okBya=designByaM2<=maxByaM2+.05||(lockPhoto&&existingMapByaM2>0&&dm.mainBya<=existingMapByaM2+.5&&dm.extBya<=.05&&dm.shedBya<=.05);
+  const okBya=designByaM2<=maxByaM2+.05||(lockPhoto&&existingMapByaM2>0&&dm.mainBya<=existingMapByaM2+.5&&dm.extBya<=.05&&dm.shedBya<=.05&&dm.carCount<=parkingSlots);
   const okGreen=designGreenPct+.05>=RULES.greenMinPct;
+  const customMainOk=opts.design?.style==='custom'&&dm.mainEaveM<=Math.max(eaveLim,existH)+.05&&dm.mainRidgeM<=Math.max(ridgeLim,existH)+.05;
   const okHeight=opts.design?.style==='custom'
-    ?(dm.mainEaveM<=Math.max(eaveLim,existH)+.05&&dm.mainRidgeM<=Math.max(ridgeLim,existH)+.05&&dm.extEaveM<=RULES.eaveGable+.05&&dm.extRidgeM<=RULES.ridgeGable+.05)
+    ?(customMainOk&&dm.extEaveM<=RULES.eaveGable+.05&&dm.extRidgeM<=RULES.ridgeGable+.05)
     :(dm.eaveM<=eaveLim+.05&&dm.ridgeM<=ridgeLim+.05);
   const reasons=[];
   if(!okBya)reasons.push(`BYA ${designByaM2} m² (${designByaPct} %) > ${maxByaM2} m² (${byaPct} %)`);
   if(!okGreen)reasons.push(`${tr('Green area')} ${designGreenPct} % < ${RULES.greenMinPct} %`);
-  if(!okHeight)reasons.push(`${tr('Height')} ${dm.eaveM}/${dm.ridgeM} m > ${eaveLim}/${ridgeLim} m`);
+  if(!okHeight)reasons.push(customMainOk?`${tr('Height')} ${dm.extEaveM}/${dm.extRidgeM} m > ${RULES.eaveGable}/${RULES.ridgeGable} m`:`${tr('Height')} ${dm.eaveM}/${dm.ridgeM} m > ${eaveLim}/${ridgeLim} m`);
 
   return{
     lotM2,estLotM2,zone,autoZone:det.auto,zoneReason:det.reason,heritageLocked,
@@ -250,11 +254,14 @@ function rebuildCustomParts(parts,transformBlock,mainScale){
 function fitDesign(design,lotSize,opts={}){
   const lib=opts.House||(typeof House!=='undefined'?House:null);
   if(!design||!lotSize||!lib)return design;
-  const[W,D]=lotSize,lotM2=+(opts.lotM2||W*D),zone=opts.zone||'std';
+  const W=Math.max(lib.MAX.min,+lotSize[0]>0?+lotSize[0]:24),D=Math.max(lib.MAX.min,+lotSize[1]>0?+lotSize[1]:30);
+  const lotM2=Math.max(50,+opts.lotM2>0?+opts.lotM2:W*D),zone=opts.zone||'std';
   const byaPct=zone==='ab'?RULES.byaAB:RULES.byaStd,maxBya=lotM2*byaPct/100;
   const parkSlots=clamp(Math.round(opts.parkingSlots??1),0,4);
   const lockMain=!!(opts.lockMain&&design.style==='custom');
   const d=JSON.parse(JSON.stringify(design));
+  d.w=Math.max(lib.MAX.min,+d.w>0?+d.w:lib.MAX.min);
+  d.d=Math.max(lib.MAX.min,+d.d>0?+d.d:lib.MAX.min);
   if(d.yard==='stone')d.yard='lawn';
   // Keep at most parkSlots cars in garden so surface parking does not blow past BYA
   let cars=0;

@@ -107,7 +107,7 @@ function own(d){const P=[],B=bodies(d);for(const p of d.parts){
   else if(p.t==='awning')wed(0,p.w,0,p.h,p.out,p.c,'awning');
   else if(p.t==='door'){at(-.08,p.w+.16,0,p.h+.08,.05,'#e8e4da');at(0,p.w,0,p.h,.08,p.c)}
   else if(p.t==='gate'){const archH=Math.min(p.w*.38,p.h*.32),h0=p.h-archH;
-    at(-.16,p.w+.32,0,h0,.08,'#d8d2c6','stone');at(0,p.w,0,h0,.03,'#241f1c');at(p.w/2-.03,.06,0,h0,.05,'#3a332e');
+    at(-.16,p.w+.32,0,h0,.08,'#d8d2c6','stone');at(0,p.w,0,h0,.1,p.c);at(p.w/2-.03,.06,0,h0,.12,'#3a332e');
     wed(-.16,p.w+.32,h0,p.h+.14,.1,'#d8d2c6','arch',{c2:'#22282e',m2:'glass'});at(p.w/2-.14,.28,p.h-.02,.24,.14,'#e4dfd4','stone')}
   else if(p.t==='balcony'){at(0,p.w,-.18,.18,p.out,p.c);
     if(!wf.ang){const r=onSide(b.r,p.side,p.at,p.w,p.out),k=.06,z=[p.z+.85,p.z+.95];P.push(frame([r[0]+k,r[1]+k,r[2]-k,r[3]-k],z,k,p.c));const n=Math.max(1,Math.round(p.w/.45));for(let i=0;i<=n;i++)P.push(box(onSide(b.r,p.side,p.at+(p.w-.05)*i/n,.05,p.out,.05-p.out),[p.z,p.z+.9],p.c))}
@@ -161,7 +161,7 @@ function itemProblem(q,d,[W,D]){const[x,y]=reach(q),[a,b,c,e]=footprint(d);if(q.
 function fit(d,[W,D]){const c=(v,a,b)=>Math.min(Math.max(v,a),Math.max(a,b)),o={...d};o.floors=c(Math.round(o.floors),1,MAX.floors);o.w=down(c(o.w,MAX.min,Math.min(MAX.side,W)));o.d=down(c(o.d,MAX.min,Math.min(MAX.side,D)));o.u=c(o.u,-W/2+o.w/2,W/2-o.w/2);o.v=c(o.v,o.d/2,D-o.d/2);
   if(o.style==='custom'){o.h=c(num(o.h)?o.h:floorsHigh({...o,style:'plaster'}),2,MAX.h);o.rh=c(num(o.rh)?o.rh:3,0,MAX.rh);if(!has(CODE,o.cover))delete o.cover;if(num(o.base)&&o.base>0)o.base=c(o.base,0,MAX.base);else delete o.base;
     if(o.poly!==undefined){const g=orientPoly(o.poly);if(g&&!polyProblem(g,[W,D])){o.poly=g;const[a,b,e,f]=polyBounds(g);o.w=r2(Math.max(MAX.min,e-a));o.d=r2(Math.max(MAX.min,f-b));o.u=r2((a+e)/2);o.v=r2((b+f)/2)}else delete o.poly}
-    let L=(Array.isArray(o.parts)?o.parts:[]).slice(0,MAX.parts);const ok=L.every(p=>p&&typeof p==='object')&&bodies({...o,parts:L});L=ok?L.filter(p=>!partProblem(p,o,[W,D],ok)):[];const B=bodies({...o,parts:L});o.parts=L.filter(p=>!partProblem(p,o,[W,D],B))}else{delete o.parts;delete o.h;delete o.rh;delete o.cover;delete o.base;delete o.poly}
+    let L=(Array.isArray(o.parts)?o.parts:[]).filter(p=>p&&typeof p==='object').slice(0,MAX.parts);const ok=bodies({...o,parts:L});L=ok?L.filter(p=>!partProblem(p,o,[W,D],ok)):[];const B=bodies({...o,parts:L});o.parts=L.filter(p=>!partProblem(p,o,[W,D],B))}else{delete o.parts;delete o.h;delete o.rh;delete o.cover;delete o.base;delete o.poly}
   o.items=(Array.isArray(d.items)?d.items:[]).filter(q=>q&&has(ITEM,q.k)&&num(q.u)&&num(q.v)&&num(q.a)&&!itemProblem(q,o,[W,D])).slice(0,MAX.items);return o}
 // the villa: white boxes that slide over each other, gold pillars, and room for a party on the lower roof. The drawn one at John Colletts allé 3 is the model
 function villa(d,r,H,tc,tm,on){

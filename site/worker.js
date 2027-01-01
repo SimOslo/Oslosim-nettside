@@ -124,7 +124,7 @@ function box(M,I,cx,cy,ux,uy,hl,hw,z0,z1,c,ct){
   quad(I,...p.map(q=>M.v(q[0],q[1],z1,q[0],q[1],0,1,UP,ct??c)));
 }
 // Houses that people have described themselves. The parts are given in the house's own axes and take the place of the measured shape
-let HOMES=[],FRONTS=[]; // fronts read from players' photos: [x, y, kind, [r, g, b]]
+let HOMES=[],FRONTS=[],SEEN=[],TYPES={}; // fronts read from players' photos: [x, y, kind, [r, g, b]]
 // Trees keep off streets, rails and paths. A trunk in the way moves to the kerb, or goes when there is no room for it there.
 // Under a raised road it stays lower than the road, and a crown reaches only a little way out over the lanes.
 let EB=null; // the area each street covers
@@ -182,6 +182,128 @@ const NE=new Map(),CP=new Map(),HE=new Map(); // streets at each junction, bike 
 const home=(o,ti,tj,ox,oy)=>{if(!HOMES.some(h=>h.t===ti+'_'+tj))return null;let x=0,y=0;const n=o.length/2;for(let i=0;i<n;i++){x+=o[i*2]/n;y+=o[i*2+1]/n}return HOMES.find(h=>h.t===ti+'_'+tj&&Math.hypot(h.c[0]-ox-x,h.c[1]-oy-y)<.6)||null};
 // other pieces of a building that a recipe takes the place of
 const gone=(o,ox,oy)=>{let x=0,y=0;const n=o.length/2;for(let i=0;i<n;i++){x+=o[i*2]/n;y+=o[i*2+1]/n}return HOMES.some(h=>h.gone&&h.gone.some(c=>Math.hypot(c[0]-ox-x,c[1]-oy-y)<.6))};
+// ---------- fronts as they are seen in photos
+// The fronts in gfx.js have windows at a fixed distance and floors of a fixed height, both from the seed. Where photos say how it really is, the front is measured with another ruler:
+// the same pattern is stretched until it has the right number of both. No corners are added, and the walls stand where they stood.
+// Two kinds come in: a list from data/photofronts.json (see tools/city/photofronts.py), and a recipe a player has made from a photo (front.js). Both become {x, y, f, sp, m, s, h, w}; sp: metres between two windows
+const plan=q=>Array.isArray(q)?{x:q[0],y:q[1],f:q[2],sp:q[3],m:q[7]||0,s:q[8]||0,h:q[9]||0,w:q.length>4?[{az:q[4],d:q[5]?[0,0,50,100][q[5]]:-1,b:q[6]}]:[]}:null;
+const made=f=>({x:f[0],y:f[1],f:f[4].f,sp:0,m:f[4].m,s:f[4].s,h:f[4].h,w:f[4].w.map(w=>({...w}))});
+const bays=st=>st===1||st===2||st===6,bayOf=(st,seed)=>st===1?2.4:2.05+.75*(seed*13%1),highFor=(st,seed,n)=>st===3?.65+n*3.7:st===1?2.9+(n-1)*2.8+.1:(st===6?4.3:seed*5%1<.45?3.3:4.1)+(n-1)*(3.15+.55*(seed*7%1))+.75;
+// finds the wall each part of the plan is about, among EG. A player's wall is known by its middle. For the others: the wall that the line from the building to the camera goes through, the one nearest the camera.
+// If it goes through none, the nearest of those that are long enough: the others look into the yard
+function findWalls(EG,see,ox,oy){for(const w of see.w){let e=null;
+  if(w.p){let m=2.5;const x=w.p[0]-ox,y=w.p[1]-oy;for(const q of EG){const d=Math.hypot(q.x+q.dx*q.l/2-x,q.y+q.dy*q.l/2-y);if(d<m){m=d;e=q}}}
+  else{const sx=Math.sin(w.az*Math.PI/180),sy=Math.cos(w.az*Math.PI/180),L=EG.filter(e=>e.l>4&&e.dy*sx-e.dx*sy<-.75),X=see.x-ox,Y=see.y-oy,hit=e=>{const c=e.dx*sy-e.dy*sx;if(Math.abs(c)<.05)return-1;const k=((X-e.x)*sy-(Y-e.y)*sx)/c;return k<0||k>e.l?-1:-((e.x+e.dx*k-X)*sx+(e.y+e.dy*k-Y)*sy)},near=e=>(e.x+e.dx*e.l/2)*sx+(e.y+e.dy*e.l/2)*sy,long=Math.max(0,...L.map(e=>e.l));
+    e=L.filter(q=>hit(q)>0).sort((a,b)=>hit(b)-hit(a))[0]||L.filter(q=>q.l>=long*.5).sort((a,b)=>near(a)-near(b))[0]||null}
+  w.e=e}
+  // the other walls get windows as far apart as on those that were seen
+  const S=see.w.filter(w=>w.e&&w.n).map(w=>w.e.l/w.n).sort((a,b)=>a-b);if(S.length&&!see.sp)see.sp=Math.max(1.1,Math.min(7,S[S.length>>1]))}
+function ruler(B,n0,st,seed,see){const f=B.f,u=B.u,H=[];if(!bays(st)&&st!==3)return 0;
+  // no storey gets lower than 2.45 m: on a slope the wall may be much higher on one side
+  // the height of the eaves. Every wall that begins at the ground counts as much as it is long, and a little below the middle is taken, so that gables, towers and dormers do not push the upper row of windows out over the top
+  // when a wall was seen in a photo, only that one counts: the storeys were counted there
+  const on=(x,y)=>see.w.some(({e})=>{if(!e)return false;const X=x-e.x,Y=y-e.y,t=X*e.dx+Y*e.dy;return t>-.3&&t<e.l+.3&&Math.abs(X*e.dy-Y*e.dx)<.5}),F=[];
+  let sum=0;for(let i=n0;i+3<B.n;i++){const k=i*9;if((u[k+8]>>>24&63)!==st||u[k+35]!==u[k+8]||u[k+34]!==u[k+7]||f[k]!==f[k+27]||f[k+1]!==f[k+28]||f[k+2]>=f[k+29])continue;i+=3;if(f[k+4]>1.5)continue;const h=Math.min(f[k+6],f[k+33]),l=Math.hypot(f[k+9]-f[k],f[k+10]-f[k+1]);if(h>1.5){H.push([h,l]);if(on((f[k]+f[k+9])/2,(f[k+1]+f[k+10])/2))F.push([h,l])}}if(!H.length)return 0;
+  if(F.reduce((a,q)=>a+q[1],0)>=3){H.length=0;H.push(...F)}sum=H.reduce((a,q)=>a+q[1],0);
+  H.sort((a,b)=>a[0]-b[0]);let w=0,h=0;for(const[a,l]of H){h=a;if((w+=l)>=sum*.4)break}
+  // nobody has counted the storeys of a building that only has a kind: then the height says how many there are room for
+  if(!see.f)see.f=Math.max(1,Math.round((h-.45)/see.fh));
+  const kv=Math.max(.55,Math.min((st===3?3.7:st===1?2.8:3.15+.55*(seed*7%1))/2.45,highFor(st,seed,see.f)/h));
+  // h: 1 when the openings on the ground floor are round at the top, 2 when the windows are wide, 3 for both. gfx.js is told by a thousand more bays for each
+  for(let i=n0;i<B.n;i++){const k=i*9;if((u[k+8]>>>24&63)!==st)continue;f[k+4]*=kv;f[k+6]*=kv;if(see.h&&f[k+5]>=0)f[k+5]+=see.h*1000}return kv}
+// ---------- kinds of buildings
+// Nine kinds that Oslo has many of. A kind never changes the outline, the height or the roof from the map: it says how the pattern of the front is drawn (the same rulers as for photos, above), and what is built on the walls.
+// Which kind a building is comes from data/buildtypes.json, one character for each building in the order of the tile (tools/city/buildtypes.py). 0: not known, and the building looks as it always did
+// wood, wall: what is asked of gfx.js for a house of timber and of plaster. fh: metres between two storeys. sp: metres between two windows, 0 for the building's own. h: as in front.js
+const KIND=[null,
+  {n:'swiss',wood:1,wall:2,fh:2.95,sp:2.3,h:0},        // timber from 1860-1920: tall windows with broad frames, carved boards in the gables, a veranda
+  {n:'functional',wood:2,wall:1,fh:2.8,sp:3.3,h:2},    // villas from the 1930s: wide windows, also round the corners, and a thin roof over the door
+  {n:'postwar',wood:3,wall:1,fh:2.65,sp:3.1,h:0},      // small simple houses from 1945-1975: low windows with two panes, a step and a small roof at the door
+  {n:'row',wood:3,wall:1,fh:2.7,sp:3,h:0},             // row houses: the same home again and again, each with its door, and screens between the gardens
+  {n:'townhouse',wood:1,wall:2,fh:3.5,sp:0,h:0},       // blocks from 1870-1925: bands and a cornice, a door, and for some of them rich mouldings, round openings at the street, a gateway or a bay window
+  {n:'block1930',wood:2,wall:1,fh:2.95,sp:3,h:2},      // blocks from 1925-1945: smooth walls, wide windows, rounded balconies
+  {n:'slab',wood:3,wall:1,fh:2.8,sp:3.3,h:2},          // long blocks from 1946-1985: rows of balconies on one side, a door for each stair on the other
+  {n:'newflats',wood:2,wall:1,fh:3,sp:3.2,h:2},        // flats from after 1985: glass balconies that change side from storey to storey
+  {n:'garage',wood:2,wall:0,fh:0,sp:0,h:0}];           // garages and sheds: no windows, but a door for each car
+// how the building is drawn when it is of a kind: [style, mouldings]. What a photo or a player has said about the front goes first
+const dressed=(t,st,deco,seen)=>{const k=KIND[t];if(t===9)return[0,st===1?2:0];if(st!==1&&st!==2&&st!==6)st=t===1||t===3?1:2;return[st,st===1?k.wood:deco||(t===5&&seen?.m)||k.wall]};
+// near: how far a point is from the closest street. busy: is there another roof at the point?
+function kit(B,K,t,EG,GA,see,st,seed,kv,bw0,g,HG,wc,ar,near,busy){
+  const white=rgbm(222,220,212,31),grey=rgbm(150,148,142,30),slab=rgbm(196,193,186,30),dark=rgbm(74,86,96,31),iron=rgbm(40,42,46,31),R=i=>{const v=Math.sin(seed*991+i*57.3)*43758.5;return v-Math.floor(v)};
+  const pt=(e,s,o)=>[e.x+e.dx*s+e.dy*o,e.y+e.dy*s-e.dx*o];
+  // a board or slab on a wall: s along it, o out from it. sides: 1 the front, 2 the top, 4 the underside, 8 the ends. What nobody sees is not built
+  const face=(a,b,z0,z1,N,c,u0=0,u1=0)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]);quad(K,B.v(a[0],a[1],z0,u0,0,0,z1-z0,N,c),B.v(b[0],b[1],z0,u0+(u1||l),0,0,z1-z0,N,c),B.v(b[0],b[1],z1,u0+(u1||l),z1-z0,0,z1-z0,N,c),B.v(a[0],a[1],z1,u0,z1-z0,0,z1-z0,N,c))};
+  const flat=(P,z,c,up)=>{const b=B.n,N=up?UP:nrm(0,0,-1);for(const p of P)B.v(p[0],p[1],z,p[0],p[1],0,1,N,c);for(let i=2;i<P.length;i++)up?K.push(b,b+i-1,b+i):K.push(b,b+i,b+i-1)};
+  const put=(e,s,w,o0,o1,z0,z1,c,sides=11)=>{const a=pt(e,s-w/2,o1),b=pt(e,s+w/2,o1),p=pt(e,s-w/2,o0),q=pt(e,s+w/2,o0);if(sides&1)face(a,b,z0,z1,nrm(e.dy,-e.dx,0),c);if(sides&8){face(p,a,z0,z1,nrm(-e.dx,-e.dy,0),c);face(b,q,z0,z1,nrm(e.dx,e.dy,0),c)}if(sides&2)flat([a,b,q,p],z1,c,true);if(sides&4)flat([a,b,q,p],z0,c,false)};
+  const sheet=(e,s,w,o,z0,z1,c)=>face(pt(e,s-w/2,o),pt(e,s+w/2,o),z0,z1,nrm(e.dy,-e.dx,0),c);
+  const G0=st===1?2.9:st===6?4.3:seed*5%1<.45?3.3:4.1,FH=st===1?2.8:3.15+.55*(seed*7%1),F=see.f||1,Z=k=>g+(k?G0+(k-1)*FH:0)/(kv||1),step=FH/(kv||1);
+  const foot=(e,s,o=.6)=>{const p=pt(e,s,o);return HG(p[0],p[1])},top=e=>e.top,open=(e,s,o)=>{const p=pt(e,s,o);return !busy(p[0],p[1])};
+  const bays=e=>{const bw=e.bw||bw0;return{n:Math.max(0,e.n),bw,at:k=>(e.l-Math.max(0,e.n)*bw)/2+(k+.5)*bw}};
+  // what was seen on a wall is not built twice, and not where the photo showed there is none
+  const told=e=>see.w.find(w=>w.e===e),street=e=>{const p=pt(e,e.l/2,2);return near(p[0],p[1])};
+  const L=EG.filter(e=>e.top-g>1.6),long=Math.max(0,...L.map(e=>e.l));if(!L.length)return;
+  const main=L.filter(e=>e.l>=(t>5&&t<9?long*.6:Math.min(4,long*.6))).sort((a,b)=>street(a)-Math.min(a.l,14)*.35-street(b)+Math.min(b.l,14)*.35)[0];
+  const facing=(a,b)=>a.dx*b.dx+a.dy*b.dy<-.9,back=L.filter(e=>facing(e,main)&&e.l>=main.l*.5).sort((a,b)=>b.l-a.l)[0];
+  const woodDoor=[[168,78,62],[84,124,104],[78,96,132],[178,128,84],[112,112,116]][R(1)*5|0];
+  const door=(e,s,w=1,h=2.15,frame=true)=>{const G=foot(e,s);if(frame)sheet(e,s,w+.24,.05,G-.2,G+h+.16,white);sheet(e,s,w,.07,G-.2,G+h,rgbm(...woodDoor,23));return G};
+  const canopy=(e,s,w,o,z,c=slab)=>put(e,s,w,0,o,z,z+.12,c,15);
+  // a garage stands by a street. Sheds and cabins in a garden have a plain door
+  if(t===9){const e=ar<11||long<2.4?null:main,cars=e&&e.l>=2.7&&street(e)<20?Math.min(8,Math.max(1,Math.floor((e.l-.3)/2.75))):0,o=e||main;
+    if(!cars){door(o,Math.min(o.l/2,1),Math.min(.9,o.l*.6),Math.min(1.95,o.top-foot(o,o.l/2)-.15));return}
+    for(let i=0;i<cars;i++){const s=e.l*(i+.5)/cars,G=foot(e,s),h=Math.min(2.1,e.top-G-.2);if(h<1.5)continue;sheet(e,s,2.6,.04,G-.2,G+h+.1,white);sheet(e,s,2.4,.06,G-.2,G+h,R(3)<.6?rgbm(214,213,206,128):rgbm(...woodDoor,128))}return}
+  // boards at the corners, and along the slopes of the gables
+  const corner=(w,c)=>{for(const e of L){if(e.l<1.2)continue;const G=Math.min(foot(e,0,.1),foot(e,e.l,.1))-.3;for(const s of[w/2,e.l-w/2])sheet(e,s,w,.03,G,e.top-.02,c)}};
+  const verge=(d,c,lace)=>{for(const[ax,ay,bx,by,za,zb,nx,ny]of GA){const l=Math.hypot(bx-ax,by-ay);if(l<1||Math.abs(za-zb)/l<.25)continue;const o=.12,N=nrm(nx,ny,0),q=(f,z)=>B.v(ax+(bx-ax)*f+nx*o,ay+(by-ay)*f+ny*o,za+(zb-za)*f+z,0,0,0,1,N,c);quad(K,q(0,-d),q(1,-d),q(1,.1),q(0,.1));
+      if(lace){const n=Math.min(12,Math.max(2,Math.round(l/.5)));for(let i=0;i<n;i++)K.push(q((i+.12)/n,-d+.02),q((i+.5)/n,-d-.26),q((i+.88)/n,-d+.02))}}};
+  const balcony=(e,s,w,o,z,c,rail=1,sides=15)=>{put(e,s,w,0,o,z-.16,z,slab,7);put(e,s,w,0,o,z,z+rail,c,9);sheetBack(e,s,w,o,z,rail,c)};
+  // the inside of the rail, so that it is not seen through from the building's side
+  const sheetBack=(e,s,w,o,z,h,c)=>face(pt(e,s+w/2,o-.04),pt(e,s-w/2,o-.04),z,z+h,nrm(-e.dy,e.dx,0),c);
+  const may=e=>{const w=told(e);return !w||w.b===undefined&&w.d===undefined},mayDoor=e=>{const w=told(e);return !w||!(w.d>=0)};
+  if(t===1){corner(.16,white);verge(.24,white,true);const e=main,w=Math.min(4.6,e.l*.6),s=R(5)<.5?e.l/2:Math.max(w/2+.2,e.l*.3),o=1.8;
+    if(e.l>=4.5&&F>1&&street(e)>3.5&&open(e,s,2.6)&&open(e,s-w/2,2.6)&&open(e,s+w/2,2.6)&&mayDoor(e)){const G=Math.max(foot(e,s),foot(e,s,o)),z=Math.min(Z(1)+.05,G+3);put(e,s,w,0,o,G-.6,G+.35,grey);put(e,s,w+.3,0,o+.15,z-.1,z,white,15);
+      for(const i of[0,1,2,3]){const x=s-w/2+.08+(w-.16)*i/3;put(e,x,.11,o-.11,o,G+.35,z-.1,white,9)}
+      const gap=i=>i===1;for(const i of[0,1,2]){const x=s-w/2+w*(i+.5)/3;if(gap(i))continue;put(e,x,w/3,o-.07,o-.02,G+1.22,G+1.3,white,3);for(let k=1;k<5;k++)sheet(e,x-w/6+w/3*k/5,.07,o-.05,G+.35,G+1.22,white)}
+      put(e,s,1.2,o,o+.5,G-.4,G+.16,grey);sheet(e,s,1.2,.05,G+.3,G+2.55,white);sheet(e,s,.96,.07,G+.35,G+2.45,rgbm(...woodDoor,23));
+      if(F>1)for(const x of[s-w/2+.04,s+w/2-.04])put(e,x,.06,0,o,z+.82,z+.9,white,3),put(e,s,w,o-.06,o,z+.82,z+.9,white,3)}
+    else if(mayDoor(e)){const x=bays(e).n?bays(e).at(bays(e).n>>1):e.l/2,G=door(e,x,1,2.3);canopy(e,x,1.7,.9,G+2.6,white)}return}
+  if(t===2||t===3){const e=main,b=bays(e),x=b.n>1?b.at(R(6)<.5?0:b.n-1):e.l/2;
+    if(mayDoor(e)&&e.l>2.5){const G=door(e,x,1,2.1,t===3);put(e,x,1.7,0,1.1,G-.4,G+.16,grey);canopy(e,x,t===2?2.2:1.7,t===2?1.15:.95,G+2.4,t===2?white:slab);if(t===2)put(e,x+1,.07,1,1.07,G+.1,G+2.4,iron,9)}
+    if(t===3){verge(.2,white,false);corner(.1,white);return}
+    // windows round the corners that stick out, at most three of them
+    let n=0;for(let i=0;i<EG.length&&n<3;i++){const a=EG[i],q=EG.find(w=>w!==a&&Math.hypot(a.x+a.dx*a.l-w.x,a.y+a.dy*a.l-w.y)<.2);if(!q||a.l<3.4||q.l<3.4||a.dx*q.dy-a.dy*q.dx<.7||R(20+i)<.25)continue;n++;
+      // it takes the place of the last window of the pattern on each wall, or there would be two on top of each other
+      const reach=(v,last)=>{const b=bays(v);if(!b.n)return 1.5;const m=b.at(last?b.n-1:0);return Math.min(v.l*.45,(last?v.l-m:m)+1.32)},wa=reach(a,true),wq=reach(q,false);if(wa>3.4||wq>3.4)continue;
+      for(let k=0;k<Math.min(F,3);k++){const m=Z(k)+((k?FH:G0)*.5+.16)/(kv||1),r=(st===1?.68:1.1)/(kv||1),z=m-r,h=2*r;if(z+h>Math.min(a.top,q.top)-.1||z<Math.max(foot(a,a.l),foot(q,0))+.35)continue;
+        for(const[v,s,w]of[[a,a.l-wa/2+.06,wa],[q,wq/2-.06,wq]]){sheet(v,s,w,.05,z-.07,z+h+.07,white);const p=Math.max(2,Math.round(w/.95)),g=(w-.1)/p;for(let i=0;i<p;i++)sheet(v,s-w/2+.05+g*(i+.5),g-.09,.065,z,z+h,dark)}}}
+    return}
+  if(t===4){const S=L.filter(e=>e.l>=long*.7).sort((a,b)=>street(a)-street(b)),e=S[0],n=Math.max(1,Math.round(e.l/6.2)),c=rgbm(...woodDoor,23);
+    for(let i=0;i<n;i++){const s=e.l*(i+(i&1?.78:.22))/n,G=foot(e,s);sheet(e,s,1.24,.05,G-.2,G+2.3,white);sheet(e,s,1,.07,G-.2,G+2.12,c);canopy(e,s,1.7,1,G+2.42,white);put(e,s,1.5,0,1,G-.3,G+.14,grey);if(i){const q=bays(e),m=(e.l-q.n*q.bw)/2,x=q.n>1?m+Math.round((e.l*i/n-m)/q.bw)*q.bw:e.l*i/n;sheet(e,x,.14,.04,foot(e,x)-.2,e.top-.05,white)}}
+    const d=L.find(w=>facing(w,e)&&w.l>=e.l*.6);if(d)for(let i=1;i<n;i++){const x=d.l*i/n,G=foot(d,x,1.2);if(open(d,x,2.2))put(d,x,.12,0,2.4,G-.3,G+1.85,rgbm(128,104,78,23))}
+    verge(.2,white,false);return}
+  if(t===5){for(const e of L.filter(e=>e.l>=9&&street(e)<street(main)+8).slice(0,2)){const b=bays(e);if(b.n<4)continue;const w=told(e),k=R(7+e.l)<.5?1:b.n-2;
+      if(st!==6&&!(w&&w.d>=0)&&R(11+e.l)>=.12){const x=b.at(k),G=door(e,x,1.5,2.7);put(e,x,1.9,0,.35,G-.3,G+.14,grey)}
+      else if(st!==6&&e.l>=13&&!(w&&w.d>=0)){const x=b.at(k),G=foot(e,x),W=Math.min(2.7,b.bw*1.15),h=Math.min(3.1,(Z(1)-G)*.86),q=W/2,c=rgbm(206,200,188,31),arch=(r,o,m,z)=>{const P=[];for(let i=0;i<=8;i++){const a=Math.PI*i/8;P.push([x+r*Math.cos(a),z+r*.55*Math.sin(a)])}const B0=B.n,N=nrm(e.dy,-e.dx,0);for(const[s,zz]of[[x-r,G-.3],[x+r,G-.3],...P]){const p=pt(e,s,o);B.v(p[0],p[1],zz,0,0,0,1,N,m)}for(let i=2;i<11;i++)K.push(B0,B0+i-1,B0+i)};arch(q+.22,.07,c,G+h-q*.55);arch(q,.09,rgbm(38,31,27,23),G+h-q*.55)}
+      // the bay window goes up from the second storey and stops below the top one
+      if(F>=4&&e.l>=12&&R(9+e.l)<.15&&!(w&&Array.isArray(w.b)&&w.b.length)&&b.n>=5){const m=b.n>>1,x=b.at(m),W=b.bw*1.16,o=.85,z0=Z(1)-.15,z1=Z(F-1)-.1,N=nrm(e.dy,-e.dx,0),a=pt(e,x-W/2,o),d=pt(e,x+W/2,o),p=pt(e,x-W/2,0),q=pt(e,x+W/2,0);
+        const bp=2.05+.75*(seed*13%1),u0=m*bp-(W/b.bw-1)*bp/2,u1=u0+W/b.bw*bp,V=(P,z,u)=>B.v(P[0],P[1],z,u,(z-g)*kv,b.n+seed+1000*see.h,(z1-g)*kv+9,N,wc);quad(K,V(a,z0,u0),V(d,z0,u1),V(d,z1,u1),V(a,z1,u0));
+        const side=wc&0xffffff|23<<24;face(p,a,z0,z1,nrm(-e.dx,-e.dy,0),side);face(d,q,z0,z1,nrm(e.dx,e.dy,0),side);flat([a,d,q,p],z0,slab,false);put(e,x,W+.2,0,o+.1,z1,z1+.22,slab,11)}}return}
+  if(t===6||t===7||t===8){if(F<3)return;const e=t===7&&back&&back.l>=10&&street(back)>street(main)?back:main,done=told(e)&&!may(e),b=bays(e);
+    const H=e.top;if(!done&&b.n>1&&e.l>=7){
+      if(t===6){const every=Math.max(3,Math.round(11/b.bw)),c=rgbm((wc&255)*.5+112|0,(wc>>8&255)*.5+110|0,(wc>>16&255)*.5+104|0,31);for(let k=R(4)*every|0;k<b.n;k+=every)for(let f=1;f<F&&f<9;f++){const s=b.at(k),z=Z(f)+.05,w=Math.min(2.9,b.bw*1.1)/2,o=1.15;if(z+1.2>H)continue;
+          const P=[];for(let i=0;i<=5;i++){const a=Math.PI*i/5;P.push([s-w*Math.cos(a),.12+o*Math.sin(a)*(1-.12*Math.abs(Math.cos(2*a)))])}P[0][1]=0;P[5][1]=0;const q=P.map(([x,y])=>pt(e,x,y));flat(q,z-.16,slab,false);flat(q,z,slab,true);for(let i=0;i<5;i++){const A=q[i],C=q[i+1],l=Math.hypot(C[0]-A[0],C[1]-A[1])||1,x=(C[0]-A[0])/l,y=(C[1]-A[1])/l;face(A,C,z-.16,z+.95,nrm(y,-x,0),c);face(C,A,z,z+.95,nrm(-y,x,0),c)}}}
+      if(t===7){const c=[rgbm(206,202,192,31),rgbm(150,70,54,31),rgbm(92,112,120,31),rgbm(196,160,88,31)][R(8)*4|0];for(let k=R(4)<.5?0:1;k<b.n;k+=2)for(let f=1;f<F&&f<14;f++){const z=Z(f)+.05;if(z+1.2>H)break;balcony(e,b.at(k),Math.min(b.bw*.98,3.3),1.3,z,c)}}
+      if(t===8){const c=rgbm(150,172,178,31);for(let f=1;f<F&&f<14;f++)for(let k=f&1;k<b.n;k+=2){const z=Z(f)+.05;if(z+1.2>H)break;balcony(e,b.at(k),Math.min(b.bw*1.02,3.6),1.55,z,c,1.05)}}}
+    // a door for each stair
+    const d=t===7&&e===back?main:t===7?back||main:main,wd=told(d);if(st!==6&&d&&d.l>=8&&!(wd&&wd.d>=0)){const n=Math.max(1,Math.min(6,Math.round(d.l/19))),q=bays(d);if(!q.n)return;for(let i=0;i<n;i++){const x=q.at(Math.min(q.n-1,Math.floor(q.n*(i+.5)/n)));const G=foot(d,x);sheet(d,x,1.9,.05,G-.2,G+2.5,white);sheet(d,x,1.6,.07,G-.2,G+2.35,t===8?dark:rgbm(...woodDoor,23));canopy(d,x,2.6,1.2,G+2.55,slab)}}}
+}
+// What stands out from the walls that were seen: doors and balconies. d and b are places from 0 to 100 along the wall; b may also be just how many there are
+function dress(B,K,see,st,seed,kv,bw0,g,HG){if(!kv)return;for(const{e,d,b}of see.w){if(!e||e.n<1)continue;const bw=e.bw||bw0,nx=e.dy,ny=-e.dx,at=k=>(e.l-e.n*bw)/2+(k+.5)*bw,bay=v=>Math.max(0,Math.min(e.n-1,Math.round(v/100*e.n-.5)));
+  const put=(s,w,o0,o1,z0,z1,c)=>box(B,K,e.x+e.dx*s+nx*(o0+o1)/2,e.y+e.dy*s+ny*(o0+o1)/2,e.dx,e.dy,w/2,(o1-o0)/2,z0,z1,c);
+  if(d>=0){const s=at(bay(d)),G=HG(e.x+e.dx*s+nx*.8,e.y+e.dy*s+ny*.8),w=Math.min(bw*.8,st===1?1.25:1.7),h=Math.min(st===1?2.35:3,((st===1?2.9:3.3)/kv)*.93);
+    put(s,w,-.05,.07,G-.3,G+h,rgbm(206,200,188,31));put(s,w-.34,-.05,.11,G-.3,G+h-.2,rgbm(...[[62,44,34],[44,52,48],[38,38,42],[92,58,38]][seed*97%4|0],23));put(s,w+.3,0,.5,G-.5,G+.14,rgbm(150,146,138,30))}
+  const n=Array.isArray(b)?0:Math.min(b||0,e.n),at_=Array.isArray(b)?[...new Set(b.map(bay))]:Array.from({length:n},(_,q)=>n===1?e.n>>1:n===2&&e.n>4?[1,e.n-2][q]:Math.round((q+.5)*e.n/n-.5));
+  if(at_.length&&see.f>1){const g0=st===6?4.3:st===1?2.9:seed*5%1<.45?3.3:4.1,fh=st===1?2.8:3.15+.55*(seed*7%1),w=Math.min(bw*1.05,2.6),iron=rgbm(34,36,40,31),slab=rgbm(198,194,186,30);
+    for(const k of at_){const s=at(k);for(let f=1;f<see.f;f++){const z=g+(g0+(f-1)*fh+.12)/kv;put(s,w,0,1.05,z-.16,z,slab);put(s,w,1.01,1.05,z+.92,z+.97,iron);for(const a of[-1,1])put(s+a*(w/2-.02),.04,0,1.05,z+.92,z+.97,iron);for(let i=0;i<=8;i++)put(s-w/2+.02+i*(w-.04)/8,.03,1.015,1.045,z,z+.92,iron)}}}}}
 // a measured building that keeps its roof: new colours, and the walls along the lines in `cut` make way for a front made from photos
 function adapt(B,K,h,n0,k0,ox,oy){const u=B.u,f=B.f,hx=c=>{const v=parseInt(c.slice(1),16);return(v>>16|(v>>8&255)<<8|(v&255)<<16)>>>0},w=hx(h.keep[0]),r=hx(h.keep[1]);
   const near=i=>h.cut.some(([a,b,c,d])=>{const x=f[i*9]+ox-a,y=f[i*9+1]+oy-b,X=c-a,Y=d-b,l=Math.hypot(X,Y),t=(x*X+y*Y)/l;return t>-.4&&t<l+.4&&Math.abs(x*Y-y*X)/l<.4});
@@ -295,7 +417,7 @@ function build(ti,tj,text){
   r.reset();
   const trees=[],lamps=[],cars=[];
   // a building whose roof was measured from the air: exact planes, steps, dormers and towers
-  function measured(st,wi,ri,mh,rings,deco){
+  function measured(st,wi,ri,mh,rings,deco,see,kind=0){const first=B.n,GA=[];
     const dir=r.c()/250*Math.PI/2,lat=r.c(),o=rings[0],seed=rand(),wc=pal(wi,st|deco<<6),lx=Math.cos(dir),ly=Math.sin(dir),c=PAL[ri],warm=c[0]>c[2]*1.35,light=c[0]>225,Z=()=>r.u()/20-30;
     let g=0,lo=1e9;for(let i=0;i<o.length;i+=2){const h=HG(o[i],o[i+1]);g+=h/(o.length/2);lo=Math.min(lo,h)}const base=mh>.3?g+mh:lo-.6;
     fill(rf,rings,1);if(mh<3)fill(ras,rings,200);if(mh<2.5)for(const q of rings)for(let i=0,k=q.length;i<k;i+=2)seg.push(q[i],q[i+1],q[(i+2)%k],q[(i+3)%k]);
@@ -303,13 +425,18 @@ function build(ti,tj,text){
     if(mh>=2.5)for(const q of rings)for(let i=0,k=q.length;i<k;i+=2){const ax=q[i],ay=q[i+1],dx=q[(i+2)%k]-ax,dy=q[(i+3)%k]-ay,n=Math.ceil(Math.hypot(dx,dy)/3);for(let j=0;j<n;j++)if(Math.abs(HG(ax+dx*(j+.5)/n,ay+dy*(j+.5)/n)-base)<1.2)seg.push(ax+dx*j/n,ay+dy*j/n,ax+dx*(j+1)/n,ay+dy*(j+1)/n)}
     const tile=pal(ri,warm?20:seed<.35?20:21),flat=pal(ri,light?30:22),plain=pal(wi,23);let run=0;
     // whole facade lines, so that window bays are spaced evenly between two corners
-    const bw=st===1?2.4:st===4?4.2:st===5?4.6:2.05+.75*(seed*13%1),classic=deco!==1&&(st===1||st===2||st===4||st===5||st===6),big=deco===3?1.4:1,EG=[];
+    const bs=bayOf(st,seed),classic=deco!==1&&(st===1||st===2||st===4||st===5||st===6),big=deco===3?1.4:1,EG=[],RG_=[];
     for(const q of rings){const k=q.length/2,L=[];for(let i=0;i<k;i++){const j=(i+1)%k,dx=q[j*2]-q[i*2],dy=q[j*2+1]-q[i*2+1],l=Math.hypot(dx,dy)||1e-6;L.push({x:q[i*2],y:q[i*2+1],dx:dx/l,dy:dy/l,l,n:0,r:0})}
-      const o=[];for(const e of L){const p=o[o.length-1];if(p&&p.dx*e.dx+p.dy*e.dy>.9995){p.l+=e.l}else o.push(e)}let r0=0;o.forEach((e,i)=>{e.r=r0;r0+=e.l;const a=o[(i+o.length-1)%o.length].l,b=o[(i+1)%o.length].l;e.n=e.l<2.4&&(a<6||b<6)?-1:Math.max(0,Math.floor((e.l-.3)/bw));EG.push(e)})}
+      const o=[];for(const e of L){const p=o[o.length-1];if(p&&p.dx*e.dx+p.dy*e.dy>.9995){p.l+=e.l}else o.push(e)}RG_.push(o);EG.push(...o)}
+    if(see)findWalls(EG,see,ox,oy);
+    const bw=see&&see.sp&&bays(st)?see.sp:st===4?4.2:st===5?4.6:bs,ku=see&&bays(st)?w=>bs/w:()=>1;
+    for(const o of RG_){let r0=0;o.forEach((e,i)=>{e.r=r0;r0+=e.l;const a=o[(i+o.length-1)%o.length].l,b=o[(i+1)%o.length].l;e.n=e.l<2.4&&(a<6||b<6)?-1:Math.max(0,Math.floor((e.l-.3)/bw+(see&&see.sp?.35:0)))})}
+    if(see&&bays(st))for(const w of see.w)if(w.e&&w.n){w.e.n=w.n;w.e.bw=w.e.l/w.n}
     const wall=(ax,ay,bx,by,z0a,z0b,za,zb,col,out)=>{const l=Math.hypot(bx-ax,by-ay);if(l<.03)return;const dx=(bx-ax)/l,dy=(by-ay)/l,N=nrm(dy,-dx,0);let E=null,bd=.7;
       for(const e of EG){if(Math.abs(e.dx*dx+e.dy*dy)<.985)continue;const px=(ax+bx)/2-e.x,py=(ay+by)/2-e.y,t=px*e.dx+py*e.dy,d=Math.abs(-px*e.dy+py*e.dx)+Math.max(0,-t,t-e.l);if(d<bd){bd=d;E=e}}
-      let u0,sd;if(E){const f=E.dx*dx+E.dy*dy>0,t=(ax-E.x)*dx+(ay-E.y)*dy;const s=f?t:t+E.l;if(E.n<0){u0=(f?E.r:-E.r-E.l)+s;sd=-1-seed}else{u0=(E.n*bw-E.l)/2+s;sd=E.n+seed}}else{const n=Math.max(0,Math.floor((l-.3)/bw));u0=(n*bw-l)/2;sd=n+seed}
-      quad(K,B.v(ax,ay,z0a,u0,z0a-g,sd,za-g,N,col),B.v(bx,by,z0b,u0+l,z0b-g,sd,zb-g,N,col),B.v(bx,by,zb,u0+l,zb-g,sd,zb-g,N,col),B.v(ax,ay,za,u0,za-g,sd,za-g,N,col));
+      let u0,sd;const bw_=E&&E.n>=0&&E.bw||bw,k=ku(bw_);if(E){const f=E.dx*dx+E.dy*dy>0,t=(ax-E.x)*dx+(ay-E.y)*dy;const s=f?t:t+E.l;if(E.n<0){u0=(f?E.r:-E.r-E.l)+s;sd=-1-seed}else{u0=(E.n*bw_-E.l)/2+s;sd=E.n+seed}}else{const n=Math.max(0,Math.floor((l-.3)/bw));u0=(n*bw-l)/2;sd=n+seed}
+      if(kind&&out&&l>.3){if(Math.abs(za-zb)>.2)GA.push([ax,ay,bx,by,za,zb,dy,-dx]);if(E&&bd<.3)E.top=Math.min(E.top??1e9,za,zb)}
+      quad(K,B.v(ax,ay,z0a,u0*k,z0a-g,sd,za-g,N,col),B.v(bx,by,z0b,(u0+l)*k,z0b-g,sd,zb-g,N,col),B.v(bx,by,zb,(u0+l)*k,zb-g,sd,zb-g,N,col),B.v(ax,ay,za,u0*k,za-g,sd,za-g,N,col));
       if(out&&l>.12&&Math.max(za,zb)-base>2.6){ // cornice or parapet trim
         const cl=classic&&Math.min(za,zb)-g>5.5,o=cl?.34*big:.05,i=cl?.22:.38,h=cl?.42*big:.22,x0=ax-dx*(cl?.3:.0),y0=ay-dy*(cl?.3:0),x1=bx+dx*(cl?.3:0),y1=by+dy*(cl?.3:0),zA=za+.07,zB=zb+.07,ex=dy,ey=-dx,c=cl?trim:cap;
         quad(K,B.v(x0+ex*o,y0+ey*o,zA,0,0,0,0,UP,cap),B.v(x1+ex*o,y1+ey*o,zB,l,0,0,0,UP,cap),B.v(x1-ex*i,y1-ey*i,zB,l,1,0,0,UP,cap),B.v(x0-ex*i,y0-ey*i,zA,0,1,0,0,UP,cap));
@@ -332,19 +459,35 @@ function build(ti,tj,text){
     }
     // dormers, lift houses, chimneys
     for(let n=r.u();n--;){r.p();const x=r.x/10,y=r.y/10,hl=r.u()/10,hw=r.u()/10,z=Z(),z0=Z(),a=hl*hw*4;const h=z-z0;if(h<.3)continue;const old=steep>allA*.3;if(light&&!old&&a<30)continue;if(!old&&a<16)box(B,K,x,y,lx,ly,hl,hw,z0,z,rgbm(150,152,152,31),rgbm(136,139,140,32));else box(B,K,x,y,lx,ly,hl,hw,z0,z,a<4?rgbm(142,96,78,26):plain,a<4?rgbm(70,66,64,23):a<14&&!light?tile:flat)}
+    if(see){const kv=ruler(B,first,st,seed,see);dress(B,K,see,st,seed,kv,bw,g,HG);if(kind){const L=EG.filter(e=>e.top!==undefined);kit(B,K,kind,L,GA,see,st,seed,kv,bw,g,HG,wc,Math.abs(area(o)),near,(x,y)=>x<0||y<0||x>=1000||y>=1000||!!rf[(y/2|0)*N2+(x/2|0)])}}
   }
   const fromFlat=(b0,rings)=>{const o=rings[0];let g=0,lo=1e9;for(let i=0;i<o.length;i+=2){const h=HG(o[i],o[i+1]);g+=h/(o.length/2);lo=Math.min(lo,h)}const f=B.f;for(let i=b0;i<B.n;i++){const k=i*9;if(f[k+2]<.01){if(f[k+4]===f[k+2])f[k+4]=lo-.6-g;f[k+2]=lo-.6}else f[k+2]+=g}};
   // a building that is replaced is read like the others and then taken away again, so everything after it stays the same
   let undo=null;const takeBack=()=>{if(!undo)return;B.n=undo.b;K.length=undo.k;seg.length=undo.s;ras.set(undo.ras);rf.set(undo.rf);undo=null};
-  const FT=FRONTS.filter(f=>f[0]>ox-200&&f[1]>oy-200&&f[0]<ox+1200&&f[1]<oy+1200);PAL.length=256;
-  for(let n=r.u();n--;){
+  const FT=FRONTS.filter(f=>f[0]>ox-200&&f[1]>oy-200&&f[0]<ox+1200&&f[1]<oy+1200);PAL.length=256;const SN=SEEN.filter(f=>f[0]>ox-200&&f[1]>oy-200&&f[0]<ox+1200&&f[1]<oy+1200);
+  // streets in squares of 32 m, to tell which wall of a house looks at one
+  const TY0=TYPES[ti+'_'+tj],RS=new Map();let TY=null,bno=0;if(TY0)for(let q=ti-1;q<=ti+1;q++)for(let w=tj-1;w<=tj+1;w++)for(const i of byTile[q+','+w]||[]){const e=R.E[i];if(e.f&4||e.up||e.k>8)continue;const p=e.p;for(let k=3;k<p.length;k+=3){const ax=p[k-3]-ox,ay=p[k-2]-oy,bx=p[k]-ox,by=p[k+1]-oy;if(Math.max(ax,bx)<-40||Math.min(ax,bx)>1040||Math.max(ay,by)<-40||Math.min(ay,by)>1040)continue;const s=[ax,ay,bx-ax,by-ay,e.w/2];for(let y=Math.floor((Math.min(ay,by)-24)/32);y<=Math.floor((Math.max(ay,by)+24)/32);y++)for(let x=Math.floor((Math.min(ax,bx)-24)/32);x<=Math.floor((Math.max(ax,bx)+24)/32);x++){const c=y*1024+x;let a=RS.get(c);if(!a)RS.set(c,a=[]);a.push(s)}}}
+  const near=(x,y)=>{let d=60;for(const[ax,ay,dx,dy,h]of RS.get(Math.floor(y/32)*1024+Math.floor(x/32))||[]){const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));d=Math.min(d,Math.hypot(x-ax-dx*t,y-ay-dy*t)-h)}return d};
+  const count=r.u();if(TY0&&TY0.length===count)TY=TY0;
+  for(let n=count;n--;){
     takeBack();let st=r.c();const roof=r.c();let wi=r.c();const ri=r.c(),e=r.u()/10,mh=r.u()/10,rh=r.u()/10,rings=[];
     for(let q=r.u();q--;)rings.push(ring());
-    if(FT.length&&mh<2.5){const f=FT.find(f=>inRing(rings[0],f[0]-ox,f[1]-oy));if(f){st=f[2];wi=PAL.push(f[3])-1}}
-    const deco=st>>4;st&=15; // how much there is of mouldings: 0 not known, 1 none, 2 bands and a cornice, 3 a lot
+    let seen=null;if(mh<2.5){const q=SN.find(f=>inRing(rings[0],f[0]-ox,f[1]-oy));if(q)seen=plan(q)}
+    // what a player has approved goes before the lists
+    if(FT.length&&mh<2.5){const f=FT.find(f=>inRing(rings[0],f[0]-ox,f[1]-oy));if(f){st=f[2];wi=PAL.push(f[3])-1;if(f[4])seen=made(f);else if(seen)seen.s=0}}
+    if(seen&&(st&15)===2&&seen.s===1)st=6;else if(seen&&(st&15)===6&&seen.s===-1)st=2; // a shop that was seen, or a whole front seen well without one
+    if(seen&&seen.m&&((st&15)===2||(st&15)===6))st=st&15|seen.m<<4;
+    let deco=st>>4;st&=15; // how much there is of mouldings: 0 not known, 1 none, 2 bands and a cornice, 3 a lot
+    // the kind of building, when it stands on the ground, is not drawn by hand, and no player has said what it looks like
+    let kind=mh<2.5&&roof===5&&TY?TY.charCodeAt(bno)-48:0;bno++;if(!(kind>0&&kind<KIND.length)||FT.length&&FT.some(f=>inRing(rings[0],f[0]-ox,f[1]-oy)))kind=0;
+    // halls and churches keep their own front, whatever kind they are said to be. An office becomes a block of flats (5-8) only when a photo showed it, which buildtypes.py sees to: that is the owner's rule. Timber stays timber, and a shop stays a shop
+    if(st>2&&st!==6&&!(st===3&&kind>4&&kind<9))kind=0;
+    if(kind){const k=KIND[kind];if(seen&&kind!==9){seen.h|=k.h&(seen.w.length?0:3);seen.fh=k.fh;if(!seen.sp&&!seen.w.some(w=>w.n))seen.sp=k.sp}else seen={x:0,y:0,f:0,fh:k.fh||3,sp:k.sp,m:0,s:0,h:k.h,w:[]};const plain=!deco;[st,deco]=dressed(kind,st,deco,seen);
+      // of 199 such blocks in photos 18 % had rich mouldings and 16 % round openings at the street
+      if(kind===5&&st!==1){const a=Math.abs(Math.sin(rings[0][0]*12.9898+rings[0][1]*78.233)*43758.5),u=a%1,v=a*7.31%1;if(plain&&!seen.m&&u<.18)deco=3;if(!seen.w.length&&v<.16)seen.h|=1}}
     if(EXTRA.length&&replaced(rings[0],ox,oy,mh)||gone(rings[0],ox,oy))undo={b:B.n,k:K.length,s:seg.length,ras:ras.slice(),rf:rf.slice()};
     let sk=[],faces=[],dir=255;
-    if(roof===5){const h=home(rings[0],ti,tj,ox,oy),n0=B.n,k0=K.length;measured(st,wi,ri,mh,rings,deco);if(h){if(h.keep)adapt(B,K,h,n0,k0,ox,oy);else{B.n=n0;K.length=k0}if(h.parts)custom(B,K,h,ox,oy,{M,I,seg})}continue}
+    if(roof===5){const h=home(rings[0],ti,tj,ox,oy),n0=B.n,k0=K.length;measured(st,wi,ri,mh,rings,deco,seen,h?0:kind);if(h){if(h.keep)adapt(B,K,h,n0,k0,ox,oy);else{B.n=n0;K.length=k0}if(h.parts)custom(B,K,h,ox,oy,{M,I,seg})}continue}
     if(roof===1){for(let q=r.u();q--;){r.p();sk.push([r.x/10,r.y/10,r.u()/10])}let tot=0;for(const q of rings)tot+=q.length/2;for(let i=0;i<tot;i++){const c=r.u(),f=[];for(let q=c>>1;q--;)f.push(r.u());faces.push([f,c&1])}}
     else if(roof===2)dir=r.c();
     const o=rings[0],ar=Math.abs(area(o)),seed=rand(),wc=pal(wi,st===7?0:st|deco<<6),canopy=st===7;
@@ -582,6 +725,8 @@ onmessage=({data:d})=>{
   if(d.dec){decode(d);return} // pictures of heights and sky are unpacked here, away from the page
   if(d.extra){EXTRA=d.extra;return}
   if(d.fronts){FRONTS=d.fronts;return}
+  if(d.seen){SEEN=d.seen;return}
+  if(d.types){TYPES=d.types;return}
   if(d.roads){R=parseRoads(d.roads,d.cyc);EB=null;NE.clear();for(const e of R.E)if(e.k<7)for(const n of[e.a,e.b]){let a=NE.get(n);if(!a)NE.set(n,a=[]);a.push(e)}
     // the paths are cut into pieces, one for each tile
     CP.clear();if(d.cyc)for(const[f,w,...p]of d.cyc.p){let x=0,y=0,k='',run=null;const P=[];for(let i=0;i<p.length;i+=2){x+=p[i]/10;y+=p[i+1]/10;P.push([x,y])}for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],t=Math.floor(((a[0]+b[0])/2-d.grid[0])/d.grid[4])+','+Math.floor(((a[1]+b[1])/2-d.grid[1])/d.grid[4]);if(t!==k){k=t;run=[a[0],a[1],0];if(!CP.has(t))CP.set(t,[]);CP.get(t).push([f,w,run])}run.push(b[0],b[1],0)}}

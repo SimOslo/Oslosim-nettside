@@ -83,7 +83,7 @@ let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog
   try{
     bar(.05);const mp0=document.createElement('canvas');mp0.width=mp0.height=4;{const x=mp0.getContext('2d');x.fillStyle=self.OSLO_NOIR?'#0b111c':'#2c5468';x.fillRect(0,0,4,4)}mapImg=mp0;
     const exList=self.OSLO_NOIR?['extra.json']:['extra.json','holmenkollen.json'];
-    const[m,roads,tx,tr,rc,ro,ex0,src,TU,CY_,HM_,HE_,LB_,MW_]=await Promise.all([
+    const[m,roads,tx,tr,rc,ro,ex0,src,TU,CY_,HM_,HE_,LB_,MW_,SE_,TY_]=await Promise.all([
       get('meta.json').then(t=>(bar(.12),JSON.parse(t))),get('roads.json').then(t=>(bar(.38),t)),pic('tex.webp').then(t=>(bar(.48),t)),
       get('transit.json').then(JSON.parse),get('race.json').then(JSON.parse),pic('rough.webp').then(t=>(bar(.54),t)),
       Promise.all(exList.map(f=>get(f).then(JSON.parse).catch(e=>(console.warn(f,e.message),[])))).then(a=>a.flat()),
@@ -93,19 +93,21 @@ let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog
       get('homes.json').then(JSON.parse).catch(e=>(console.warn('homes',e.message),null)),
       get('hedges.json').then(JSON.parse).catch(e=>(console.warn('hedges',e.message),null)),
       get('labels.json').then(JSON.parse).catch(e=>(console.warn('labels',e.message),null)),
-      fetch(vUrl('mapworker.js')).then(r=>r.ok?r.text():null).catch(()=>null)]);
+      fetch(vUrl('mapworker.js')).then(r=>r.ok?r.text():null).catch(()=>null),
+      get('photofronts.json').then(JSON.parse).catch(e=>(console.warn('photofronts',e.message),null)),
+      get('buildtypes.json').then(JSON.parse).catch(e=>(console.warn('buildtypes',e.message),null))]);
     meta=m;exBase=ex0;{const c=document.createElement('canvas');c.width=ro.width;c.height=ro.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(ro,0,0);const a=x.getImageData(0,0,ro.width,ro.height).data,d=new Uint16Array(ro.width*ro.height);for(let i=0;i<d.length;i++)d[i]=a[i*4]<<8|a[i*4+1];RG={d,nx:ro.width,ny:ro.height,s:31.25};Gfx.origin(m.grid[0],m.grid[1])}
     Gfx.textures(tx);Gfx.backdrop(mp0);const pal=m.pal.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
     Homes.setBase(ex0);const extra=Homes.all();glows=lightOf(extra);
     // one self-contained worker script, so it runs the same wherever the page is hosted
     const code=URL.createObjectURL(new Blob([src[0]+'\n'+src[1]+'\n;'+src[2]+'\n;'+src[3]+'\n;'+src[4].replace(/^importScripts.*$/m,'')],{type:'text/javascript'}));
-    for(let i=0;i<2;i++){const w=new Worker(code);w.busy=0;w.onerror=e=>console.error('worker',e.message);w.onmessage=({data})=>got(w,data);w.postMessage({rough:RG});w.postMessage({extra});if(HM_)w.postMessage({homes:HM_});if(HE_)w.postMessage({hedges:HE_,grid:m.grid});w.postMessage({roads,cyc:CY_,pal,grid:m.grid});workers.push(w)}
+    for(let i=0;i<2;i++){const w=new Worker(code);w.busy=0;w.onerror=e=>console.error('worker',e.message);w.onmessage=({data})=>got(w,data);w.postMessage({rough:RG});w.postMessage({extra});if(HM_)w.postMessage({homes:HM_});if(HE_)w.postMessage({hedges:HE_,grid:m.grid});if(SE_)w.postMessage({seen:SE_});if(TY_)w.postMessage({types:TY_});w.postMessage({roads,cyc:CY_,pal,grid:m.grid});workers.push(w)}
     if(self.OSLO_NOIR){fetchLand('2_2');fetchLand('2_3');bundle(7,7).catch(()=>{})}
     await new Promise(r=>setTimeout(r));const R=parseRoads(roads,CY_);bar(.62);await new Promise(r=>setTimeout(r));
     city=new City(R,m.grid);bar(.7);Cm=CityMap({meta,bundle,city,code:MW_&&src[0]+'\n'+MW_,rough:()=>RG,hedges:HE_,labels:LB_});Cm.ready=()=>{mapDirty=true};pl=new Player(city,world);bus=new Transit(tr,city);if(TU){for(const[i,j]of TU.apart){(R.E[i].ap||(R.E[i].ap=new Set())).add(j);(R.E[j].ap||(R.E[j].ap=new Set())).add(i)}for(const i in TU.level)R.E[i].lv=TU.level[i]}tunnels(R);
     if(self.OSLO_NOIR)pl.place(500,-40);else pl.place(rc.legs[0].s[0]-60,rc.legs[0].s[1]-40);
     lanes();city.prepare(against);spots();
-    bar(.72,'Building the streets');window.OSLO={hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:Race)(window.OSLO);Homes.start(window.OSLO);Gfx.finish();requestAnimationFrame(loop);
+    bar(.72,'Building the streets');window.OSLO={seen:SE_,hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:Race)(window.OSLO);Homes.start(window.OSLO);Gfx.finish();requestAnimationFrame(loop);
   }catch(e){console.error(e);fail('The city data did not load. Reload to retry.')}
 })();
 // a coarse index of every tram and bus path

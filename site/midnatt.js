@@ -197,13 +197,13 @@ const[X0,Y0,X1,Y1]=D.omraade,W=D.bredde,blocked=Uint8Array.from(atob(D.sperret),
 const free=(x,y)=>{if(x<X0+2||x>X1-2||y<Y0+2||y>Y1-2)return false;const i=(Y1-y)/D.rute|0,j=(x-X0)/D.rute|0,k=i*W+j;return!(blocked[k>>3]&128>>(k&7))};
 const box=document.createElement('div');box.id='midnatt';
 box.innerHTML=`<style>
-#midnatt{position:fixed;inset:0;z-index:90;background:#15100b;color:#f2e6cc;font:15px/1.5 Georgia,'Times New Roman',serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#midnatt{position:fixed;inset:0;z-index:55;background:#15100b;color:#f2e6cc;font:15px/1.5 Georgia,'Times New Roman',serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #midnatt canvas.town{position:absolute;inset:0;width:100%;height:100%}
 #midnatt .p{position:absolute;background:#15100be6;border:1px solid #8a7048;border-radius:8px;padding:8px 14px}
 #midnatt button{font:inherit;color:inherit;background:#2a2014;border:1px solid #8a7048;border-radius:8px;padding:8px 14px;cursor:pointer}
 #midnatt button:hover{background:#3a2c1c}
 #midnatt .fade{position:absolute;inset:0;background:#3a2c1a;pointer-events:none;transition:opacity 1.6s}
-#midnatt .big{position:absolute;inset:0;background:#0d0a07f2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));text-align:center;overflow-y:auto;touch-action:pan-y}
+#midnatt .big{position:absolute;inset:0;background:#0d0a07f2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:max(18px,env(safe-area-inset-top)) 18px max(38px,env(safe-area-inset-bottom));text-align:center;overflow-y:auto;touch-action:pan-y}
 #midnatt .big img{max-width:min(900px,100%);max-height:68vh;border:8px solid #efe3c8;box-sizing:border-box}
 #midnatt .big a{color:#e0a84a}
 #midnatt .salon{width:min(640px,100%);background:#1a130cf5;border:1px solid #8a7048;border-radius:10px;padding:16px 18px;box-sizing:border-box;text-align:left;display:flex;flex-direction:column;gap:10px;user-select:text;-webkit-user-select:text}
@@ -223,15 +223,16 @@ box.innerHTML=`<style>
 #midnatt .bookgrid button{text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 #midnatt .bookgrid small{color:#c9b48c;font-style:italic}
 #midnatt [hidden]{display:none!important}
-@media (max-width:520px){#midnatt .topics{grid-template-columns:1fr}#midnatt .salon{padding:13px}}
-@media (pointer:coarse){#midnatt kbd{display:none}#midnatt .talk{bottom:calc(200px + env(safe-area-inset-bottom))!important}}
+@media (max-width:520px){#midnatt .topics{grid-template-columns:1fr}#midnatt .salon{padding:13px}#midnatt .paper{width:112px!important;height:90px!important;bottom:calc(46px + env(safe-area-inset-bottom))!important}#midnatt .btns{bottom:calc(46px + env(safe-area-inset-bottom))!important;max-width:calc(100vw - 148px)!important;gap:6px!important}#midnatt .btns button{padding:6px 10px;font-size:13.5px}#midnatt .talk{bottom:calc(148px + env(safe-area-inset-bottom))!important}}
+@media (pointer:coarse){#midnatt kbd{display:none}#midnatt .talk{bottom:calc(176px + env(safe-area-inset-bottom))!important}}
+@media (max-height:500px){#midnatt .p,#midnatt button{padding:5px 10px;font-size:13px}#midnatt .paper{width:108px!important;height:86px!important}#midnatt .btns{max-width:calc(100vw - 144px)!important;gap:6px!important}#midnatt .talk{bottom:calc(82px + env(safe-area-inset-bottom))!important}#midnatt .big img{max-height:52vh}}
 #midnatt kbd{font:inherit;opacity:.7;margin-right:6px}
 </style><canvas class="town"></canvas>
 <div class="p watch" style="left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top))"></div>
 <div class="p" style="right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));text-align:right"><span class="place"></span><br><span class="count"></span></div>
-<canvas class="paper" width="300" height="240" style="position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:150px;height:120px;border:3px solid #8a7048;border-radius:4px;filter:sepia(.4)"></canvas>
-<div class="p talk" style="left:50%;transform:translateX(-50%);bottom:calc(146px + env(safe-area-inset-bottom));width:min(460px,calc(100vw - 28px));text-align:center" hidden></div>
-<div style="position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 190px)"><button class="bE" hidden></button><button class="bT" hidden></button><button class="bF" hidden></button><button class="bN"></button><button class="bX"></button></div>
+<canvas class="paper" width="300" height="240" style="position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(34px + env(safe-area-inset-bottom));width:150px;height:120px;border:3px solid #8a7048;border-radius:4px;filter:sepia(.4)"></canvas>
+<div class="p talk" style="left:50%;transform:translateX(-50%);bottom:calc(164px + env(safe-area-inset-bottom));width:min(460px,calc(100vw - 28px));text-align:center" hidden></div>
+<div class="btns" style="position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(34px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 190px)"><button class="bE" hidden></button><button class="bT" hidden></button><button class="bF" hidden></button><button class="bN"></button><button class="bX"></button></div>
 <div class="big" hidden></div><div class="fade"></div>`;
 const $=s=>box.querySelector(s),cv=$('canvas.town'),paper=$('canvas.paper').getContext('2d'),big=$('.big'),talk=$('.talk');
 const gl=cv.getContext('webgl2',{antialias:true});if(!gl)throw Error('no WebGL 2');
@@ -393,7 +394,7 @@ const up=e=>keys.delete(e.code),down=e=>{if(e.target?.tagName==='INPUT')return;i
 addEventListener('keydown',down);addEventListener('keyup',up);addEventListener('blur',lost);
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}};
 cv.onpointermove=e=>{if(stick?.id===e.pointerId){stick.dx=clamp((e.clientX-stick.x)/50,-1,1);stick.dy=clamp((stick.y-e.clientY)/50,-1,1)}};
-cv.onpointerup=cv.onpointercancel=()=>stick=null;
+cv.onpointerup=cv.onpointercancel=e=>{if(stick?.id===e.pointerId)stick=null};
 $('.bE').onclick=()=>act('KeyE');$('.bT').onclick=()=>act('KeyT');$('.bF').onclick=()=>act('KeyF');$('.bN').onclick=()=>act('KeyN');$('.bX').onclick=()=>leave();
 const text=(e,s)=>{if(e.textContent!==s)e.textContent=s};
 // a button with the key in front, which telephones leave out

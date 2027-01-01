@@ -141,7 +141,7 @@ void main(){
   peek(vP,6.);int m=int(vC.a*255.+.5),dc=m>>6;m&=63;vec3 n=normalize(vN),c=lin(vC.rgb),em=vec3(0);vec2 w=vP.xy+uCm;float ao=1.,sp=0.;
   float u=vU.x,v=vU.y,sd=vU.z;float sn=uSnow*smoothstep(.35,.7,n.z);
   if(m<9){ // facades: openings with real depth, seen from the eye and from the sun
-    float H=vU.w,seed=sd<0.?-sd-1.:fract(sd),nb=sd<0.?-1.:floor(sd);vec2 px=max(fwidth(vec2(u,v)),vec2(.002));vec3 V=normalize(uEye-vP),T=vec3(-n.y,n.x,0.);
+    float H=vU.w,seed=sd<0.?-sd-1.:fract(sd),nb=sd<0.?-1.:floor(sd);float how=nb>999.?floor(nb/1000.):0.;nb-=how*1000.;bool round_=mod(how,2.)>.5,wide=how>1.5;vec2 px=max(fwidth(vec2(u,v)),vec2(.002));vec3 V=normalize(uEye-vP),T=vec3(-n.y,n.x,0.);
     vec3 Vw=vec3(dot(V,T),V.z,max(dot(V,n),.12)),Sw=vec3(dot(uSun,T),uSun.z,dot(uSun,n));float sun=Sw.z>.0?Sw.z*shadow(vP,n):0.,lt=1.;
     ao=mix(clamp(sky(vP.xy+n.xy*2.4)*1.05,.22,1.),1.,smoothstep(.1,1.,v/max(H,4.)))*mix(.72,1.,smoothstep(-.3,2.5,v));
     c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.80);
@@ -172,10 +172,15 @@ void main(){
       float bw=m==1?2.4:m==4?4.2:m==5?4.6:2.05+.75*fract(seed*13.),g0=m==6?4.3:m==5?0.:m==4?5.:m==1?2.9:mix(3.3,4.1,step(.45,fract(seed*5.))),fh=m==4?5.:m==1?2.8:m==5?H:mix(3.15,3.7,fract(seed*7.));
       bool gf=v<g0,shop=gf&&m==6;float k=gf?-1.:floor((v-g0)/fh),id=floor(u/bw),x=u-(id+.5)*bw,y=gf?v-g0*.5:v-g0-(k+.5)*fh,D=shop?.35:m==1?.08:.20;
       vec2 hf=m==5?vec2(.75,H*.24):m==4?vec2(1.15,1.7):m==1?vec2(.52,.68):vec2(.50+.12*fract(seed*3.),.86+.12*fract(seed*11.));float cy=m==5?.02*H:.06;
+      // wide: three panes side by side, as on houses from the 1930s
+      // where the pattern is stretched to the window spacing of the real front (ruler in worker.js), the windows do not get wider than 1.5 m with it
+      {vec2 du=vec2(dFdx(u),dFdy(u)),dt=vec2(dot(dFdx(vP),T),dot(dFdy(vP),T));float k_=length(du)/max(length(dt),1e-5);if(wide&&!shop&&m!=1)hf.x=min(bw*.38,1.25*k_);hf.x=min(hf.x,max(.3,(wide?1.25:.75)*k_));}
+      if(m==1&&dc>0){vec2 du=vec2(dFdx(u),dFdy(u)),dt=vec2(dot(dFdx(vP),T),dot(dFdy(vP),T));float k_=length(du)/max(length(dt),1e-5);hf=dc==1?vec2(.50*k_,.86):dc==2?vec2(1.05*k_,.58):vec2(.78*k_,.56);hf.x=min(hf.x,bw*.42);cy=dc==1?.10:.16;}
       if(shop){hf=vec2(bw*.5-.20,1.42);cy=-.28;}else if(gf&&m!=1){hf.y=min(hf.y,g0*.5-.62);cy=.18;}else if(k<.5&&m==2)hf.y+=.10;
       float top=gf?g0:g0+(k+1.)*fh,ok=(nb<0.||(id>=0.&&id<nb)?1.:0.)*step(top,H-(m==1?-.3:.25))*step(m==5?7.:0.,H);
       vec2 p=vec2(x,y-cy),e=p-Vw.xy/Vw.z*D,z2=e+Sw.xy/max(Sw.z,.05)*D;
       if(m==5){float a_=max(0.,p.y-hf.y+.75);hf.x=sqrt(max(.01,.5625-a_*a_));}
+      if(round_&&gf&&!shop&&m!=1){float a_=max(0.,p.y-hf.y+hf.x);hf.x=sqrt(max(.0001,hf.x*hf.x-a_*a_));} // round at the top
       vec2 bp=clamp((hf-abs(p))/px+.5,0.,1.),be=clamp((hf-abs(e))/px+.5,0.,1.),bs=clamp((hf-abs(z2))/(px+.03)+.5,0.,1.);
       float fz=smoothstep(.22,.75,max(px.x,px.y*.6)),in_=mix(bp.x*bp.y,4.*hf.x*hf.y/(bw*fh),fz)*ok,gi=mix(be.x*be.y,1.,fz),h_=h1(vec2(id,k)+floor(seed*977.));
       float nr=1.-fz;bool cl=m==2||m==6||m==4;vec3 tr=dc==3?mix(body,vec3(.60,.585,.545),.6):mix(body,vec3(dot(body,vec3(.34)))*1.1+.10,.45); // dressed stone round openings and bands. Where there is a lot of it, it is mostly painted light
@@ -192,9 +197,12 @@ void main(){
         if(v<.65)c=mix(c,vec3(.17,.165,.155)*(t.g*2.),.75);
         if(H>7.&&dc!=1){float cr=H-v;if(dc==3){float de=step(.68,cr)*step(cr,.94)*step(.5,fract(u/.44))*nr;c=mix(c,tr*1.12,de);lt*=1.-.4*step(.68,cr)*step(cr,1.)*(1.-de)*nr*step(.02,Sw.z);}c=mix(c,tr*1.05,smoothstep(.62+px.y,.62,cr)*.8);float dn=.38*Sw.y/max(Sw.z,.12);lt*=1.-.75*step(.0,cr)*smoothstep(.12+min(dn,2.2),min(dn,2.2)*.8,cr)*step(.5,cr)*step(.02,Sw.z);}
       }
+      if(m==1&&dc>0){ // timber: boards round the window, broad and with a ledge above on old houses
+        float wd=dc==1?.15:.09;vec2 q=clamp((hf+wd-abs(p))/px+.5,0.,1.);c=mix(c,vec3(.72,.71,.67),q.x*q.y*ok*nr*.95);if(dc==1){float le=clamp((hf.x+.30-abs(p.x))/px.x+.5,0.,1.)*clamp((.06-abs(p.y-hf.y-.21))/px.y+.5,0.,1.)*ok*nr;c=mix(c,vec3(.74,.73,.69),le);lt*=1.-.4*le*step(p.y,hf.y+.17);}}
       float fr=0.;vec3 fc=m==1?vec3(.75):fract(seed*23.)<.7?vec3(.62,.61,.58):vec3(.05,.055,.055);
       if(shop){fr=max(clamp((.05-abs(abs(e.x)-hf.x+.05))/px.x+.5,0.,1.),clamp((.05-abs(e.y-hf.y+.55))/px.y+.5,0.,1.));fc=vec3(.045);}
       else{vec2 ed=hf-abs(e);fr=max(max(clamp((.075-ed.x)/px.x+.5,0.,1.),clamp((.075-ed.y)/px.y+.5,0.,1.)),max(clamp((.038-abs(e.x))/px.x+.5,0.,1.),clamp((.035-abs(e.y-hf.y*.38))/px.y+.5,0.,1.)));}
+      if(m==1&&dc>1){vec2 ed=hf-abs(e);fr=max(clamp((.075-min(ed.x,ed.y))/min(px.x,px.y)+.5,0.,1.),clamp((.045-abs(e.x-(dc==2?hf.x*.36:0.)))/px.x+.5,0.,1.));}
       fr*=nr;wc=mix(vec3(.016,.020,.024),vec3(.05,.048,.043),h_*h_);if(!shop)wc=mix(wc,vec3(.36,.34,.30),step(.74,fract(h_*13.))*.42*step(fract(h_*29.)*1.2-.7,e.y));
       if(shop)wc=mix(vec3(.05,.045,.04),vec3(.16,.13,.10)*(.4+h_)+vec3(h_,fract(h_*7.),fract(h_*19.))*.05,.6*step(e.y,.2)*(.4+.6*fract(h_*3.)));
       vec3 rv=tr*.9;c=mix(c,mix(rv,mix(wc,fc,fr),gi),in_);gls=in_*gi*(1.-fr);gn=normalize(n+(vec3(h_,fract(h_*17.),fract(h_*31.))-.5)*.05);
