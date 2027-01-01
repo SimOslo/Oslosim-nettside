@@ -510,7 +510,7 @@ async function scanLot(O,kit,h,axesFn){
 
 let baseList=[];
 function optsName(h){
-  for(const b of baseList)if(b.name&&b.hide?.some(p=>h.hide?.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<4)))return b.name;
+  for(const b of baseList)if(b.name&&b.hide?.some(p=>h.hide?.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))return b.name;
   return h._addr||'';
 }
 

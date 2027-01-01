@@ -12,10 +12,14 @@ const inside=(r,x,y)=>{let c=false;for(let i=0,n=r.length,j=n-2;i<n;j=i,i+=2)if(
 const RU=self.OSLO_RULES,shown=()=>theirs.filter(t=>!RU.hid('h',t.id)&&!mine.some(h=>h.shared===t.id||t.hide.some(p=>inLot(h,...p))||h.hide.some(p=>inLot(t,...p))));
 // two layers of the city: the usual one, with everything players have built, and Oslo as it is. A drawn house with a claim is made up too; the other drawn ones are real landmarks
 let real=false;try{real=localStorage.getItem('oslo-real')==='1'}catch(e){}
+const CKEY='oslo-cleared-claims',claimKey=b=>b.hide?.[0]?.join(',')||'';
+let cleared=new Set();try{for(const k of JSON.parse(localStorage.getItem(CKEY)||'[]'))if(k)cleared.add(String(k))}catch(e){}
+const liveClaim=b=>b.claim&&!cleared.has(claimKey(b));
 function setReal(v){if(real===v)return;real=v;LS.set('oslo-real',v?'1':null);if(!O)return;const k=new Set();for(const h of[...shown(),...mine,...base.filter(b=>b.claim).map(b=>({...b.claim,hide:b.hide}))])for(const q of tilesOf(h))k.add(q);O.setExtra(all(),[...k]);if(v){$('guest').style.display='none';visiting=null}O.showLayer?.()}
-const all=()=>real?base.filter(b=>!b.claim):[...base.filter(b=>![...mine,...shown()].some(h=>b.hide.some(p=>inLot(h,...p))||h.hide.some(p=>b.hide.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))),...[...shown(),...mine].map(House.build)];
+const all=()=>real?base.filter(b=>!b.claim):[...base.filter(b=>(!b.claim||!cleared.has(claimKey(b)))&&![...mine,...shown()].some(h=>b.hide.some(p=>inLot(h,...p))||h.hide.some(p=>b.hide.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))),...[...shown(),...mine].map(House.build)];
 // ---------- the shared houses
 const HOST=self.OSLO_HOMES||'hus.oslosim.no',API=(/^localhost:/.test(HOST)?'http://':'https://')+HOST,LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const keepCleared=()=>LS.set(CKEY,cleared.size?JSON.stringify([...cleared]):null);
 const urlKid=/[?&]kids=([01])/.exec(location.search),savedKid=LS.get('oslo-build-kid');
 let kid=urlKid?urlKid[1]==='1':savedKid!==null?savedKid==='1':self.OSLO_APP==='android',ktab='house',drag=null,ghost=null;
 let theirs=[],logins=[],token=LS.get('oslo-home-token'),me=null,my=null,ai='',told='',busy=false,resume=null,other=null,going=null,visiting=null,sure=0;
@@ -78,7 +82,7 @@ function share(B){if(!logins.length)return;const claimed=!!(my&&cur.shared===my.
 // the globe to the city's metres: x and y from 59.91 N, 10.75 E
 const metres=(lat,lon)=>{const r=Math.PI/180,s=Math.sin(59.91*r),w=1-.00669437999*s*s,N=6378137/Math.sqrt(w),M=6378137*(1-.00669437999)/w**1.5,f=lat*r,x=(lon-10.75)*r*N*Math.cos(f);return[x,(lat-59.91)*r*M+x*x*Math.tan(f)/(2*N)]};
 // what stands at a place in the city, in the same order as a click: my own, a drawn one that may be taken over, somebody else's, or a building on the map
-async function standsAt(x,y){const own=mine.find(h=>inLot(h,x,y));if(own)return{own};const o=shown().find(h=>inLot(h,x,y));if(o)return{other:o};const c=base.find(h=>h.claim&&inLot(h.claim,x,y));if(c)return{b:{area:200},p:c.hide[0]};
+async function standsAt(x,y){const own=mine.find(h=>inLot(h,x,y));if(own)return{own};const o=shown().find(h=>inLot(h,x,y));if(o)return{other:o};const c=base.find(h=>liveClaim(h)&&inLot(h.claim,x,y));if(c)return{b:{area:200},p:c.hide[0]};
   const L=(await near(x,y,14)).filter(b=>b.area>=30&&b.area<=700).map(b=>({b,d:inside(b.r,x,y)?0:pd(b.r,x,y)})).filter(q=>q.d<12).sort((a,b)=>a.d-b.d);if(!L.length)return null;const r=L[0].b.r;let p=[x,y];
   if(!inside(r,x,y)){let u=0,v=0;for(let i=0;i<r.length;i+=2){u+=r[i]*2/r.length;v+=r[i+1]*2/r.length}p=[u,v];for(let i=0;!inside(r,...p)&&i<r.length;i+=2)p=[(r[i]*2+u)/3,(r[i+1]*2+v)/3];if(!inside(r,...p))return null}
   const t=mine.find(h=>h.hide.some(q=>inside(r,...q)));if(t)return{own:t};const s=shown().find(h=>h.hide.some(q=>inside(r,...q)));return s?{other:s}:{b:L[0].b,p}}
@@ -152,10 +156,10 @@ function mapped(b,l){const X=axes(l),R=[];for(let i=0;i<b.r.length&&R.length<60;
 const levelOf=h=>{const X=axes(h),[a,b,c,d]=House.footprint(h.design);let z=-1e9;for(const u of[a,(a+c)/2,c])for(const v of[b,(b+d)/2,d])z=Math.max(z,O.world.hg(...X.out(u,v)));return Math.round((z+.15+(h.design.base||0))*100)/100};
 // ---------- from the screen to the ground
 function ground(sx,sy,dz=0){let x=O.cam.x,y=O.cam.y;const f=(x,y)=>O.Gfx.project(x,y,O.world.hg(x,y)+dz);for(let i=0;i<12;i++){const p=f(x,y),a=f(x+1,y),b=f(x,y+1);if(!p||!a||!b)return null;const j=a[0]-p[0],k=b[0]-p[0],l=a[1]-p[1],m=b[1]-p[1],D=j*m-k*l;if(Math.abs(D)<1e-6)return null;const ex=sx-p[0],ey=sy-p[1],lim=v=>Math.max(-80,Math.min(80,v));x+=lim((ex*m-k*ey)/D);y+=lim((j*ey-l*ex)/D);if(Math.hypot(ex,ey)<.3)return[x,y]}return[x,y]}
-async function houseAt(sx,sy){for(let z=14;z>=0;z--){const p=ground(sx,sy,z);if(!p)continue;const own=mine.find(h=>z<1&&inLot(h,...p));if(own)return{own};const b=(await near(...p,1)).find(b=>b.h>=z-1&&inside(b.r,...p));if(b){const o=mine.find(h=>h.hide.some(q=>inside(b.r,...q))||inLot(h,...p));if(o)return{own:o};const t=shown().find(h=>h.hide.some(q=>inside(b.r,...q))||inLot(h,...p));if(t)return{other:t};return{b,p}}if(z<1){const t=shown().find(h=>inLot(h,...p));if(t)return{other:t};const c=base.find(h=>h.claim&&inLot(h.claim,...p));if(c){const X=axes(c.claim),[W,D]=c.claim.size;return{b:{area:200,r:[[-W/2,0],[W/2,0],[W/2,D],[-W/2,D]].flatMap(q=>X.out(...q))},p:c.hide[0]}}}}return null}
+async function houseAt(sx,sy){for(let z=14;z>=0;z--){const p=ground(sx,sy,z);if(!p)continue;const own=mine.find(h=>z<1&&inLot(h,...p));if(own)return{own};const b=(await near(...p,1)).find(b=>b.h>=z-1&&inside(b.r,...p));if(b){const o=mine.find(h=>h.hide.some(q=>inside(b.r,...q))||inLot(h,...p));if(o)return{own:o};const t=shown().find(h=>h.hide.some(q=>inside(b.r,...q))||inLot(h,...p));if(t)return{other:t};return{b,p}}if(z<1){const t=shown().find(h=>inLot(h,...p));if(t)return{other:t};const c=base.find(h=>liveClaim(h)&&inLot(h.claim,...p));if(c){const X=axes(c.claim),[W,D]=c.claim.size;return{b:{area:200,r:[[-W/2,0],[W/2,0],[W/2,D],[-W/2,D]].flatMap(q=>X.out(...q))},p:c.hide[0]}}}}return null}
 // ---------- changing things
 const tilesOf=h=>{const X=axes(h),[W,D]=h.size,s=new Set(),add=(x,y)=>s.add(Math.floor((x-O.meta.grid[0])/TS)+','+Math.floor((y-O.meta.grid[1])/TS));for(const[u,v]of[[-W/2,0],[W/2,0],[W/2,D],[-W/2,D]])add(...X.out(u,v));for(const p of[...h.hide,...h.near||[]])add(...p);return[...s]};
-let timer=0;const show=(h,ms=60)=>{clearTimeout(timer);const k=tilesOf(h);waiting=new Set([...waiting,...k]);timer=setTimeout(()=>{O.setExtra(all(),[...waiting]);waiting.clear()},ms)};let waiting=new Set();
+let timer=0;const show=(h,ms=60)=>{clearTimeout(timer);const k=tilesOf(h);waiting=new Set([...waiting,...k]);const flush=()=>{O.setExtra(all(),[...waiting]);waiting.clear()};if(ms<=0)flush();else timer=setTimeout(flush,ms)};let waiting=new Set();
 const shot=()=>JSON.stringify({design:cur.design,origin:cur.origin,u:cur.u,size:cur.size});
 function change(f,quiet){if(!quiet)past.push(shot());if(past.length>60)past.shift();const n=cur.design.items.length,d={...cur.design,items:cur.design.items.map(q=>({...q}))};f(d);const picked=d.items[sel];cur.design=House.fit(d,cur.size);sel=picked?cur.design.items.findIndex(q=>q.k===picked.k&&q.u===picked.u&&q.v===picked.v):-1;
   note=cur.design.items.length<d.items.length?'Removed what no longer fits in the garden.':'';cur.level=levelOf(cur);keep();show(cur);panel()}
@@ -167,7 +171,7 @@ async function choose(hit){
   other=hit.other||null;if(other){panel();return}told='';
   if(hit.own){cur=hit.own}
   else{const{b,p}=hit;if(b.area<30){O.say('That is a shed or a garage. Click a house',3000);return}if(b.area>700){O.say('That building is too big for one home',3000);return}
-    const c=base.find(h=>h.claim&&(inLot(h.claim,...p)))?.claim;if(c&&![...mine,...shown()].some(h=>inLot(h,...p))){const h=JSON.parse(JSON.stringify({v:1,id:'h'+Date.now().toString(36),level:0,near:[],...c}));if(House.valid(h).length)console.warn(House.valid(h));else{h.level=levelOf(h);mine.push(h);cur=h;keep();show(h);door();opened();return}}
+    const c=base.find(h=>liveClaim(h)&&(inLot(h.claim,...p)))?.claim;if(c&&![...mine,...shown()].some(h=>inLot(h,...p))){const h=JSON.parse(JSON.stringify({v:1,id:'h'+Date.now().toString(36),level:0,near:[],...c}));if(House.valid(h).length)console.warn(House.valid(h));else{h.level=levelOf(h);mine.push(h);cur=h;keep();show(h);door();opened();return}}
     const l=await lotAt(b,...p);if(!on)return;if(!l){O.say('That house cannot be used',3000);return}
     const h={v:1,id:'h'+Date.now().toString(36),origin:l.origin,u:l.u.map(v=>Math.round(v*1e5)/1e5),level:0,size:l.size,hide:[p.map(v=>Math.round(v*10)/10)],map:mapped(b,l),near:[[b.bb[0],b.bb[1]],[b.bb[2],b.bb[3]]],
       design:{style:'plaster',floors:Math.max(1,Math.min(3,Math.round((b.h-1.5)/3.3))),w:l.w,d:l.d,u:l.uc,v:l.vc,roof:'gable',top:'none',wall:House.WALL[0],roofColour:House.TILE[0],trim:'none',fence:'none',yard:'keep',items:[]}};
@@ -176,7 +180,10 @@ async function choose(hit){
 function opened(){past=[];shots=[];sel=-1;tool=null;hover=null;drag=null;ghost=null;note='';ktab='house';$('build').classList.toggle('kid',kid);const[x,y]=axes(cur).out(0,cur.size[1]/2);{const b=$('build').getBoundingClientRect(),side=b.width<innerWidth*.7,w=innerWidth-(side?b.width:0),h=innerHeight-(side?0:b.height);O.st.zoom=Math.max(.45,Math.min(3,Math.hypot(...cur.size)*1.12*innerHeight/Math.min(w,h)/(2*Math.tan(O.cam.fov/2)*O.st.h)))}O.st.free=aside(x,y);panel()}
 // the middle of the part of the screen that the panel leaves open
 function aside(x,y){const b=$('build').getBoundingClientRect(),m=2*Math.tan(O.cam.fov/2)*O.st.h*O.st.zoom/innerHeight;return b.width<innerWidth*.7?{x:x+b.width/2*m,y}:{x,y:y-b.height/2*m}}
-function restore(){const h=cur;if(h.shared){told='Stop showing the house to everyone first.';panel();return}mine=mine.filter(q=>q!==h);pets.delete(h.id);cur=null;sel=-1;tool=null;ghost=null;keep();show(h);door();panel();O.say('The old house is back',2600)}
+function restore(){const h=cur;if(!h)return;if(h.shared&&token&&me&&my&&h.shared===my.id){told=note='Stop showing the house to everyone first.';self.Sound?.nope?.();O.say(told,3800);panel();const d=$('build').querySelector('details.badult');if(d)d.open=true;$('build').querySelector('.bshare')?.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+  if(h.shared&&theirs.some(t=>t.id===h.shared))hideHouse({id:h.shared,origin:h.origin,u:h.u,size:h.size});
+  let cl=false;for(const b of base)if(b.claim&&(b.hide.some(p=>inLot(h,...p))||h.hide.some(p=>inLot(b.claim,...p)||b.hide.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<12)))){cleared.add(claimKey(b));cl=true}if(cl)keepCleared();
+  mine=mine.filter(q=>q!==h);pets.delete(h.id);cur=null;sel=-1;tool=null;ghost=null;note='';keep();show(h,0);draw();self.Sound?.tap?.();door();panel();O.say('The old house is back',2600)}
 // ---------- clicks, dragging and presets on the lot
 const itemAt=(I,u,v)=>{let b=-1,bd=1e9;I.forEach((q,i)=>{const[a,c]=House.reach(q),d=Math.max(Math.abs(u-q.u)-a,Math.abs(v-q.v)-c);if(d<.7&&d<bd){bd=d;b=i}});return b};
 const clash=(q,d,skip=-1)=>{const[x,y]=House.reach(q);return d.items.some((o,i)=>{if(i===skip)return false;const[ox,oy]=House.reach(o);return Math.abs(q.u-o.u)<(x+ox)*.82&&Math.abs(q.v-o.v)<(y+oy)*.82})};
