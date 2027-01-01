@@ -638,7 +638,7 @@ const PHOTOS={
   2006:{f:'old2006.webp',w:708,h:531,t:'MX3000 at Blindern, 18 November 2007.',by:'Hans Petter Lyshaug / Oslo byarkiv, CC BY-SA 3.0'}};
 // written in English, and translated when shown. act: one more button, [text, what it does]
 function showNews(date,title,body,photo,act){
-  G.prevSpeed=G.speed||1;G.speed=0;
+  if(!G.news&&!G.modal&&!G.scene)G.modalSpeed=G.speed;G.speed=0;
   G.news={date,title,body,photo:PHOTOS[photo],act};
   self.Sound?.bell?.();
   renderModal()}
@@ -652,7 +652,7 @@ const PASSED=[{id:'vin',name:'Vinderen',from:1912,at:'sle',by:['maj-sle','fro-sl
 const loadModels=()=>{if(self.OSLO_STATION||modelLoad)return;modelLoad=document.createElement('script');modelLoad.src=self.osloUrl?self.osloUrl('stasjon.js'):'stasjon.js';modelLoad.onerror=()=>{modelLoad=null};document.head.append(modelLoad)};
 const nextWord=()=>{const b=$('tycNext');if(b)b.textContent=tr(G.news||G.queue?.length?'Next':'OK')};
 const looks=s=>[[s.from||0,MODELS[s.id]],...(LATER[s.id]||[])].filter(l=>l[1]&&l[0]<=G.year),look=s=>looks(s).pop()?.[1];
-function showStation(s,next=false,key=look(s)){const def=self.OSLO_STATION?.STATIONS[key];if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.prevSpeed=G.speed||1;G.speed=0}G.scene={s,def,view:null};renderModal()}
+function showStation(s,next=false,key=look(s)){const def=self.OSLO_STATION?.STATIONS[key];if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.modalSpeed=G.speed;G.speed=0}G.scene={s,def,view:null};renderModal()}
 // when they are long out of date, after 1930 or the year in until, the old stations are only shown from their panels
 // L: stations as they look this year, or [station, model] for a change that is always shown
 const showStations=L=>{const S=self.OSLO_STATION?.STATIONS||{},q=L.map(s=>Array.isArray(s)?s:[s,look(s),1]).filter(([,k,now])=>S[k]&&(!now||!S[k].down&&G.year<=(S[k].until||1930))),f=q.shift();if(!f)return;showStation(f[0],false,f[1]);if(G.scene){G.queue=q;nextWord()}};
@@ -1085,7 +1085,7 @@ function fitView(){
 function ensureUI(){loadModels();
   // the buttons keep the language they were made in, so a new language means new buttons
   const lang=self.OSLO_LANG?.lang;
-  if(G.uiEl){if(G.uiLang===lang)return;G.uiEl.remove();G.drag=null}
+  if(G.uiEl){if(G.uiLang===lang)return;freeScene();G.uiEl.remove();G.drag=null}
   G.uiLang=lang;
   if(!$('tycCss')){
     const css=el('style','');css.id='tycCss';
@@ -1234,7 +1234,7 @@ function renderHud(){
 function closeModal(){
   freeScene();G.news=null;G.modal=null;
   const m=$('tycModal');if(m)m.style.display='none';
-  if(G.speed===0&&G.prevSpeed)G.speed=G.prevSpeed;
+  if(G.speed===0&&G.modalSpeed!=null){G.speed=G.modalSpeed;G.modalSpeed=null}
   renderHud()}
 
 function drawHistoryChart(parent){

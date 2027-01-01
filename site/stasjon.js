@@ -1104,7 +1104,7 @@ function show(host,def,o={}){
     grip=document.createElement('span'),a=mk('span',pill+'left:8px;top:8px;font-size:12px;padding:3px 9px;pointer-events:none;display:none',tr('The model')),b=mk('span',pill+'right:8px;top:8px;font-size:12px;padding:3px 9px;pointer-events:none;display:none',tr(def.photo.date)),
     say=mk('span',pill+'left:8px;bottom:8px;font-size:13px;padding:4px 11px;pointer-events:none;transition:opacity .4s'),skip=mk('button',pill+'right:8px;top:8px;font-size:13px;padding:9px 14px;cursor:pointer',tr('Skip the building'));
   grip.textContent='◀ ▶';grip.style.cssText='position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#211a11;border-radius:99px;padding:8px 10px;font-size:11px;white-space:nowrap';line.append(grip);skip.type='button';say.setAttribute('aria-live','polite');
-  pic.onload=()=>{if(!raf)draw()};pic.src=(o.path||'')+'data/'+def.photo.f;pic.alt=tr(def.photo.t);
+  const u=(o.path||'')+'data/'+def.photo.f;pic.onload=()=>{if(!raf)draw()};pic.src=!o.path&&self.osloUrl?self.osloUrl(u):u;pic.alt=tr(def.photo.t);
   let S=null;try{S=make(c,def)}catch(e){console.warn(e)}
   const END=def.times.end,ALL=END+2;let t=0,last=0,raf=0,mode='build',cut=.5,cam=null,v=.75,h=.32,r=def.r||25,hit=0,rung=false,dead=false,held=null,over=false;
   const size=()=>{const w=Math.round(host.clientWidth*Math.min(devicePixelRatio||1,1.75))||2;if(c.width!==w){c.width=w;c.height=Math.round(w*1185/1600)}};
@@ -1120,7 +1120,7 @@ function show(host,def,o={}){
   const move=e=>{if(!held)return;if(mode==='compare'){const q=host.getBoundingClientRect();cut=clamp((e.clientX-q.left)/q.width,.02,.98)}else if(mode==='turn'){v-=(e.clientX-held[0])*.007;h=clamp(h+(e.clientY-held[1])*.005,.05,1.2);held=[e.clientX,e.clientY];orbit()}draw()};
   skip.onclick=e=>{e.stopPropagation();hop()};host.onpointerdown=e=>{if(e.target===skip)return;if(mode==='build')return hop();held=[e.clientX,e.clientY];host.setPointerCapture(e.pointerId);move(e)};host.onpointermove=move;host.onpointerup=host.onpointercancel=()=>held=null;
   const wheel=e=>{if(mode!=='turn')return;e.preventDefault();r=clamp(r*(1+e.deltaY*.001),(def.r||25)*.52,(def.r||25)*1.92);orbit();draw()};host.addEventListener('wheel',wheel,{passive:false});
-  const seen=new ResizeObserver(()=>{if(!raf)draw()});seen.observe(host);c.addEventListener('webglcontextlost',()=>{if(!dead){S=null;set('build');finish()}});
+  const seen=new ResizeObserver(()=>{if(!raf)draw()});seen.observe(host);c.addEventListener('webglcontextlost',()=>{if(!dead){set('build');S=null;finish()}});
   if(!S||o.still)finish();else again();
   return{works:!!S,again,skip:hop,set,get mode(){return mode},get over(){return over&&t>=ALL},free(){dead=true;cancelAnimationFrame(raf);seen.disconnect();host.removeEventListener('wheel',wheel);S?.free();host.textContent=''}}}
 
