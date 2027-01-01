@@ -580,7 +580,7 @@ function hud(){
   if(S.mode!=='bgplay')return false;
   $('rh').style.display='';
   const sp=$('speed');
-  if(sp){sp.firstChild.textContent=Math.round((G.ev==='highjump'?G.vu:G.vu)*3.6);sp.children[1].textContent='km/h · '+tr('Bislett')}
+  if(sp){sp.firstChild.textContent=Math.round(G.vu*3.6);const u='km/h · '+tr('Bislett'),e=sp.children[1];if((e.firstChild?._en??e.textContent)!==u)e.textContent=u}
   if(G.ev==='sprint'){
     $('rhLeg').textContent=tr('100 m Dash')+' · '+Math.round(G.posM)+' m';
     $('rhT').textContent=G.t.toFixed(2)+' s';
@@ -660,4 +660,4 @@ addEventListener('blur',()=>{const ch=S.mode==='bgplay'&&G.phase==='charge'&&(G.
 
 if($('bBislett'))$('bBislett').onclick=e=>{e.currentTarget.blur();menu()};
 let cdT=0;
-return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct,use,key,stop(){clearTimeout(cdT);cdT=0;G.actHeld=false;G.spaceHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}
+return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct,use,key,stop(){clearTimeout(cdT);cdT=0;$('count').style.opacity=0;pl.z=0;pl.vx=pl.vy=0;G.actHeld=false;G.spaceHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}

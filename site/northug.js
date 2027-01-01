@@ -321,7 +321,7 @@ function hud(){
   if(S.mode!=='ntplay')return false;
   $('rh').style.display='';
   const sp=$('speed');
-  if(sp){sp.firstChild.textContent=Math.round(G.vu*3.6);sp.children[1].textContent='km/h · '+tr('ski')}
+  if(sp){sp.firstChild.textContent=Math.round(G.vu*3.6);const u='km/h · '+tr('ski'),e=sp.children[1];if((e.firstChild?._en??e.textContent)!==u)e.textContent=u}
   const leftKm=Math.max(0,(1-G.s/N_L)*DISP_KM);
   $('rhLeg').textContent=G.place+'. '+tr('place')+' · '+leftKm.toFixed(1)+' km';
   $('rhT').textContent=G.pts+' p';
@@ -354,4 +354,4 @@ addEventListener('keyup',e=>{if(e.code==='Space')G.spaceHeld=false});
 addEventListener('blur',()=>{G.spaceHeld=false;G.actHeld=false});
 if($('bNorthug'))$('bNorthug').onclick=e=>{e.currentTarget.blur();menu()};
 let cdT=0;
-return{G,ENTRY,active,flying,menu,start,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:v=>{G.actHeld=!!v},use,key,stop(){clearTimeout(cdT);cdT=0;G.actHeld=false;G.spaceHeld=false;G.fx=[];restoreWeather()}}}
+return{G,ENTRY,active,flying,menu,start,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:v=>{G.actHeld=!!v},use,key,stop(){clearTimeout(cdT);cdT=0;$('count').style.opacity=0;G.actHeld=false;G.spaceHeld=false;G.fx=[];restoreWeather()}}}

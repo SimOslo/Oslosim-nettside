@@ -27,7 +27,7 @@ function brief(){
   card(c=>{
     c.append(el('p','over',tr('Taxi Shift')),el('h2','',tr('A ten minute shift')),
       el('p','',m?.best?tr('Your best shift')+': '+kr(m.best):tr('Pick up waving passengers and drive them to real Oslo addresses.')),
-      el('p','rules',tr('Stop beside a waving passenger to pick them up. Follow the blue route to their destination. Smooth, fast driving without hard braking or bumps earns a big tip!')),
+      el('p','rules',tr('Stop beside a waving passenger to pick them up. Follow the yellow route to their destination. Smooth, fast driving without hard braking or bumps earns a big tip!')),
       el('p','dim',tr('Taximeter starts at 52 kr and counts distance and time.')));
     const B=el('div','btns'),go=el('button','pri'),me=el('button','sec',tr('Menu'));
     go.append(el('kbd','','Enter'),el('span','',tr('Start shift')));go.onclick=start;me.onclick=toMenu;

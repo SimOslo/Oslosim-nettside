@@ -208,4 +208,4 @@ function key(k){
   return false}
 if($('bSprint'))$('bSprint').onclick=e=>{e.currentTarget.blur();spBrief()};
 if($('bPenalty'))$('bPenalty').onclick=e=>{e.currentTarget.blur();pkBrief()};
-return{G,BI_S,UL_SPOT,active,spBrief,pkBrief,tick,frame,air,hud,hint,word,use,key,stop(){clearTimeout(cdT);clearTimeout(shotT);cdT=shotT=0;$('count').style.opacity=0}}}
+return{G,BI_S,UL_SPOT,active,spBrief,pkBrief,tick,frame,air,hud,hint,word,use,key,stop(){clearTimeout(cdT);clearTimeout(shotT);cdT=shotT=0;$('count').style.opacity=0;pl.z=0;pl.vx=pl.vy=0}}}

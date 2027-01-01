@@ -648,7 +648,8 @@ function hud(){
   const sp=$('speed');if(sp){
     const kmh=G.ev==='snowball'?0:Math.round(G.vu*3.6);
     sp.firstChild.textContent=kmh;
-    sp.children[1].textContent='km/h · '+tr(G.ev==='acro'||G.ev==='downhill'?'ski':G.ev==='pipe'?'snowboard':G.ev==='tube'?'tube':'fort')}
+    const u='km/h · '+tr(G.ev==='acro'||G.ev==='downhill'?'ski':G.ev==='pipe'?'snowboard':G.ev==='tube'?'tube':'fort'),e=sp.children[1];
+    if((e.firstChild?._en??e.textContent)!==u)e.textContent=u}
   if(G.ev==='acro'){
     $('rhLeg').textContent=tr('Trick Jump')+' · '+tr('Jump')+' '+G.jumpIdx+'/3';
     $('rhT').textContent=G.pts+' p';
@@ -718,4 +719,4 @@ function key(k){
 addEventListener('blur',()=>{G.actHeld=false});
 if($('bSkiDie'))$('bSkiDie').onclick=e=>{e.currentTarget.blur();menu()};
 let cdT=0;
-return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:v=>{G.actHeld=!!v},onClick,use,key,stop(){clearTimeout(cdT);cdT=0;G.actHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}
+return{G,ENTRY,active,flying,menu,brief,startEvent,air,tick,frame,hud,mini,map,hint,word,actLabel,setAct:v=>{G.actHeld=!!v},onClick,use,key,stop(){clearTimeout(cdT);cdT=0;$('count').style.opacity=0;G.actHeld=false;G.tour=false;G.fx=[];restoreWeather()}}}
