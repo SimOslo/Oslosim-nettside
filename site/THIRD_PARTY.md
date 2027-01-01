@@ -110,3 +110,9 @@ Shown in the newspaper of Kristiania Railways 1896 (`tycoon.js`), with the photo
 - `old1977.webp`: [Sentrum station](https://commons.wikimedia.org/wiki/File:Sentrum_stasjon_1.jpg), Leif Ørnelund / Oslo Museum, OB.Ø77/4099. [CC BY-SA 3.0 NO](https://creativecommons.org/licenses/by-sa/3.0/no/).
 - `old1978.webp`: [Holmenkollen stasjon, 1978](https://digitaltmuseum.org/021019491344), Sverre Okkenhaug / Oslo Museum. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Cut to the shape of the scene, and shared under the same licence. Shown when the station is rebuilt.
 - `old2006.webp`: [MX3000 at Blindern](https://commons.wikimedia.org/wiki/File:Blindern_MX3000.jpg), Hans Petter Lyshaug / Oslo byarkiv, A-70036/Ub/0004/055. [CC BY-SA 3.0 NO](https://creativecommons.org/licenses/by-sa/3.0/no/).
+
+## Kristiania 1896 (`data/midnatt/`)
+
+The ground, the paper map and the houses are made from [Kart over Christiania, 1896](https://urn.nb.no/URN:NBN:no-nb_digikart_21g106789_0005_F_01) by Byens Opmaalingsvæsen, from the National Library of Norway. Public domain.
+
+The photographs are from the National Library of Norway, made smaller and saved as WebP. All are marked public domain there. The game names the photographer and links to each one; the links are also in `data/midnatt/sentrum.json`.
