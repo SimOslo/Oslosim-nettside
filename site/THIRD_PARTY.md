@@ -115,4 +115,4 @@ Shown in the newspaper of Kristiania Railways 1896 (`tycoon.js`), with the photo
 
 The ground, the paper map and the houses are made from [Kart over Christiania, 1896](https://urn.nb.no/URN:NBN:no-nb_digikart_21g106789_0005_F_01) by Byens Opmaalingsvæsen, from the National Library of Norway. Public domain.
 
-The photographs are from the National Library of Norway, made smaller and saved as WebP. All are marked public domain there. The game names the photographer and links to each one; the links are also in `data/midnatt/sentrum.json`.
+The nineteen photographs are from the National Library of Norway, Norsk Folkemuseum (via DigitaltMuseum), Oslo Museum and Riksantikvaren (via Wikimedia Commons), made smaller and saved as WebP; scanner mounts or rulers are trimmed on `ibsen`, `storting`, `vorfrelser`, `univhjorne` and `vestbanen`. All are marked public domain in their archives. The game names the photographer and archive and links to each source page; the links are also in `data/midnatt/sentrum.json`.

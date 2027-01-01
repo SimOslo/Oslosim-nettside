@@ -1,6 +1,6 @@
 // The midnight cab: in the hour after midnight in Oslo a horse cab waits in Karl Johans gate and takes whoever steps in to Kristiania in 1896, until dawn.
 // Walk freely from Grand Café and Studenterlunden to Stortingsgata and Bankplassen, meet Ibsen, Bjørnson, Kielland and Jonas & Thomasine Lie — along with
-// young Munch, Hamsun and Amalie Skram — in their natural habitats, and find ten 1890s photographs from the National Library of Norway.
+// young Munch, Hamsun and Amalie Skram — in their natural habitats, and find nineteen 1890s photographs from Norwegian archives.
 // It is in no menu. ?midnatt in the address makes the cab wait at any hour, for trying it out.
 // Axes: x east, y north, z up, in the same metres as the city
 function Midnatt({O,S}){
@@ -102,7 +102,7 @@ const FOLK=[
       paris:'“In Paris at Avenue de la Grande-Armée the coffee pot is always hot on Saturdays — artists need one quiet harbour where nobody sits in judgement.”',
       write:'“Listen to how ordinary people pause between words around the supper lamp — the whole secret of a family lives inside that silence.”'},
     ask:'“Walk slowly under the gas lamps, friend — at midnight every housefront in Kristiania whispers its own family novel.”'},
-  {id:'munch',init:'M',four:false,n:'Edvard Munch',short:'Edvard Munch',where:'Grand Hôtel Corner · Karl Johans gate & Rosenkrantz’ gate',p:[-632,436],a:-.9,foto:'ibsen',
+  {id:'munch',init:'M',four:false,n:'Edvard Munch',short:'Edvard Munch',where:'Grand Hôtel Corner · Karl Johans gate & Rosenkrantz’ gate',p:[-632,436],a:-.9,foto:'rosenkrantz',
     coat:[.11,.11,.14],hat:'felt',
     murmur:'Edvard Munch pauses in the gaslight near the corner of Grand Hôtel, watching pale faces drift along Karl Johans gate.',
     greet:'“Look down Karl Johan under the gas lamps — do you see how the faces turn pale yellow, almost like masks floating on a dark river? One does not paint what one sees, only what one saw.”',
@@ -120,7 +120,7 @@ const FOLK=[
       kielland:'“Kielland dissects the bourgeoisie with silver cutlery; I paint the dread they feel when the lamps are blown out.”',
       write:'“Do not copy cushions and knick-knacks — catch the quiver of fear, love and jealousy while the memory still bleeds.”'},
     ask:'“Stand still by the lamp for a moment — behind the quiet facades of Kristiania you can almost hear the sky vibrate.”'},
-  {id:'hamsun',init:'H',four:false,n:'Knut Hamsun',short:'Knut Hamsun',where:'Outside Brødrene Hals’ Concert Hall · Stortingsgata',p:[-755,390],a:.4,foto:'storting',
+  {id:'hamsun',init:'H',four:false,n:'Knut Hamsun',short:'Knut Hamsun',where:'Outside Brødrene Hals’ Concert Hall · Stortingsgata',p:[-755,390],a:.4,foto:'skarpsno',
     coat:[.14,.12,.10],hat:'felt',
     murmur:'Knut Hamsun paces outside Brødrene Hals’ hall in Stortingsgata, muttering against dusty problem-plays and grey literary monuments.',
     greet:'“Ha! Another pilgrim walking between Grand Café and Studenterlunden to bow before the four marble monuments? Careful — literature is not a municipal committee, it is the whisper of the blood!”',
@@ -317,8 +317,9 @@ function askText(wId,raw){
 }
 
 function showPhoto(f,backTo=null){
-  close();big.hidden=false;shown='photo';add('img').src=url(f.id+'.webp');add('div',`${tr(f.navn)}, ${f.aar}. ${f.fotograf||tr('Unknown photographer')}.`);
-  const a=add('a',tr('National Library of Norway'));a.href=f.side;a.target='_blank';a.rel='noopener';
+  const who=!f.fotograf||f.fotograf==='Ukjent'?tr('Unknown photographer'):f.fotograf;
+  close();big.hidden=false;shown='photo';add('img').src=url(f.id+'.webp');add('div',`${tr(f.navn)}, ${f.aar}. ${who}.`);
+  const a=add('a',tr(f.kilde||'National Library of Norway'));a.href=f.side;a.target='_blank';a.rel='noopener';
   const row=add('div','');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;justify-content:center';
   if(backTo)add('button',`${tr('Back to')} ${tr(backTo.short)}`,row).onclick=()=>talkTo(backTo);
   add('button',tr('Back to the street'),row).onclick=close;
@@ -375,7 +376,7 @@ function notebook(){
   for(const f of D.foto){
     const ok=found.has(f.id),b=add('button','',wrap);b.type='button';
     add('span',ok?`${tr(f.navn)}, ${f.aar}`:tr('A photograph not yet found'),b);
-    if(ok){add('small',f.fotograf||'',b);b.onclick=()=>showPhoto(f)}
+    if(ok){add('small',!f.fotograf||f.fotograf==='Ukjent'?tr(f.kilde||'National Library of Norway'):f.fotograf,b);b.onclick=()=>showPhoto(f)}
   }
   const foot=add('div','',wrap);foot.style.cssText='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:6px';
   const ma=add('a',tr('1896 Map · National Library of Norway'),foot);ma.href='https://urn.nb.no/URN:NBN:no-nb_digikart_21g106789_0005_F_01';ma.target='_blank';ma.rel='noopener';ma.style.fontSize='13px';
