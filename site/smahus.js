@@ -29,7 +29,7 @@ const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,clamp=(v,a,b)=>v<a?a
 const BYA_ITEMS=new Set(['sauna','playhouse','gazebo','greenhouse']);
 const CAR_ITEMS=new Set(['goldcar','pinkcar','purplecar','limecar','bluecar']);
 const HARD_ITEMS=new Set(['pool','dollar','disco','helipad','fountain','hoop','firepit','tub','charger']);
-const MIN_PW={window:.2,door:.5,band:.05,balcony:.6},MIN_PH={window:.2,door:1,band:.03};
+const MIN_PW={window:.2,door:.5,gate:1.4,band:.05,awning:.8,balcony:.6,ironBalcony:.6},MIN_PH={window:.2,door:1,gate:2.2,band:.03,awning:.25};
 
 function detectZone(o={}){
   const x=+o.x||0,y=+o.y||0,st=String(o.street||''),no=parseInt(o.houseNo,10)||0;
@@ -61,10 +61,12 @@ function blockExtArea(p,a0,b0,a1,b1){
 const isChimney=p=>p&&p.t==='block'&&p.z>2&&(p.w*p.d<=2.5||Math.min(p.w,p.d)<=.95);
 const isDormer=(p,a0,b0,a1,b1)=>p&&p.t==='block'&&!isChimney(p)&&p.z>=2.4&&blockExtArea(p,a0,b0,a1,b1)<p.w*p.d*.5;
 
+const polyArea=g=>{let a=0;for(let i=0,n=g.length;i<n;i++){const p=g[i],q=g[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a/2)};
 function designMetrics(design,lotSize,H){
   const lib=H||(typeof House!=='undefined'?House:null);
   if(!design||!lotSize)return{houseBya:0,mainBya:0,extBya:0,shedBya:0,carCount:0,hardExtra:0,eaveM:0,ridgeM:0,mainEaveM:0,mainRidgeM:0,extEaveM:0,extRidgeM:0,greenTrees:0};
-  const mainBya=design.w*design.d,baseH=design.style==='custom'?design.base||0:0;
+  const hasPoly=design.style==='custom'&&Array.isArray(design.poly)&&design.poly.length>=3;
+  const mainBya=hasPoly?polyArea(design.poly):design.w*design.d,baseH=design.style==='custom'?design.base||0:0;
   let extBya=0,extEaveM=0,extRidgeM=0,dormerEaveM=0,dormerRidgeM=0;
   if(design.style==='custom'&&Array.isArray(design.parts)&&design.parts.length){
     // Main body plus any ground-reaching extension blocks > 0.5 m above terrain (TEK17 § 5-2 / NS 3940), plus extension heights
@@ -193,8 +195,8 @@ function assess(opts={}){
 
 // Proportionally scales window/door/band/balcony coordinates on body `onIdx` so photo-traced facades never clip when resized
 function scaleFacadePart(p,orig,cur){
-  const fb=p.side==='front'||p.side==='back';
-  const oldL=fb?orig.w:orig.d,newL=fb?cur.w:cur.d,kL=oldL>0?newL/oldL:1,kh=orig.h>0?cur.h/orig.h:1,zb=orig.z||0;
+  const pw=/^w\d+$/.test(p.side),fb=p.side==='front'||p.side==='back';
+  const oldL=pw?1:fb?orig.w:orig.d,newL=pw?1:fb?cur.w:cur.d,kL=oldL>0?newL/oldL:1,kh=orig.h>0?cur.h/orig.h:1,zb=orig.z||0;
   if(Math.abs(kL-1)>1e-4){
     const mw=MIN_PW[p.t]||.2;
     if(newL<mw)return false;
@@ -226,7 +228,10 @@ function rebuildCustomParts(parts,transformBlock,mainScale){
   const out=[...keptBlocks];
   for(const raw of parts)if(raw&&raw.t!=='block'){
     const p={...raw};
-    if(p.on===0){
+    if(p.t==='turret'){
+      if(mainScale&&mainScale.orig.h>0&&mainScale.cur.h<mainScale.orig.h){const kh=mainScale.cur.h/mainScale.orig.h;p.h=r2(Math.max(1,p.h*kh));p.rh=r2(Math.max(0,(p.rh||0)*kh))}
+      out.push(p);
+    }else if(p.on===0){
       if(mainScale&&!scaleFacadePart(p,mainScale.orig,mainScale.cur))continue;
       out.push(p);
     }else{
@@ -305,7 +310,7 @@ function fitDesign(design,lotSize,opts={}){
     // 3. Fit ground-level extension blocks (`on >= 1`, > 0.5 m above terrain) into remaining BYA budget around `on: 0`, anchored flush to the main house wall
     const dm1=designMetrics(d,lotSize,lib),carsBya=Math.max(parkSlots,dm1.carCount)*RULES.parkingM2;
     const houseBudget=Math.max(lib.MAX.min*lib.MAX.min,Math.min(maxBya-dm1.shedBya-carsBya-.3,lotM2*.39-dm1.shedBya-dm1.hardExtra-carsBya));
-    const extBudget=Math.max(0,houseBudget-d.w*d.d);
+    const extBudget=Math.max(0,houseBudget-dm1.mainBya);
     if(dm1.extBya>extBudget){
       const[a0,b0,a1,b1]=[d.u-d.w/2,d.v-d.d/2,d.u+d.w/2,d.v+d.d/2];
       const countsBya=b=>!isChimney(b)&&b.z<=1.2&&b.z+b.h+baseH>.5&&blockExtArea(b,a0,b0,a1,b1)>.05;
@@ -335,8 +340,8 @@ function fitDesign(design,lotSize,opts={}){
       }
     }
 
-    // 4. Only if `!lockMain` and `on: 0` itself exceeds houseBudget, shrink `on: 0` and scale all `on: 0` windows/doors proportionally
-    if(!lockMain&&d.w*d.d>houseBudget){
+    // 4. Only if `!lockMain` and rectangular `on: 0` itself exceeds houseBudget, shrink `on: 0` and scale all `on: 0` windows/doors proportionally
+    if(!lockMain&&!Array.isArray(d.poly)&&d.w*d.d>houseBudget){
       trimGarden();
       const dm2=designMetrics(d,lotSize,lib),c2=Math.max(parkSlots,dm2.carCount)*RULES.parkingM2;
       const hb2=Math.max(lib.MAX.min*lib.MAX.min,Math.min(maxBya-dm2.shedBya-c2-.3,lotM2*.39-dm2.shedBya-dm2.hardExtra-c2));

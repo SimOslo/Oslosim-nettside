@@ -3,7 +3,7 @@
 let EXTRA=[];
 const extraAxes=h=>{const l=Math.hypot(h.u[0],h.u[1]),a=h.u[0]/l,b=h.u[1]/l,s=h.flip?-1:1;return{a,b,s,at:(u,v)=>[h.origin[0]+a*u-b*s*v,h.origin[1]+b*u+a*s*v]}};
 // is this ordinary building replaced by one of ours? Coordinates inside the tile
-const replaced=(ring,ox,oy,low=0)=>EXTRA.some(h=>(h.hide||[]).some(([x,y])=>inRing(ring,x-ox,y-oy))||h.name&&(low>=2&&onLot(h,ring,ox,oy)||covers(h,ring,ox,oy)));
+const replaced=(ring,ox,oy,low=0)=>EXTRA.some(h=>(h.hide||[]).some(([x,y])=>inRing(ring,x-ox,y-oy))||h.name&&!h.claim&&(low>=2&&onLot(h,ring,ox,oy)||covers(h,ring,ox,oy)));
 // A landmark takes the place of every old building it covers most of, also the pieces nobody has put a point in with `hide`,
 // and every small piece it cuts into, such as an old tower or an annex (SMALL is in square metres).
 // Only walls that begin near the ground count, so a bridge, a roof or a stand high up hides nothing. The houses of players have no name, and hide only the one they stand for
@@ -12,7 +12,9 @@ const onLot=(h,ring,ox,oy)=>{let x=0,y=0;const n=ring.length/2;for(let i=0;i<n;i
 const COVER=.5,SMALL=400,SHAPE=new Map();
 function shapeOf(h){let q=SHAPE.get(h);if(q)return q;q=[];let R=0;const add=(d,r)=>{q.push(d);R=Math.max(R,r)};
   for(const p of h.parts||[]){const z=Array.isArray(p.z)?p.z:p.t==='roof'&&p.wall?[p.z,p.z+p.h]:null;
-    if(p.r&&z&&/^(box|storey|roof)$/.test(p.t)&&z[1]-z[0]>2.5&&z[0]<4){const[a,b,c,d]=p.r;add([Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)],Math.hypot(Math.max(Math.abs(a),Math.abs(c)),Math.max(Math.abs(b),Math.abs(d))))}
+    if(p.r&&!p.u&&z&&/^(box|storey|roof)$/.test(p.t)&&z[1]-z[0]>2.5&&z[0]<4){const[a,b,c,d]=p.r;add([Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)],Math.hypot(Math.max(Math.abs(a),Math.abs(c)),Math.max(Math.abs(b),Math.abs(d))))}
+    else if((p.ring||p.rings?.[0])&&z&&z[1]-z[0]>2.5&&z[0]<4){const g=p.ring||p.rings[0],V=g.map(k=>k[1]),v0=Math.min(...V),v1=Math.max(...V),ns=Math.min(18,Math.max(4,Math.ceil((v1-v0)/1.8)));
+      for(let s=0;s<ns;s++){const va=v0+(v1-v0)*s/ns,vb=v0+(v1-v0)*(s+1)/ns,vm=(va+vb)/2,xs=[];for(let i=0,j=g.length-1;i<g.length;j=i++){const[x0,y0]=g[j],[x1,y1]=g[i];if((y0>vm)!==(y1>vm))xs.push(x0+(vm-y0)*(x1-x0)/(y1-y0))}xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2)add([xs[i],va,xs[i+1],vb],Math.hypot(Math.max(Math.abs(xs[i]),Math.abs(xs[i+1])),Math.max(Math.abs(va),Math.abs(vb))))}}
     else if(p.t==='round'){const Z=p.rings.map(k=>k[1]),lo=Math.min(...Z),r=Math.max(...p.rings.map(k=>k[0]))*Math.max(...p.stretch||[1]);if(Math.max(...Z)-lo>2.5&&lo<4)add([p.at[0],p.at[1],r],Math.hypot(...p.at)+r)}}
   q.R=R;SHAPE.set(h,q);return q}
 function covers(h,ring,ox,oy){const S=shapeOf(h);if(!S.length)return false;const X=extraAxes(h),cx=h.origin[0]-ox,cy=h.origin[1]-oy;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<ring.length;i+=2){x0=Math.min(x0,ring[i]);x1=Math.max(x1,ring[i]);y0=Math.min(y0,ring[i+1]);y1=Math.max(y1,ring[i+1])}
@@ -20,7 +22,7 @@ function covers(h,ring,ox,oy){const S=shapeOf(h);if(!S.length)return false;const
   let n=0,k=0;for(let i=0;i<16;i++)for(let j=0;j<16;j++){const x=x0+(x1-x0)*(i+.5)/16,y=y0+(y1-y0)*(j+.5)/16;if(!inRing(ring,x,y))continue;n++;const dx=x-cx,dy=y-cy,u=X.a*dx+X.b*dy,v=X.s*(X.a*dy-X.b*dx);if(S.some(q=>q.length===3?Math.hypot(u-q[0],v-q[1])<=q[2]+.5:u>=q[0]-.5&&u<=q[2]+.5&&v>=q[1]-.5&&v<=q[3]+.5))k++}
   return k>0&&(k/n>=COVER||n/256*(x1-x0)*(y1-y0)<SMALL)}
 const lotOf=(h,ox,oy)=>{const X=extraAxes(h);return h.lot.flatMap(([u,v])=>{const p=X.at(u,v);return[p[0]-ox,p[1]-oy]})};
-const MATS={plain:23,stone:30,leaf:29,metal:31,tile:20,slate:21,glass:24,neon:40,gold:41,pool:42,disco:43};
+const MATS={plain:23,stone:30,leaf:29,metal:31,tile:20,slate:21,glass:24,neon:40,gold:41,pool:42,disco:43,brick:44,granite:45};
 
 // a house with `foot` stands on the highest ground under those points; the others say how high they stand themselves
 function drawExtra(h,env){const X=extraAxes(h),z=h.foot&&Math.max(...h.foot.map(([u,v])=>{const p=X.at(u,v);return env.HG(p[0]-env.ox,p[1]-env.oy)}))+.15+(h.base||0);drawParts(X,h.foot?z:h.level,h.parts,env)}
@@ -36,12 +38,20 @@ function drawParts(X,L,list,env){
   // a round body: rings of [radius, z]
   const lathe=(u,v,rings,c,ru=1,rv=1,n=20)=>{for(let k=1;k<rings.length;k++){const[r0,z0]=rings[k-1],[r1,z1]=rings[k],l=Math.hypot(r0-r1,z1-z0)||1,nz=(r0-r1)/l,nh=(z1-z0)/l;
     for(let i=0;i<n;i++){const q=[i,i+1].map(j=>[Math.cos(j/n*2*Math.PI),Math.sin(j/n*2*Math.PI)]),V=([x,y],r,z)=>B.v(...P(u+x*r*ru,v+y*r*rv),z,x*r,y*r+z,0,1,dir(x*nh,y*nh,nz),c);quad(K,V(q[0],r0,z0),V(q[1],r0,z0),V(q[1],r1,z1),V(q[0],r1,z1))}}};
+  const insetRing=(q,d)=>{const N=q.length,en=q.map((a,i)=>{const b=q[(i+1)%N],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l,l]}),fl=q.flat();
+    const Mv=q.map((_,i)=>{const p=en[(i+N-1)%N],e=en[i],mx=p[0]+e[0],my=p[1]+e[1],ml=Math.hypot(mx,my);if(ml<1e-3)return[e[0],e[1]];const k=Math.min(1.8,1/Math.max(.45,(1+p[0]*e[0]+p[1]*e[1])/2));return[mx/ml*k,my/ml*k]});
+    if(d<=0)return q.map((a,i)=>[a[0]+Mv[i][0]*d,a[1]+Mv[i][1]*d]);
+    const lim=Math.min(d,...en.map(e=>e[2]*.34));
+    return q.map((a,i)=>{let t=lim;for(;t>.12;t*=.72){const nx=a[0]+Mv[i][0]*t,ny=a[1]+Mv[i][1]*t;if(inRing(fl,nx,ny))return[nx,ny]}return[a[0]+Mv[i][0]*.08,a[1]+Mv[i][1]*.08]})};
   const parts={
     // a storey with a facade in one of the city's own styles, see bld in gfx.js
     storey({r,z,wall,style=3,seed=.1,roof,bay}){const q=rect(r),[z0,z1]=z,H=z1-z0,w=rgbm(...hex(wall),style),N=[[0,-1],[1,0],[0,1],[-1,0]];
       q.forEach((a,i)=>{const b=q[(i+1)%4],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=dir(...N[i]),nb=bay?Math.max(0,Math.floor((l-.3)/bay)):0,V=(p,u,v)=>B.v(...P(...p),L+z0+v,bay?u+(nb*bay-l)/2:u,v,bay?nb+seed:-1-seed,H,n,w);quad(K,V(a,0,0),V(b,l,0),V(b,l,H),V(a,0,H))});
       quad(K,...q.map(p=>B.v(...P(...p),L+z1,p[0],p[1],0,1,UP,col(roof,'stone'))));fill(rf,[flat(q)],1);if(z0<2.5){solid(q);fill(ras,[flat(q)],200)}},
-    box({r,z,c,m,top,hard}){bx(...r,L+z[0],L+z[1],col(c,m),top&&col(top,m));if(hard)solid(rect(r))},
+    polyStorey({ring:q,z:[z0,z1],wall,style=0,seed=.3,roof='#d9d2c6'}){const H=z1-z0,w=rgbm(...hex(wall),style);
+      q.forEach((a,i)=>{const b=q[(i+1)%q.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,n=dir(dy/l,-dx/l),V=(p,u,v)=>B.v(...P(...p),L+z0+v,u,v,-1-seed,H,n,w);quad(K,V(a,0,0),V(b,l,0),V(b,l,H),V(a,0,H))});
+      const f=flat(q),b=B.n;for(let i=0;i<f.length;i+=2)B.v(f[i],f[i+1],L+z1,f[i],f[i+1],0,1,UP,col(roof,'stone'));for(const i of cut(f))K.push(b+i);fill(rf,[f],1);if(z0<2.5){solid(q);fill(ras,[f],200)}},
+    box({r,z,c,m,top,hard,u}){if(u){const[cx,cy,hl,hw]=r,a=X.a*u[0]-X.b*X.s*u[1],b=X.b*u[0]+X.a*X.s*u[1];box(B,K,...P(cx,cy),a,b,hl,hw,L+z[0],L+z[1],col(c,m),top&&col(top,m));if(hard){const nx=-u[1],ny=u[0];solid([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[cx+u[0]*hl*i+nx*hw*j,cy+u[1]*hl*i+ny*hw*j]))}}else{bx(...r,L+z[0],L+z[1],col(c,m),top&&col(top,m));if(hard)solid(rect(r))}},
     // a block on any outline, with holes for its yards. z is above `level`, and the walls may go down into a slope
     block({rings,z,c,m,top}){const[z0,z1]=z,k=col(c,m);for(const q of rings){let s=0;q.forEach((a,i)=>{const b=q[(i+1)%q.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=dir((b[1]-a[1])/l,-(b[0]-a[0])/l),V=(p,t,h)=>B.v(...P(...p),L+h,s+t,h-z0,0,1,n,k);quad(K,V(a,0,z0),V(b,l,z0),V(b,l,z1),V(a,0,z1));s+=l});solid(q)}
       const f=rings.map(flat),A=[],H=[];for(const q of f){if(A.length)H.push(A.length/2);A.push(...q)}const b=B.n;for(let i=0;i<A.length;i+=2)B.v(A[i],A[i+1],L+z1,A[i],A[i+1],0,1,UP,col(top||c,'stone'));for(const i of cut(A,H))K.push(b+i);fill(rf,f,1);fill(ras,f,200)},
@@ -56,6 +66,19 @@ function drawParts(X,L,list,env){
     frame({r:[u0,v0,u1,v1],z,w,c,m}){const k=col(c,m),a=L+z[0],b=L+z[1];bx(u0-w,v0-w,u1+w,v0,a,b,k);bx(u0-w,v1,u1+w,v1+w,a,b,k);bx(u0-w,v0,u0,v1,a,b,k);bx(u1,v0,u1+w,v1,a,b,k)},
     round({at:[u,v],rings,c,m,stretch=[1,1],hard}){lathe(u,v,rings.map(([r,z])=>[r,L+z]),col(c,m),...stretch);if(hard){const r=Math.max(...rings.map(q=>q[0]));solid(Array.from({length:8},(_,i)=>[u+Math.cos(i*Math.PI/4)*r,v+Math.sin(i*Math.PI/4)*r]))}},
     ball({at:[u,v],r:[a,b,d],z,c,m}){lathe(u,v,Array.from({length:9},(_,i)=>{const t=(i/8-.5)*Math.PI;return[Math.cos(t),L+z+Math.sin(t)*d]}),col(c,m),a,b,16)},
+    // pediments, semicircular arches and sloped shop awnings oriented along any wall tangent u=[tx,ty]
+    wedge({at:[cx,cy],u:[tx,ty],w,out,z:[z0,z1],c,m,c2,m2,kind}){const nx=ty,ny=-tx,W=(s,d)=>P(cx+tx*s+nx*d,cy+ty*s+ny*d),V=(s,d,h,n,k)=>B.v(...W(s,d),L+h,s,h,0,1,n,k),k=col(c,m),nf=dir(nx,ny),hw=w/2,H=z1-z0;
+      if(kind==='pediment'){K.push(V(-hw,out,z0,nf,k),V(hw,out,z0,nf,k),V(0,out,z1,nf,k));
+        for(const[e,a,b]of[[-1,-hw,0],[1,0,hw]]){const n=dir(tx*e*H,ty*e*H,hw);quad(K,V(a,-.02,e<0?z0:z1,n,k),V(b,-.02,e<0?z1:z0,n,k),V(b,out,e<0?z1:z0,n,k),V(a,out,e<0?z0:z1,n,k))}}
+      else if(kind==='awning'){const drop=Math.min(.22,H*.32),nt=dir(nx*(H-drop),ny*(H-drop),out);
+        quad(K,V(-hw,-.02,z1,nt,k),V(hw,-.02,z1,nt,k),V(hw,out,z0+drop,nt,k),V(-hw,out,z0+drop,nt,k));
+        quad(K,V(-hw,out,z0,nf,k),V(hw,out,z0,nf,k),V(hw,out,z0+drop,nf,k),V(-hw,out,z0+drop,nf,k));
+        for(const e of[-1,1]){const ns=dir(tx*e,ty*e,0),s=e*hw;K.push(V(s,-.02,z0+drop,ns,k),V(s,e>0?out:-.02,e>0?z0+drop:z1,ns,k),V(s,e>0?-.02:out,e>0?z1:z0+drop,ns,k))}}
+      else if(kind==='arch'){const kg=col(c2||'#2a3238',m2||'glass'),R=hw,r0=Math.max(.08,R-Math.min(.14,R*.24)),dg=out*.68,N=8;
+        for(let i=0;i<N;i++){const a0=Math.PI*(1-i/N),a1=Math.PI*(1-(i+1)/N),x0=Math.cos(a0),y0=Math.sin(a0),x1=Math.cos(a1),y1=Math.sin(a1);
+          K.push(V(0,dg,z0,nf,kg),V(x0*r0,dg,z0+y0*r0*(H/R),nf,kg),V(x1*r0,dg,z0+y1*r0*(H/R),nf,kg));
+          quad(K,V(x0*r0,out,z0+y0*r0*(H/R),nf,k),V(x0*R,out,z0+y0*H,nf,k),V(x1*R,out,z0+y1*H,nf,k),V(x1*r0,out,z0+y1*r0*(H/R),nf,k));
+          const nr=dir(tx*(x0+x1)/2+nx*.2,ty*(x0+x1)/2+ny*.2,(y0+y1)/2);quad(K,V(x0*R,-.02,z0+y0*H,nr,k),V(x1*R,-.02,z0+y1*H,nr,k),V(x1*R,out,z0+y1*H,nr,k),V(x0*R,out,z0+y0*H,nr,k))}}},
     // a painted line: flat at height z, or standing on a wall at depth `wall`, where the points are [u, z]
     stroke({path,w,z=0,wall,face=-1,c,m}){const q=line(path),k=col(c,m),n=wall===undefined?UP:dir(0,face),V=(a,b)=>wall===undefined?B.v(...P(a,b),L+z,a,b,0,1,n,k):B.v(...P(a,wall),L+b,a,b,0,1,n,k);let p0,p1;
       q.forEach((p,i)=>{const a=q[Math.max(0,i-1)],b=q[Math.min(q.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,x=-(b[1]-a[1])/l*w/2,y=(b[0]-a[0])/l*w/2,s=V(p[0]+x,p[1]+y),t=V(p[0]-x,p[1]-y);if(i)quad(K,p0,s,t,p1);p0=s;p1=t})},
@@ -70,13 +93,24 @@ function drawParts(X,L,list,env){
         for(let j=0;j<=5;j++){const f=j/5,r=R*f,zz=g+H+.75*Math.sin(f*2.2)-1.5*f*f,w=.42*Math.sin(Math.min(1,f*1.15+.12)*Math.PI)+.03,q=[B.v(...P(cu+dx*r-dy*w,cv+dy*r+dx*w),zz-.12,r,w,0,1,UP,k),B.v(...P(cu+dx*r,cv+dy*r),zz+.06,r,0,0,1,UP,k),B.v(...P(cu+dx*r+dy*w,cv+dy*r-dx*w),zz-.12,r,-w,0,1,UP,k)];if(p){quad(K,p[0],q[0],q[1],p[1]);quad(K,p[1],q[1],q[2],p[2])}p=q}}},
     // paving laid on the ground itself
     paving({r,m=3}){quad(I[1],...rect(r).map(p=>M.v(...P(...p),0,0,0,0,0,UP,rgbm(0,0,0,m))))},
-    // a pitched roof over a rectangle: gable or hip, with the ridge along the longer side
+    // a pitched roof over a rectangle: gable, hip or mansard, with the ridge along the longer side
     roof({r:[u0,v0,u1,v1],z,h:H,type='gable',c,m='tile',wall,over=.45,cover}){
+      if(type==='mansard'){const h1=H*.74,inU=Math.min((u1-u0)*.22,(v1-v0)*.22,H*.55),inV=inU,R0=rect([u0-over*.5,v0-over*.5,u1+over*.5,v1+over*.5]),m1=[u0+inU,v0+inV,u1-inU,v1-inV],in2=Math.min((m1[2]-m1[0])*.32,(m1[3]-m1[1])*.32),R1=rect(m1),R2=rect([m1[0]+in2,m1[1]+in2,m1[2]-in2,m1[3]-in2]),z0=z-over*.22,z1=z+h1,z2=z+H,k=col(c,m),c2=col(c,'slate');
+        for(let i=0;i<4;i++){const j=(i+1)%4,a=R0[i],b=R0[j],dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1,n1=dir(dy/ll*(z1-z0),-dx/ll*(z1-z0),inU+.2);
+          quad(K,...[[a,z0,0],[b,z0,ll],[R1[j],z1,ll],[R1[i],z1,0]].map(([p,zz,uu])=>B.v(...P(...p),L+zz,uu,zz-z0,.3,1,n1,k)));
+          quad(K,...[[R1[i],z1,0],[R1[j],z1,ll],[R2[j],z2,ll],[R2[i],z2,0]].map(([p,zz,uu])=>B.v(...P(...p),L+zz,uu,zz-z1,.3,1,UP,c2)))}
+        quad(K,...R2.map(p=>B.v(...P(...p),L+z2,p[0],p[1],0,1,UP,c2)));return}
       const long=u1-u0>=v1-v0,[a0,a1,b0,b1]=long?[u0,u1,v0,v1]:[v0,v1,u0,u1],Q=(a,b)=>long?[a,b]:[b,a],D=(a,b,z)=>dir(...Q(a,b),z),half=(b1-b0)/2,mid=(b0+b1)/2,s=H/half,l=Math.hypot(s,1),k=col(c,m),hip=type==='hip',A0=a0-over,A1=a1+over,ra=hip?a0+half:A0,rb=hip?a1-half:A1,lo=z-over*s;
       const face=(pts,n,ax,ay)=>pts.map(([a,b,q])=>B.v(...P(...Q(a,b)),L+q,a*ax+b*ay,(q-lo)*l/s,.3,1,n,k));
       for(const e of[-1,1])quad(K,...face([[A0,mid+e*(half+over),lo],[A1,mid+e*(half+over),lo],[rb,mid,z+H],[ra,mid,z+H]],D(0,e*s/l,1/l),1,0));
       for(const[e,a,A,R]of[[-1,a0,A0,ra],[1,a1,A1,rb]])if(hip)K.push(...face([[A,mid-half-over,lo],[A,mid+half+over,lo],[R,mid,z+H]],D(e*s/l,0,1/l),0,1));
         else K.push(...[[b0,z],[b1,z],[mid,z+H]].map(([b,q])=>B.v(...P(...Q(a,b)),L+q,cover?b-b0:b,q,cover?-1:0,cover?z+H:1,D(e,0,0),cover?rgbm(...hex(wall),cover):col(wall))))},
+    polyRoof({ring:q,z,h:H,type='hip',c,m='tile',over=.3}){const R0=insetRing(q,-over),z0=z-over*.35,k=col(c,m),c2=col(c,'slate');
+      const skirt=(A,B_,za,zb,kk)=>{for(let i=0;i<A.length;i++){const j=(i+1)%A.length,a=A[i],b=A[j],dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1,n=dir(dy/ll*(zb-za),-dx/ll*(zb-za),1);
+        quad(K,...[[a,za,0],[b,za,ll],[B_[j],zb,ll],[B_[i],zb,0]].map(([p,zz,uu])=>B.v(...P(...p),L+zz,uu,zz-za,.3,1,n,kk)))}};
+      const cap=(R_,zz,kk)=>{const f=flat(R_),b=B.n;for(let i=0;i<f.length;i+=2)B.v(f[i],f[i+1],L+zz,f[i],f[i+1],0,1,UP,kk);for(const i of cut(f))K.push(b+i)};
+      if(type==='mansard'){const d1=Math.min(1.5,H*.45),R1=insetRing(q,d1),R2=insetRing(q,d1+Math.min(1.6,H*.35)),z1=z+H*.74;skirt(R0,R1,z0,z1,k);skirt(R1,R2,z1,z+H,c2);cap(R2,z+H,c2)}
+      else{const R1=insetRing(q,Math.min(3.2,H*.75));skirt(R0,R1,z0,z+H,k);cap(R1,z+H,k)}},
     // a tree of the city's own kinds: 0 leaf, 1 spruce, 2 bush
     tree({at,size,kind}){const p=P(...at);wood.push([...p,size,kind+rnd(p[0]*31+p[1]*17|0)*.98])},
     // parts with their own axes, standing on the ground where they are; pad is half their size
