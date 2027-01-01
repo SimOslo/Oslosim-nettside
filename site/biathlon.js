@@ -202,14 +202,14 @@ function draw(){
 }
 
 function renderHud(){
-  const s=$('biStats');if(!s)return;s.textContent='';
-  for(const t of[tr('Lap')+' '+G.lap+'/'+G.ev.laps,(G.t+G.penTime).toFixed(1)+' s','♥ '+Math.round(G.bpm)+' BPM',tr('Hits')+': '+G.hits,G.phase==='shoot'?tr('Shots')+': '+G.shotsLeft:tr('Stamina')+': '+Math.round(G.stamina)+'%']){
-    const sp=el('span','',t);sp.style.cssText='padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.1)';s.append(sp)}
-  const bPole=$('biPole'),bTuck=$('biTuck'),bHold=$('biHold'),bFire=$('biFire');
-  if(bPole)bPole.style.display=G.phase==='ski'?'':'none';
-  if(bTuck)bTuck.style.display=G.phase==='ski'?'':'none';
-  if(bHold)bHold.style.display=G.phase==='shoot'?'':'none';
-  if(bFire)bFire.style.display=G.phase==='shoot'?'':'none';
+  const s=$('biStats');if(!s)return;
+  const vals=[tr('Lap')+' '+G.lap+'/'+G.ev.laps,(G.t+G.penTime).toFixed(1)+' s','♥ '+Math.round(G.bpm)+' BPM',tr('Hits')+': '+G.hits,G.phase==='shoot'?tr('Shots')+': '+G.shotsLeft:tr('Stamina')+': '+Math.round(G.stamina)+'%'],sig=vals.join('|');
+  if(s._sig!==sig){s._sig=sig;if(s.children.length!==vals.length){s.textContent='';for(const t of vals){const sp=el('span','',t);sp.style.cssText='padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.1)';s.append(sp)}}else for(let i=0;i<vals.length;i++)if(s.children[i].textContent!==vals[i])s.children[i].textContent=vals[i]}
+  const ski=G.phase==='ski'?'':'none',sh=G.phase==='shoot'?'':'none',bPole=$('biPole'),bTuck=$('biTuck'),bHold=$('biHold'),bFire=$('biFire');
+  if(bPole&&bPole.style.display!==ski)bPole.style.display=ski;
+  if(bTuck&&bTuck.style.display!==ski)bTuck.style.display=ski;
+  if(bHold&&bHold.style.display!==sh)bHold.style.display=sh;
+  if(bFire&&bFire.style.display!==sh)bFire.style.display=sh;
 }
 
 function ensureUI(){
@@ -290,7 +290,7 @@ function key(k){
     if(k==='Space'||k==='Enter'){fireShot();return true}
     if(k==='ShiftLeft'||k==='ShiftRight'){G.hold=!G.hold;return true}
   }
-  return false;
+  return true;
 }
 function map(c,X,Y){const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-30||y<-30||x>innerWidth+30||y>innerHeight+30)return;c.fillStyle='#1d4ed8';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
 const active=()=>/^bi(menu|play|done)$/.test(S.mode),flying=()=>active();

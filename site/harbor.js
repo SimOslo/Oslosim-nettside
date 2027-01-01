@@ -596,7 +596,7 @@ function drawCanvas(){
 // ---- UI
 function ensureUI(){
   const lang=self.OSLO_LANG?.lang;
-  if(G.uiEl){if(G.uiLang===lang)return;G.uiEl.remove()}
+  if(G.uiEl){if(G.uiLang===lang)return;G.pointers?.clear?.();G.drag=null;G.uiEl.remove()}
   G.uiLang=lang;
   if(!$('haCss')){
     const css=el('style','');css.id='haCss';
@@ -902,7 +902,7 @@ function tick(dt){
   if((G.hudT-=dt)<=0){G.hudT=0.35;renderHud()}
   drawCanvas()}
 
-addEventListener('keyup',e=>{G.keys[e.code]=false});
+addEventListener('keyup',e=>{if(S.mode==='haplay')G.keys[e.code]=false});
 function frame({add,see}){
   if(!active()&&see(ENTRY.x,ENTRY.y)){
     add(11,ENTRY.x,ENTRY.y,.3,0,[.08,.35,.75],0);
@@ -923,4 +923,4 @@ const key=k=>{
   return true};
 
 if($('bHarbor'))$('bHarbor').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,PORTS,HARBOR_MAPS,SHIPS,SHIP_UPGRADES,SCENARIOS,active,flying,menu,start:startScenario,startScenario,openHash,acceptContract,buyShip,sellShip,repairShip,refuelShip,upgradeShip,updateCommodityMarket,dispatchSalvage,startDocking,finishDocking,stepDay,stepDock,netWorth,triggerEvent,resolveEvent,saveGame,loadGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='haplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#0c3354';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.eventModal=null;G.arrival=null;G.alert=null;G.keys={}}}}
+return{G,ENTRY,PORTS,HARBOR_MAPS,SHIPS,SHIP_UPGRADES,SCENARIOS,active,flying,menu,start:startScenario,startScenario,openHash,acceptContract,buyShip,sellShip,repairShip,refuelShip,upgradeShip,updateCommodityMarket,dispatchSalvage,startDocking,finishDocking,stepDay,stepDock,netWorth,triggerEvent,resolveEvent,saveGame,loadGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='haplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#0c3354';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.modal=null;G.eventModal=null;G.arrival=null;G.alert=null;G.dock=null;G.view='map';G.pointers?.clear?.();G.drag=null;G.keys={}}}}

@@ -630,6 +630,7 @@ function key(k){
   if(G.phase==='done'){if(k==='Escape'){exitGame();return true}if((k==='Enter'||k==='Space')&&performance.now()-G.endT>600){start(false);return true}return true}
   if(k==='Escape'){exitGame();return true}
   if(k==='KeyE'&&onWaterSlow()){exitGame();return true}
+  if(/^Key[MTNCV]$/.test(k))return true;
   return false;
 }
 function tap(x,y){

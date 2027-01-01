@@ -2717,7 +2717,6 @@ const D={
   'Kjetil Østli & Aslak Nore · Akersgata 55':'Kjetil Østli & Aslak Nore · Akersgata 55','Dawn Boat · Bygdøynes Pier':'Morgenbåten · Bygdøynes brygge',
   'Code Red from Deputy Chief Henlegg! Stop that Gold GT before it reaches Akersgata!':'Kode rød fra Aslak Henlegg! Stans den Gull-GT-en før den når Akersgata!',
   'Dossier delivered to Akersgata 55! Presses rolling — escape to Bygdøynes Pier!':'Mappa er levert i Akersgata 55! Trykkpressa ruller — kom deg til Bygdøynes brygge!',
-  'Morning papers hit every kiosk from Grønland to Frogner: Kjetil Østli’s front-page investigation and Aslak Nore’s Rederhaugen column blow Fjordvask wide open. Kjell T. Ring posts bail before lunch with three lawyers. Lasse Bestikk takes "family leave" from City Hall. Aslak Henlegg is promoted to a national directorate, Kari Spaner pins a fresh photo onto her basement corkboard, Sturla Haugsgjerd records a two-hour podcast episode explaining it all, Ari Bajgora plays an encore on Løkka, KingSkurkOne whistles down by Akerselva — and out in the fjord fog, another unlogged container ship glides past Hovedøya.':'Morgenavisene treffer hver eneste kiosk fra Grønland til Frogner: Kjetil Østlis gravesak på forsiden og Aslak Nores Rederhaugen-kommentar blåser Fjordvask på vidt gap. Kjell T. Ring er ute mot kausjon før lunsj med tre advokater. Lasse Bestikk tar «permisjon av hensyn til familien» fra Rådhuset. Aslak Henlegg forfremmes til et direktorat, Kari Spaner stifter et nytt bilde opp på korktavla i kjelleren, Sturla Haugsgjerd spiller inn en to-timers podkastepisode som forklarer hele sammenhengen, Ari Bajgora spiller ekstranummer på Løkka, KingSkurkOne plystrer langs Akerselva — og ute i fjordtåka glir et nytt uregistrert containerskip forbi Hovedøya.',
   // Line 0 shared HUD / failure / radio lines + KingSkurkOne (501 G) Street Code arc
   'Line 0 · Kjell T. Ring & KingSkurkOne’s Code':'Linje 0 · Kjell T. Ring & KingSkurkOnes kodeks',
   'Line 0 · Kjell T. Ring, KingSkurkOne & Sturla':'Linje 0 · Kjell T. Ring, KingSkurkOne & Sturla',
@@ -2910,7 +2909,6 @@ const D={
   'Download PNG':'Last ned PNG','Front page saved locally as PNG!':'Forsiden ble lagret lokalt som PNG!',
   'Switch to Kjetil Østli (Aftenposten)':'Bytt til Kjetil Østli (Aftenposten)','Switch to Aslak Nore (VG)':'Bytt til Aslak Nore (VG)',
   'CALLSIGN':'KALLENAVN','VEHICLE':'KJØRETØY','PAYOUT / STASH':'UTBYTTE','DISTRICT':'BYDEL',
-  ' flashing blue lights, helicopter searchlights and wiretaps from Grønland to Tjuvholmen as Akersgata 55 went to press at 05:00.':'Blålys, helikoptersøkelys og avlytting fra Grønland til Tjuvholmen idet pressene i Akersgata 55 startet kl. 05:00.',
   // Peder Paragraf (act -4)
   'The Briefcase & The Bar · Peder Paragraf':'Dokumentmappa & Skranken · Peder Paragraf',
   'Oslo Courthouse · Tjuvholmen · Grønland · Ensjø':'Oslo tinghus · Tjuvholmen · Grønland · Ensjø',
@@ -3407,7 +3405,7 @@ const D={
   'Ronja tuned our 49.4 MHz Signal Dazzler herself — carry it into any Oslo Heist briefing to spoof dispatch and shave a full wanted star off the alarm!':'Ronja kalibrerte 49,4 MHz-signalblenderen vår selv — ta den med inn i ethvert kupp for å lure operasjonssentralen og kutte en hel stjerne av startalarmen!',
   'Thieves and Paladins rarely share a cellar, yet out here against Sindre Snusk and Kjell T. Ring, even the Night Guild respects the 501 Oath. Fund Jørgen’s boxing kids if you seek true Honor.':'Tyver og paladiner deler sjelden kjeller, men her ute mot Sindre Snusk og Kjell T. Ring respekterer selv Nattelauget 501-eden. Støtt bokseungdommen til Jørgen hvis du søker ekte ære.',
   'Ronja Ravn · Løvebakken':'Ronja Ravn · Løvebakken','Ronja Ravn · Løvebakken (H1–H3)':'Ronja Ravn · Løvebakken (H1–H3)',
-  'Sports car':'Sportsbil','armoured van':'verditransport'
+  'Sports car':'Sportsbil','armoured van':'verditransport','Need':'Trenger','car':'bil'
 };
 const WHAT={'a wall':'en vegg','the tunnel wall':'tunnelveggen','the railing':'rekkverket','a bus':'en buss','a tram':'en trikk','a train':'et tog','a lorry':'en lastebil','a car':'en bil','a bike':'en sykkel','a scooter':'en sparkesykkel','the courier car':'kurerbilen','the extortion SUV':'utpresser-SUV-en'};
 const ptsNb=s=>s.replace(/([\d,]+) points?/,(_,n)=>`${n.replace(/,/g,' ')} poeng`);

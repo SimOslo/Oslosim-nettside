@@ -88,7 +88,7 @@ function gauge(show,pct=0,label='',sweetMin=-1,sweetMax=-1,col='#ffd23c'){
   const sw=$('rGaugeSw');
   if(sweetMin>=0&&sweetMax>sweetMin){sw.style.display='block';sw.style.left=sweetMin+'%';sw.style.width=(sweetMax-sweetMin)+'%'}
   else sw.style.display='none';
-  $('rGaugeLb').textContent=label}
+  const lb=$('rGaugeLb');if((lb.firstChild?._en??lb.textContent)!==label)lb.textContent=label}
 
 // Deterministic Daily Oslo Challenge (local storage only, zero server requests)
 const DAILY_POOL=[

@@ -886,6 +886,7 @@ const use=()=>!active()&&!st.air&&!st.hold&&!pl.car&&!pl.ride&&!pl.swim&&!pl.wai
 const key=k=>{
   if(S.mode!=='mgplay')return false;
   if(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))return false;
+  if(k==='Escape'){if(!G.match||G.match.done){saveGame();toMenu()}return true}
   if(k==='Space'&&G.match&&!G.match.done){G.match.paused=!G.match.paused;updateMatchDOM();return true}
   if(k==='Digit1'){G.speed=1;updateMatchDOM();return true}
   if(k==='Digit2'){G.speed=2;updateMatchDOM();return true}
@@ -893,4 +894,4 @@ const key=k=>{
   return true};
 
 if($('bManager'))$('bManager').onclick=e=>{e.currentTarget.blur();menu()};
-return{G,ENTRY,CLUBS,OBOS_CLUBS,SCOUT_REGIONS,INSTRUCTIONS,active,flying,menu,start:startClub,startClub,openHash,swapPlayers,setFormation,setMentality,renewContract,setPlayerRole,isWindowOpen,makeBid,buyTransfer,scoutRegion,sellPlayer,promoteYouth,startMatch,stepMatch,finishMatchNow,makeSub,autoSub,nextSeason,encodeCareerCode,decodeCareerCode,importCareerCode,saveGame,loadGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='mgplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#0b1f3a';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.match=null}}}
+return{G,ENTRY,CLUBS,OBOS_CLUBS,SCOUT_REGIONS,INSTRUCTIONS,active,flying,menu,start:startClub,startClub,openHash,swapPlayers,setFormation,setMentality,renewContract,setPlayerRole,isWindowOpen,makeBid,buyTransfer,scoutRegion,sellPlayer,promoteYouth,startMatch,stepMatch,finishMatchNow,makeSub,autoSub,nextSeason,encodeCareerCode,decodeCareerCode,importCareerCode,saveGame,loadGame,hasSave,air:()=>null,tick,frame,hud:()=>S.mode==='mgplay',mini:()=>{},map:(c,X,Y)=>{const x=X(ENTRY.x),y=Y(ENTRY.y);if(x<-40||y<-40||x>innerWidth+40||y>innerHeight+40)return;c.fillStyle='#0b1f3a';c.strokeStyle='#ffd23c';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()},hint,word,actLabel:()=>'',setAct:()=>{},use,key,stop(){if(G.uiEl)G.uiEl.style.display='none';G.match=null;G.modal=null}}}

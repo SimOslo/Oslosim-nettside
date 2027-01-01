@@ -218,4 +218,4 @@ function use(){
   return false}
 function key(k){if(S.mode==='slaball'&&k==='Space'){return swing()}return false}
 if($('bSlaball'))$('bSlaball').onclick=e=>{e.currentTarget.blur();brief()};
-return{G,HOME,BASES,active,brief,start,swing,tick,frame,mini,map,hud,hint,word,use,key,stop(){G.on=false}}}
+return{G,HOME,BASES,active,brief,start,swing,tick,frame,mini,map,hud,hint,word,use,key,stop(){if(G.on||active()){st.zoom=1;pl.z=0;pl.vx=pl.vy=0}G.on=false}}}

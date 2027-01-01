@@ -126,7 +126,7 @@ function frame(add,see){
 const chase=()=>{const v=G.ghost,g=goal();if(!v||!g||S.mode!=='fly')return'';if(G.t>=v.t)return v.n+' has landed';if(v.x===undefined)return'';const d=H(g.e[0]-v.x,g.e[1]-v.y)-off();return Math.abs(d)<20?'level with '+v.n:km(Math.abs(d))+(d>0?' ahead of ':' behind ')+v.n};
 function hud(){
   const a=active(),on=a&&S.mode!=='fmenu'&&S.mode!=='fbrief'&&S.mode!=='fdone',b=document.body.classList;if($('air').style.display!==(on?'flex':'none'))$('air').style.display=on?'flex':'none';if(b.contains('air')!==a){b.toggle('air',a);if(!a&&!self.OSLO_RACE?.He?.on)$('pF').textContent='Sprint'}if(!a)return false;{const pf=$('pF');if((pf.firstChild?._en??pf.textContent)!=='Speed')pf.textContent='Speed'}
-  $('rh').style.display=on?'':'none';$('speed').children[1].textContent='km/h · paraglider';$('puff').style.display='none';const g=goal();
+  $('rh').style.display=on?'':'none';{const su=$('speed').children[1],u='km/h · paraglider';if((su.firstChild?._en??su.textContent)!==u)su.textContent=u}$('puff').style.display='none';const g=goal();
   $('rhLeg').textContent=g?(G.k==='land'?(G.i+1)+' of 3: ':'To ')+g.to:G.k==='far'?'As far as you can':'Free flight';
   $('rhT').textContent=G.k==='far'?km(H(G.x-HOLM[0],G.y-HOLM[1])):G.k==='land'?km(off()):fmt(G.t,G.k==='free'?0:1)==='–'?'0:00':fmt(G.t,G.k==='free'?0:1);
   $('rhS').textContent=[G.k==='trip'?km(off())+' left':G.k==='land'?G.got.reduce((a,q)=>a+q.p,0)+' points':'',chase()].filter(Boolean).join(' · ');
