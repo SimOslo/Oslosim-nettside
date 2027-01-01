@@ -1122,7 +1122,7 @@ function show(host,def,o={}){
   const wheel=e=>{if(mode!=='turn')return;e.preventDefault();r=clamp(r*(1+e.deltaY*.001),(def.r||25)*.52,(def.r||25)*1.92);orbit();draw()};host.addEventListener('wheel',wheel,{passive:false});
   const seen=new ResizeObserver(()=>{if(!raf)draw()});seen.observe(host);c.addEventListener('webglcontextlost',()=>{if(!dead){set('build');S=null;finish()}});
   if(!S||o.still)finish();else again();
-  return{works:!!S,again,skip:hop,set,get mode(){return mode},get over(){return over&&t>=ALL},free(){dead=true;cancelAnimationFrame(raf);seen.disconnect();host.removeEventListener('wheel',wheel);S?.free();host.textContent=''}}}
+  return{works:!!S,again,skip:hop,set,get mode(){return mode},get over(){return mode!=='build'||over&&t>=ALL},free(){dead=true;cancelAnimationFrame(raf);seen.disconnect();host.removeEventListener('wheel',wheel);S?.free();host.textContent=''}}}
 
 const STATIONS={besserud:{build:besserud,times:NOW,m:{W1:3.649,W2:4.491,p:0.804,zF:0.67,h1:3.169,j:0.235,og:0.973,zR1:7.998,oe:1.097,zE1:5.152,oe2:0.928,zE2:5.651,s:3.16,D:9.317,zR2:8.678,og3:1.162,zR3:8.233,gw:5.298,zE3:5.898},cam:[7.7763, -17.4606, 0.9294, -0.6723, 0.1909, 0.0033, 1.6034],from:[15,-25,14.5,-.72,-.36,0,1.15],stop:-17.5,middle:[-4.5,3.6,3.4],
   photo:{f:'old1908.webp',t:'Holmenkollen station, 17 May 1908.',date:'17 May 1908',from:'Riksantikvaren'},text:'The end of the line, built in dragon style. It was named Besserud when the line went on to Frognerseteren.',note:'The model is measured from the photo. The back is a guess.',

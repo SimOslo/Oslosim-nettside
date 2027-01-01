@@ -58,7 +58,7 @@ const HK={on:false,t:0,goals:0,best:0};try{HK.best=+(localStorage.getItem('oslo-
 const on=()=>!!(boat||sled);
 const nearBoat=(r=9.5)=>BOATS.filter(b=>Math.hypot(b.x-pl.x,b.y-pl.y)<r).sort((a,b)=>Math.hypot(a.x-pl.x,a.y-pl.y)-Math.hypot(b.x-pl.x,b.y-pl.y))[0]||null;
 const nearSled=(r=5.5)=>world.snow<.35?null:SLEDS.filter(s=>Math.hypot(s.x-pl.x,s.y-pl.y)<r).sort((a,b)=>Math.hypot(a.x-pl.x,a.y-pl.y)-Math.hypot(b.x-pl.x,b.y-pl.y))[0]||null;
-const canHockey=()=>!HK.on&&!race.on&&world.snow>=.35&&!pl.car&&!pl.ride&&inRink(pl.x,pl.y);
+const canHockey=()=>!HK.on&&!race.on&&!O.hooks?.racing?.()&&world.snow>=.35&&!pl.car&&!pl.ride&&inRink(pl.x,pl.y);
 
 // in the race there is no way off the sled but the menu: the clock would go on without it
 const sledRace=()=>!!sled&&race.on&&race.kind==='sled';const boatRace=()=>!!boat&&race.on&&race.kind==='boat';

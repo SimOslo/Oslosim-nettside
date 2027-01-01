@@ -16,7 +16,7 @@ function OSLO_GAME(d){
   OSLO_GAMES.push({cat:'city',score:'points',rules:[],nb:{},...d})}
 
 function NewGames(X){
-const{O,S,el,card,fmt,km,mem,keep,tag,panel,enter,toMenu,taken}=X,{st,city,pl,world,cam,say}=O,$=i=>document.getElementById(i);
+const{O,S,el,card,fmt,km,mem,keep,tag,panel,enter,toMenu,taken,stopFun}=X,{st,city,pl,world,cam,say}=O,$=i=>document.getElementById(i);
 const tr=s=>self.OSLO_LANG?.t(s)||s,clock=t=>t>0?fmt(t,0):'0:00',lin=c=>[1,3,5].map(i=>(parseInt(c.slice(i,i+2),16)/255)**2.2),COL='#ffd23c',G={g:null,set:false,live:false};
 const L=OSLO_GAMES.filter(d=>{const t=taken.test(d.id)||(self.OSLO_RETRO?.parseHash('#'+d.id)?.game??d.id)!==d.id;if(t)console.error('OSLO_GAME '+d.id+' is left out: a game in the menu already has this link');return!t});
 const has=id=>L.some(d=>d.id===id),active=()=>/^ow(brief|play|done)$/.test(S.mode),on=()=>S.mode==='owplay'&&!!G.g,shown=(d,v)=>d.score==='time'?fmt(v):Math.round(v)+' p';
@@ -48,7 +48,7 @@ function end(won,text){
   if(!on())return;const g=G.g,d=g.def,v=d.score==='time'?won?g.t:0:Math.max(0,Math.round(g.points)),o=(mem.own=mem.own||{})[d.id]||{best:0,n:0},rec=v>0&&(!o.best||(d.score==='time'?v<o.best:v>o.best));
   // kept in this browser only: Net.save sends a fixed list of results, and these are not on it
   mem.own[d.id]={best:rec?v:o.best,n:o.n+1};keep();
-  S.mode='owdone';quit();st.hold=true;st.ff=false;pl.wait=null;panel(null);if(st.map)O.act.map(false);won?self.Sound?.fanfare?.():self.Sound?.nope?.();const t0=performance.now(),B=el('div','btns');
+  S.mode='owdone';quit();stopFun?.();st.hold=true;st.ff=false;pl.wait=pl.ride=null;pl.busy=0;panel(null);document.body.classList.remove('ride','ptp');if(st.map)O.act.map(false);won?self.Sound?.fanfare?.():self.Sound?.nope?.();const t0=performance.now(),B=el('div','btns');
   card(c=>{c.append(el('p','over',tr(d.name)),el('h2','',tr(text||(won?'You did it!':'Game over'))));if(v)c.append(el('p','',shown(d,v)+(rec?' · '+tr('New personal best!'):'')));if(o.best&&!rec)c.append(el('p','dim',tr('Your best')+': '+shown(d,o.best)));
     // the key that was held down when the game ended must not start a new one
     B.append(btn('Play again',begin,'Enter'),btn('Menu',toMenu));c.append(B);return k=>{if(k==='Enter'||k==='Space'){if(performance.now()-t0>500)begin();return true}}})}
