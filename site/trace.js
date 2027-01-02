@@ -3,7 +3,7 @@
 // The first part is plain numbers and is checked by tools/tests/trace.js. A mark is {t:'window'|'door'|'gate'|'awning'|'ironBalcony',x,z,w,h,...}: metres from the left end of the wall, seen from outside, and over the floor
 const TraceMath=(()=>{
 const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,clamp=(v,a,b)=>v<a?a:v>b?b:v;
-const TRACED=['window','door','gate','awning','ironBalcony'],KINDS=['plain','cross','two','three','door','arch','pediment','shop','ribbon'];
+const TRACED=['window','door','garageDoor','gate','awning','ironBalcony','glassBalcony','bay','porch'],KINDS=['plain','cross','two','three','door','arch','pediment','shop','ribbon','corner'];
 // the 3 x 3 matrix that takes four points to four others
 function homography(from,to){
   const M=[];from.forEach(([x,y],i)=>{const[u,v]=to[i];M.push([x,y,1,0,0,0,-u*x,-u*y,u],[0,0,0,x,y,1,-v*x,-v*y,v])});
@@ -26,10 +26,10 @@ function sidesOf(d){
 function wallLength(d,side){
   if(hasPoly(d)&&/^w\d+$/.test(side)){const i=+side.slice(1),a=d.poly[i],b=d.poly[(i+1)%d.poly.length];if(a&&b)return r2(len(a,b))}
   return side==='front'||side==='back'?d.w:d.d}
-// the ends of a gable roof are under the ridge, which lies along the longer side
-const isGable=(d,side)=>!hasPoly(d)&&d.roof==='gable'&&(d.w>=d.d?side==='left'||side==='right':side==='front'||side==='back');
+// the ends of a gable roof are under the ridge, which lies along the longer side unless ridge turns it
+const isGable=(d,side)=>!hasPoly(d)&&d.roof==='gable'&&((d.ridge==='along'||d.ridge==='front'||d.ridge==='back'?true:d.ridge==='across'||d.ridge==='left'||d.ridge==='right'?false:d.w>=d.d)?side==='left'||side==='right':side==='front'||side==='back');
 const FIT=.03;
-// the windows, doors, gates, awnings and iron balconies that are on a side already
+// the windows, doors, gates, awnings, balconies, bays and porches that are on a side already
 function marksOf(d,side,House){const B=House.bodies(d),H=B[0].r,pw=hasPoly(d)&&/^w\d+$/.test(side);
   return(d.parts||[]).filter(p=>p.side===side&&TRACED.includes(p.t)&&(pw?p.on===0:B[p.on])).map(p=>({...p,h:p.h??.95,x:r2((pw?0:along(B[p.on].r,side,H)[0])+p.at)}))}
 // marks become parts on the body that stands furthest out there: the house itself, or a block such as a bay or a porch
@@ -42,7 +42,10 @@ function partsOf(marks,d,side,House){const B=House.bodies(d),H=B[0].r,pw=hasPoly
     if(!best){left.push(m);continue}
     const base={t:m.t,side,on:best.on,at:best.at,z:r2(m.z),w:r2(m.w)};
     if(m.t==='ironBalcony')parts.push({...base,out:r2(clamp(m.out||.85,.35,2.5)),c:m.c});
+    else if(m.t==='glassBalcony')parts.push({...base,out:r2(clamp(m.out||1.2,.4,3.5)),c:m.c});
     else if(m.t==='awning')parts.push({...base,h:r2(m.h),out:r2(clamp(m.out||1.1,.3,2.5)),c:m.c});
+    else if(m.t==='bay')parts.push({...base,h:r2(m.h),out:r2(clamp(m.out||1.1,.4,2.8)),shape:m.shape==='rect'?'rect':'angled',c:m.c||d.wall,roofColour:m.roofColour||d.roofColour});
+    else if(m.t==='porch')parts.push({...base,h:r2(m.h),out:r2(clamp(m.out||1.5,.7,4)),columns:clamp(Math.round(m.columns||2),2,8),rail:m.rail||'wood',roof:m.roof||'gable',c:m.c||'#f4f1ea',roofColour:m.roofColour||d.roofColour});
     else parts.push({...base,h:r2(m.h),...(m.t==='window'?{kind:m.kind}:{}),c:m.c})}
   return{parts,left}}
 // everything put together: a design where this side has the marks, and all the other parts are left alone
@@ -53,12 +56,16 @@ function build(d,side,{L,h,rh,marks},House){const pw=hasPoly(d)&&/^w\d+$/.test(s
   const low=Math.min(0,...q.parts.filter(p=>p.t==='window'&&p.z+p.h<=0).map(p=>p.z));if(low<0)o.base=r2(Math.min(House.MAX.base,Math.max(o.base||0,.1-low)));return{design:o,left:q.left}}
 // a rectangle drawn from one corner to the other, as a mark
 function mark(t,a,b,kind){const x=Math.min(a[0],b[0]),z=Math.min(a[1],b[1]),w=Math.abs(a[0]-b[0]),h=Math.abs(a[1]-b[1]);
-  const lim={window:[.2,24,.2,8],door:[.5,6,1,5],gate:[1.4,7,2.2,6],awning:[.8,24,.25,2.2],ironBalcony:[.6,18,.35,2.4]}[t];
+  const lim={window:[.2,24,.2,8],door:[.5,6,1,5],garageDoor:[2,7,1.8,3.8],gate:[1.4,7,2.2,6],awning:[.8,24,.25,2.2],ironBalcony:[.6,18,.35,2.4],glassBalcony:[.8,18,.35,2.4],bay:[1.2,10,1.8,18],porch:[1.4,16,2.1,5]}[t];
   if(!lim||w<lim[0]||w>lim[1]||h<lim[2]||h>lim[3])return null;
   if(t==='door')return{t,x:r2(x),z:r2(z),w:r2(w),h:r2(h),c:'#7a4c3e'};
+  if(t==='garageDoor')return{t,x:r2(x),z:r2(z),w:r2(w),h:r2(h),c:'#ece8df'};
   if(t==='gate')return{t,x:r2(x),z:r2(z),w:r2(w),h:r2(h),c:'#2c241e'};
   if(t==='awning')return{t,x:r2(x),z:r2(z),w:r2(w),h:r2(h),out:1.1,c:'#8a2b2b'};
   if(t==='ironBalcony')return{t,x:r2(x),z:r2(z),w:r2(w),h:r2(h),out:.85,c:'#d8d2c6'};
+  if(t==='glassBalcony')return{t,x:r2(x),z:r2(z),w:r2(w),h:r2(h),out:1.2,c:'#d8d5ce'};
+  if(t==='bay')return{t,x:r2(x),z:r2(z),w:r2(w),h:r2(h),out:1.1,shape:'angled',c:'#f4f1ea',roofColour:'#4c4f52'};
+  if(t==='porch')return{t,x:r2(x),z:r2(z),w:r2(w),h:r2(h),out:1.5,columns:2,rail:'wood',roof:'gable',c:'#f4f1ea',roofColour:'#4c4f52'};
   return{t:'window',x:r2(x),z:r2(z),w:r2(w),h:r2(h),kind:kind&&(KINDS.includes(kind)?kind:null)||(w>2.1?'three':w>.9?'two':'plain'),c:'#ffffff'}}
 // one drag across a facade places a whole cols x rows grid of evenly spaced windows
 function gridMarks(a,b,cols=3,rows=2,kind='cross',c='#ffffff'){
@@ -86,7 +93,7 @@ function suggestion(o){
   const n=(v,a,b)=>typeof v==='number'&&v>=a&&v<=b,pt=p=>Array.isArray(p)&&p.length===2&&p.every(v=>n(v,-20000,20000));
   if(!o||typeof o!=='object'||o.trace!==1||!Array.isArray(o.corners)||o.corners.length!==4||!o.corners.every(pt)||!sound(o.corners)||!n(o.length,4,48))return null;
   if(typeof o.picture!=='string'||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(o.picture))return null;
-  const marks=(Array.isArray(o.marks)?o.marks.slice(0,180):[]).filter(m=>m&&TRACED.includes(m.t)&&n(m.x,-5,52)&&n(m.z,-5,26)&&n(m.w,0,24)&&n(m.h,0,8)).map(m=>mark(m.t,[m.x,m.z],[m.x+m.w,m.z+m.h],KINDS.includes(m.kind)?m.kind:undefined)).filter(Boolean).map(m=>({...m,pic:true,hint:true}));
+  const marks=(Array.isArray(o.marks)?o.marks.slice(0,180):[]).filter(m=>m&&TRACED.includes(m.t)&&n(m.x,-5,52)&&n(m.z,-5,26)&&n(m.w,0,24)&&n(m.h,0,18)).map(m=>mark(m.t,[m.x,m.z],[m.x+m.w,m.z+m.h],KINDS.includes(m.kind)?m.kind:undefined)).filter(Boolean).map(m=>({...m,pic:true,hint:true}));
   const okSide=['front','back','left','right'].includes(o.side)||/^w(?:[0-9]|[1-3][0-9])$/.test(o.side);
   return{picture:o.picture,side:okSide?o.side:null,length:r2(o.length),corners:o.corners.map(p=>[...p]),ridge:pt(o.ridge)?[...o.ridge]:null,marks}}
 // suggestions on top of a window or door that the house has already are left out
@@ -94,8 +101,8 @@ const fresh=marks=>marks.filter(m=>!m.hint||!marks.some(o=>!o.pic&&m.x+m.w/2>o.x
 return{pin,unpin,suggestion,fresh,homography,at,wallMap,heightOf,sound,along,sidesOf,wallLength,isGable,marksOf,partsOf,build,mark,gridMarks,pictures}})();
 
 const Trace=(()=>{if(typeof document==='undefined')return null;
-const T=TraceMath,BIG=5000,KIND={plain:'Plain',cross:'With a cross',two:'Two panes',three:'Three panes',door:'Glass door',arch:'Arched',pediment:'Pediment',shop:'Shop window',ribbon:'Ribbon window'};
-const MCOL={window:['#2e8bff55','#2e8bff'],door:['#ff9d2e66','#ff9d2e'],gate:['#d9770666','#f59e0b'],awning:['#dc262655','#ef4444'],ironBalcony:['#14b8a655','#2dd4bf']};
+const T=TraceMath,BIG=5000,KIND={plain:'Plain',cross:'With a cross',two:'Two panes',three:'Three panes',door:'Glass door',arch:'Arched',pediment:'Pediment',shop:'Shop window',ribbon:'Ribbon window',corner:'Corner window'};
+const MCOL={window:['#2e8bff55','#2e8bff'],door:['#ff9d2e66','#ff9d2e'],garageDoor:['#eab30855','#facc15'],gate:['#d9770666','#f59e0b'],awning:['#dc262655','#ef4444'],ironBalcony:['#14b8a655','#2dd4bf'],glassBalcony:['#38bdf855','#38bdf8'],bay:['#a855f755','#c084fc'],porch:['#22c55e55','#4ade80']};
 let D=null,cv,x2,J=null,pic=null,view={s:1,x:0,y:0},mode='wall',q=null,ridge=null,marks=[],sel=-1,flat=true,L=0,h=0,draft=null,drag=null,ptr=new Map(),pinch=0,say='',pages=[],stale=0,all=false,gCols=4,gRows=3,gKind='cross';
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e},btn=(x,f,on)=>{const b=el('button','',x);b.type='button';b.onclick=f;if(on!==undefined)b.setAttribute('aria-pressed',on);return b};
 const map=()=>pic&&q&&T.sound(q)?T.wallMap(q,L,h):null;
@@ -181,7 +188,7 @@ function ui(){D.textContent='';const box=el('div','tbox'),side=el('div','tside')
   {const l=el('label','bsl tcheck'),i=el('input');i.type='checkbox';i.checked=flat;i.onchange=()=>{flat=i.checked;keep(height);ui()};l.append(el('span','','It is a drawing, seen straight on'),i);side.append(l)}
   nums={};{const l=el(flat?'div':'label','bsl');l.append(el('span','','Height of the wall'));if(flat)l.append(el('span'));else{const i=el('input');i.type='range';i.min=2;i.max=House.MAX.h;i.step=.05;i.value=h;i.oninput=()=>{keep(()=>{h=+i.value});numbers();draw()};l.append(i)}l.append(nums.h=el('output'));side.append(l)}
   if(T.isGable(J.design,J.side)){const l=el('div','bsl');l.append(el('span','','Height of the roof'),el('span'),nums.r=el('output'));side.append(l)}
-  set('What do you want to do?',{wall:'Mark the wall',window:'Draw windows',grid:'Window grid',door:'Draw doors',gate:'Courtyard gate',awning:'Awning',ironBalcony:'Iron balcony',move:'Move'},mode,k=>{mode=k;say='';if(k==='wall')sel=-1;ui()});
+  set('What do you want to do?',{wall:'Mark the wall',window:'Draw windows',grid:'Window grid',door:'Draw doors',garageDoor:'Garage door',gate:'Courtyard gate',bay:'Bay window',porch:'Porch',awning:'Awning',ironBalcony:'Iron balcony',glassBalcony:'Glass balcony',move:'Move'},mode,k=>{mode=k;say='';if(k==='wall')sel=-1;ui()});
   if(mode==='grid'||mode==='window')set('Kind of window',KIND,gKind,k=>{gKind=k;ui()});
   if(mode==='grid'){for(const[lbl,curV,maxV,setV]of[['Columns',gCols,14,v=>{gCols=v}],['Floors',gRows,7,v=>{gRows=v}]]){const l=el('label','bsl'),i=el('input'),o=el('output','',String(curV));i.type='range';i.min=1;i.max=maxV;i.step=1;i.value=curV;i.oninput=()=>{setV(+i.value);o.textContent=i.value};l.append(el('span','',lbl),i,o);side.append(l)}}
   if(mode==='wall'&&gable())set('What does the orange point do?',{all:'Moves the whole wall',roof:'Sets the height of the roof'},all?'all':'roof',k=>{all=k==='all';ui()});

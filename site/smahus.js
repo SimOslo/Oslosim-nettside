@@ -29,7 +29,7 @@ const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,clamp=(v,a,b)=>v<a?a
 const BYA_ITEMS=new Set(['sauna','playhouse','gazebo','greenhouse']);
 const CAR_ITEMS=new Set(['goldcar','pinkcar','purplecar','limecar','bluecar']);
 const HARD_ITEMS=new Set(['pool','dollar','disco','helipad','fountain','hoop','firepit','tub','charger']);
-const MIN_PW={window:.2,door:.5,gate:1.4,band:.05,awning:.8,balcony:.6,ironBalcony:.6},MIN_PH={window:.2,door:1,gate:2.2,band:.03,awning:.25};
+const MIN_PW={window:.2,door:.5,garageDoor:2,gate:1.4,band:.05,awning:.8,balcony:.6,ironBalcony:.6,glassBalcony:.8,bay:1.2,porch:1.4,steps:.8,dormer:.8,skylight:.4},MIN_PH={window:.2,door:1,garageDoor:1.8,gate:2.2,band:.03,awning:.25,bay:1.8,porch:2.1,steps:.2,dormer:.8,skylight:.5};
 
 function detectZone(o={}){
   const x=+o.x||0,y=+o.y||0,st=String(o.street||''),no=parseInt(o.houseNo,10)||0;
@@ -58,31 +58,36 @@ function blockExtArea(p,a0,b0,a1,b1){
   return Math.max(0,p.w*p.d-ox*oy);
 }
 // Narrow roof chimneys (piper, TEK17 § 6-2) do not count as cornice/ridge height; dormers (arker) sitting mostly inside the main roof belong to the main roof
-const isChimney=p=>p&&p.t==='block'&&p.z>2&&(p.w*p.d<=2.5||Math.min(p.w,p.d)<=.95);
-const isDormer=(p,a0,b0,a1,b1)=>p&&p.t==='block'&&!isChimney(p)&&p.z>=2.4&&blockExtArea(p,a0,b0,a1,b1)<p.w*p.d*.5;
+const isChimney=p=>p&&(p.t==='chimney'||(p.t==='block'&&p.z>2&&(p.w*p.d<=2.5||Math.min(p.w,p.d)<=.95)));
+const isDormer=(p,a0,b0,a1,b1)=>p&&(p.t==='dormer'||(p.t==='block'&&!isChimney(p)&&p.z>=2.4&&blockExtArea(p,a0,b0,a1,b1)<p.w*p.d*.5));
 
 const polyArea=g=>{let a=0;for(let i=0,n=g.length;i<n;i++){const p=g[i],q=g[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a/2)};
 function designMetrics(design,lotSize,H){
   const lib=H||(typeof House!=='undefined'?House:null),pos=v=>Number.isFinite(+v)&&+v>0?+v:0;
-  if(!design||!lotSize)return{houseBya:0,mainBya:0,extBya:0,shedBya:0,carCount:0,hardExtra:0,eaveM:0,ridgeM:0,mainEaveM:0,mainRidgeM:0,extEaveM:0,extRidgeM:0,greenTrees:0};
+  if(!design||!lotSize)return{houseBya:0,mainBya:0,extBya:0,shedBya:0,carCount:0,garageBays:0,hardExtra:0,eaveM:0,ridgeM:0,mainEaveM:0,mainRidgeM:0,extEaveM:0,extRidgeM:0,greenTrees:0};
   const dw=pos(design.w),dd=pos(design.d);
   const hasPoly=design.style==='custom'&&Array.isArray(design.poly)&&design.poly.length>=3;
   const mainBya=hasPoly?polyArea(design.poly):dw*dd,baseH=design.style==='custom'?pos(design.base):0;
-  let extBya=0,extEaveM=0,extRidgeM=0,dormerEaveM=0,dormerRidgeM=0;
+  let extBya=0,extEaveM=0,extRidgeM=0,dormerEaveM=0,dormerRidgeM=0,garageBays=0;
   if(design.style==='custom'&&Array.isArray(design.parts)&&design.parts.length){
-    // Main body plus any ground-reaching extension blocks > 0.5 m above terrain (TEK17 § 5-2 / NS 3940), plus extension heights
+    // Main body plus any ground-reaching extension blocks, porches or bays > 0.5 m above terrain (TEK17 § 5-2 / NS 3940), plus extension heights
     const du=Number.isFinite(+design.u)?+design.u:0,dv=Number.isFinite(+design.v)?+design.v:0;
     const[a0,b0,a1,b1]=[du-dw/2,dv-dd/2,du+dw/2,dv+dd/2];
-    for(const p of design.parts)if(p&&p.t==='block'){
+    for(const p of design.parts)if(p){
+      if(p.t==='garageDoor')garageBays+=p.w>=4.4?2:1;
       if(isChimney(p))continue;
-      if(p.z<=1.2&&p.z+p.h+baseH>.5)extBya+=blockExtArea(p,a0,b0,a1,b1);
-      const be=Math.max(0,p.z)+p.h,br=be+(p.roof==='flat'?0:p.rh||0);
-      if(isDormer(p,a0,b0,a1,b1)){
-        if(be>dormerEaveM)dormerEaveM=be;
-        if(br>dormerRidgeM)dormerRidgeM=br;
-      }else{
-        if(be>extEaveM)extEaveM=be;
-        if(br>extRidgeM)extRidgeM=br;
+      if(p.t==='block'){
+        if(p.z<=1.2&&p.z+p.h+baseH>.5)extBya+=blockExtArea(p,a0,b0,a1,b1);
+        const be=Math.max(0,p.z)+p.h,br=be+(p.roof==='flat'?0:p.rh||0);
+        if(isDormer(p,a0,b0,a1,b1)){if(be>dormerEaveM)dormerEaveM=be;if(br>dormerRidgeM)dormerRidgeM=br}
+        else{if(be>extEaveM)extEaveM=be;if(br>extRidgeM)extRidgeM=br}
+      }else if(p.t==='porch'||p.t==='bay'){
+        if(p.z<=1.2&&p.z+p.h+baseH>.5)extBya+=p.w*p.out*(p.t==='bay'&&p.shape==='angled'?.86:1);
+        const be=Math.max(0,p.z)+p.h,br=be+(p.t==='porch'&&p.roof==='flat'?.2:.8);
+        if(be>extEaveM)extEaveM=be;if(br>extRidgeM)extRidgeM=br;
+      }else if(p.t==='dormer'){
+        const be=Math.max(0,p.z)+p.h,br=be+(p.roof==='flat'?.15:.9);
+        if(be>dormerEaveM)dormerEaveM=be;if(br>dormerRidgeM)dormerRidgeM=br;
       }
     }
   }
@@ -97,13 +102,13 @@ function designMetrics(design,lotSize,H){
     else if(HARD_ITEMS.has(q.k))hardExtra+=area;
     else if(q.k==='oak'||q.k==='spruce'||q.k==='palm')greenTrees++;
   }
-  const flat=design.roof==='flat'||design.style==='villa';
+  const flat=design.roof==='flat'||design.style==='villa',mono=design.roof==='shed'&&!flat;
   const rawMainEave=design.style==='villa'?design.floors*4:lib?lib.height(design):(design.h||design.floors*3.2);
-  const roofH=flat?0:design.style==='custom'?(design.rh||0):Math.min(6,r1(Math.min(dw,dd)/2*(design.style==='castle'?.9:.75)));
+  const roofH=flat?0:design.style==='custom'?(design.rh||0):mono?Math.min(3.2,r1(Math.min(dw,dd)*.22)):Math.min(6,r1(Math.min(dw,dd)/2*(design.style==='castle'?.9:.75)));
   const rawMainRidge=rawMainEave+roofH+(design.style==='castle'?6.2:0);
   const mainEaveM=Math.max(rawMainEave,dormerEaveM),mainRidgeM=Math.max(rawMainRidge,dormerRidgeM);
   const eaveM=Math.max(mainEaveM,extEaveM),ridgeM=Math.max(mainRidgeM,extRidgeM);
-  return{houseBya:r1(houseBya),mainBya:r1(mainBya),extBya:r1(extBya),shedBya:r1(shedBya),carCount,hardExtra:r1(hardExtra),eaveM:r1(eaveM),ridgeM:r1(ridgeM),mainEaveM:r1(mainEaveM),mainRidgeM:r1(mainRidgeM),extEaveM:r1(extEaveM),extRidgeM:r1(extRidgeM),flat,greenTrees,floors:design.floors||1};
+  return{houseBya:r1(houseBya),mainBya:r1(mainBya),extBya:r1(extBya),shedBya:r1(shedBya),carCount,garageBays,hardExtra:r1(hardExtra),eaveM:r1(eaveM),ridgeM:r1(ridgeM),mainEaveM:r1(mainEaveM),mainRidgeM:r1(mainRidgeM),extEaveM:r1(extEaveM),extRidgeM:r1(extRidgeM),flat,mono,greenTrees,floors:design.floors||1};
 }
 
 function assess(opts={}){
@@ -158,17 +163,18 @@ function assess(opts={}){
   const marineHazard=elevM<RULES.marineLimitM;
   const steepSlope=slopeDiffM>=3.5;
 
-  // Live check of the player's current SimOslo house design on the lot
+  // Live check of the player's current SimOslo house design on the lot (each garage bay covers one required parking slot without double-counting 18 m²)
   const dm=designMetrics(opts.design,lotSize,opts.House);
   const lockPhoto=!!(opts.lockMain&&opts.design?.style==='custom');
-  const designCarsBya=Math.max(parkingSlots,dm.carCount)*RULES.parkingM2;
+  const openParkSlots=Math.max(0,parkingSlots-(dm.garageBays||0));
+  const designCarsBya=Math.max(openParkSlots,dm.carCount)*RULES.parkingM2;
   const designByaM2=r1(dm.houseBya+dm.shedBya+designCarsBya);
   const designByaPct=r1(designByaM2/lotM2*100);
   const stoneYard=opts.design?.yard==='stone';
   const designHardM2=stoneYard?lotM2:r1(dm.houseBya+dm.shedBya+dm.hardExtra+designCarsBya);
   const designGreenM2=Math.max(0,r1(lotM2-designHardM2));
   const designGreenPct=r1(designGreenM2/lotM2*100);
-  const eaveLim=dm.flat?RULES.eaveFlat:RULES.eaveGable,ridgeLim=dm.flat?RULES.eaveFlat:RULES.ridgeGable;
+  const eaveLim=dm.flat?RULES.eaveFlat:dm.mono?RULES.eaveMonoLow:RULES.eaveGable,ridgeLim=dm.flat?RULES.eaveFlat:dm.mono?RULES.eaveMonoHigh:RULES.ridgeGable;
   const existH=lockPhoto&&opts.existingMapHeightM>0?opts.existingMapHeightM+.8:0;
   const okBya=designByaM2<=maxByaM2+.05||(lockPhoto&&existingMapByaM2>0&&dm.mainBya<=existingMapByaM2+.5&&dm.extBya<=.05&&dm.shedBya<=.05&&dm.carCount<=parkingSlots);
   const okGreen=designGreenPct+.05>=RULES.greenMinPct;
@@ -232,8 +238,8 @@ function rebuildCustomParts(parts,transformBlock,mainScale){
   const out=[...keptBlocks];
   for(const raw of parts)if(raw&&raw.t!=='block'){
     const p={...raw};
-    if(p.t==='turret'){
-      if(mainScale&&mainScale.orig.h>0&&mainScale.cur.h<mainScale.orig.h){const kh=mainScale.cur.h/mainScale.orig.h;p.h=r2(Math.max(1,p.h*kh));p.rh=r2(Math.max(0,(p.rh||0)*kh))}
+    if(p.t==='turret'||p.t==='chimney'){
+      if(mainScale&&mainScale.orig.h>0&&mainScale.cur.h<mainScale.orig.h){const kh=mainScale.cur.h/mainScale.orig.h;if(p.t==='chimney')p.z=r2(Math.max(0,p.z*kh));else{p.h=r2(Math.max(1,p.h*kh));p.rh=r2(Math.max(0,(p.rh||0)*kh))}}
       out.push(p);
     }else if(p.on===0){
       if(mainScale&&!scaleFacadePart(p,mainScale.orig,mainScale.cur))continue;
@@ -273,9 +279,10 @@ function fitDesign(design,lotSize,opts={}){
   if(d.top==='helipad'||d.top==='disco')d.top='none';
   // Bring style & storeys within 7.0 m eave / 9.0 m ridge
   if(d.style==='villa'||d.style==='castle'){d.style='funkis';d.roof='flat';d.top='none'}
+  const carsOf=dm=>Math.max(Math.max(0,parkSlots-(dm.garageBays||0)),dm.carCount)*RULES.parkingM2;
   const trimGarden=()=>{
     for(let guard=0;guard<30;guard++){
-      const dm=designMetrics(d,lotSize,lib),cBya=Math.max(parkSlots,dm.carCount)*RULES.parkingM2;
+      const dm=designMetrics(d,lotSize,lib),cBya=carsOf(dm);
       const overBya=dm.houseBya+dm.shedBya+cBya>maxBya-.05,overHard=dm.houseBya+dm.shedBya+dm.hardExtra+cBya>lotM2*.395;
       if(!overBya&&!overHard)break;
       let idx=-1;
@@ -294,8 +301,8 @@ function fitDesign(design,lotSize,opts={}){
     const origMain={w:d.w,d:d.d,h:d.h||6.5,z:0},baseH=d.base||0;
     const[ma0,mb0,ma1,mb1]=[d.u-d.w/2,d.v-d.d/2,d.u+d.w/2,d.v+d.d/2];
     const existH=lockMain&&opts.existingMapHeightM>0?opts.existingMapHeightM+.8:0;
-    const eLim=Math.max(d.roof==='flat'?RULES.eaveFlat:RULES.eaveGable,existH);
-    const rLim=Math.max(d.roof==='flat'?RULES.eaveFlat:RULES.ridgeGable,existH);
+    const eLim=Math.max(d.roof==='flat'?RULES.eaveFlat:d.roof==='shed'?RULES.eaveMonoLow:RULES.eaveGable,existH);
+    const rLim=Math.max(d.roof==='flat'?RULES.eaveFlat:d.roof==='shed'?RULES.eaveMonoHigh:RULES.ridgeGable,existH);
     d.h=r2(Math.min(origMain.h,eLim));
     d.rh=d.roof==='flat'?0:r2(Math.max(0,Math.min(d.rh||2,rLim-d.h)));
 
@@ -303,8 +310,8 @@ function fitDesign(design,lotSize,opts={}){
     d.parts=rebuildCustomParts(d.parts,b=>{
       if(isChimney(b))return b;
       const bFlat=b.roof==='flat',z0=Math.max(0,b.z),dorm=isDormer(b,ma0,mb0,ma1,mb1);
-      const bELim=dorm&&lockMain?eLim:bFlat?RULES.eaveFlat:RULES.eaveGable;
-      const bRLim=dorm&&lockMain?rLim:RULES.ridgeGable;
+      const bELim=dorm&&lockMain?eLim:bFlat?RULES.eaveFlat:b.roof==='shed'?RULES.eaveMonoLow:RULES.eaveGable;
+      const bRLim=dorm&&lockMain?rLim:b.roof==='shed'?RULES.eaveMonoHigh:RULES.ridgeGable;
       if(z0>=bELim-.4)return null;
       b.h=r2(Math.min(b.h,Math.max(.5,bELim-z0)));
       b.rh=bFlat?0:r2(Math.max(0,Math.min(b.rh||0,bRLim-z0-b.h)));
@@ -315,7 +322,7 @@ function fitDesign(design,lotSize,opts={}){
     if(lockMain)trimGarden();
 
     // 3. Fit ground-level extension blocks (`on >= 1`, > 0.5 m above terrain) into remaining BYA budget around `on: 0`, anchored flush to the main house wall
-    const dm1=designMetrics(d,lotSize,lib),carsBya=Math.max(parkSlots,dm1.carCount)*RULES.parkingM2;
+    const dm1=designMetrics(d,lotSize,lib),carsBya=carsOf(dm1);
     const houseBudget=Math.max(lib.MAX.min*lib.MAX.min,Math.min(maxBya-dm1.shedBya-carsBya-.3,lotM2*.39-dm1.shedBya-dm1.hardExtra-carsBya));
     const extBudget=Math.max(0,houseBudget-dm1.mainBya);
     if(dm1.extBya>extBudget){
@@ -350,7 +357,7 @@ function fitDesign(design,lotSize,opts={}){
     // 4. Only if `!lockMain` and rectangular `on: 0` itself exceeds houseBudget, shrink `on: 0` and scale all `on: 0` windows/doors proportionally
     if(!lockMain&&!Array.isArray(d.poly)&&d.w*d.d>houseBudget){
       trimGarden();
-      const dm2=designMetrics(d,lotSize,lib),c2=Math.max(parkSlots,dm2.carCount)*RULES.parkingM2;
+      const dm2=designMetrics(d,lotSize,lib),c2=carsOf(dm2);
       const hb2=Math.max(lib.MAX.min*lib.MAX.min,Math.min(maxBya-dm2.shedBya-c2-.3,lotM2*.39-dm2.shedBya-dm2.hardExtra-c2));
       if(d.w*d.d>hb2){
         const prev={w:d.w,d:d.d,h:d.h,z:0},k=Math.sqrt(hb2/(d.w*d.d));
@@ -372,7 +379,7 @@ function fitDesign(design,lotSize,opts={}){
   }
   // Cap footprint so house + garden sheds + required parking <= maxBya (and hard surfaces <= 40 % of lot)
   const dm0=designMetrics(d,lotSize,lib);
-  const carsBya=Math.max(parkSlots,dm0.carCount)*RULES.parkingM2;
+  const carsBya=carsOf(dm0);
   const targetHouseBya=Math.max(lib.MAX.min*lib.MAX.min,Math.min(maxBya-dm0.shedBya-carsBya-.4,lotM2*.38-dm0.shedBya-dm0.hardExtra-carsBya));
   if(d.w*d.d>targetHouseBya){
     const k=Math.sqrt(targetHouseBya/(d.w*d.d));
@@ -460,7 +467,15 @@ function ensureStyle(){
 .bsma .swarn.red{background:rgba(255,90,74,.15);border-left-color:#ff5a4a}
 .bsma .sbar{height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;margin:5px 0 3px;display:flex}
 .bsma .sbar i{display:block;height:100%}
-#lot .tree-root{stroke:#4be38a;stroke-width:2;stroke-dasharray:5 4;fill:rgba(75,227,138,.14)}`;
+.bsma .smod{border-color:rgba(255,210,60,.42);background:rgba(14,20,28,.9)}
+.bsma .smod h4{margin:8px 0 4px;font-size:13px;color:#dbe4ee;font-weight:800}
+.bsma .smod .bsl{grid-template-columns:98px minmax(0,1fr) 54px;font-size:13.5px;min-height:32px}
+.bsma .sgo{width:100%;min-height:42px;margin-top:8px;background:var(--hot);color:#16181c;border:0;border-radius:7px;font-weight:900;font-size:15px;padding:5px 12px 3px;text-align:center}
+.bsma .sgo:hover{filter:brightness(1.06)}
+#lot .tree-root{stroke:#4be38a;stroke-width:2;stroke-dasharray:5 4;fill:rgba(75,227,138,.14)}
+#lot .sma-setback{stroke:#6bc5ff;stroke-width:2;stroke-dasharray:7 5;fill:none}
+#lot .sma-plan{stroke:#ffd23c;stroke-width:3;stroke-dasharray:6 4;fill:rgba(255,210,60,.16)}
+#lot .sma-gar{stroke:#70e6ff;stroke-width:3;stroke-dasharray:5 4;fill:rgba(112,230,255,.18)}`;
   document.head.append(s);
 }
 
@@ -703,6 +718,8 @@ function render(into,ctx){
     det.append(mk('div','swarn',hz.join(' ')));
   }
 
+  if(typeof SmahusModel!=='undefined')SmahusModel.render(det,{O,kit,cur,scan,st,res,axes,onApply,onRedraw});
+
   // Live check of player's current SimOslo design
   const dbox=mk('div','sbox');
   dbox.append(mk('div','dim',tr('Your current 3D house design on this plot')));
@@ -711,6 +728,9 @@ function render(into,ctx){
   dkv.append(mk('dt','',tr('3D design BYA (incl. cars & sheds)')),mk('dd','',`${dc.designByaM2} m² (${dc.designByaPct} %)`));
   if(isCustom&&dc.extBya>0){
     dkv.append(mk('dt','',tr('Photo house + extension blocks')),mk('dd','',`${dc.mainBya} + ${dc.extBya} m²`));
+  }
+  if(dc.garageBays>0){
+    dkv.append(mk('dt','',tr('Covered garage parking')),mk('dd','',`${dc.garageBays} ${tr(dc.garageBays===1?'car':'cars')}`));
   }
   dkv.append(mk('dt','',tr('3D design green area')),mk('dd','',`${dc.designGreenM2} m² (${dc.designGreenPct} %)`));
   dkv.append(mk('dt','',tr('3D design eave / ridge')),mk('dd','',`${dc.eaveM} / ${dc.ridgeM} m`));
@@ -744,13 +764,19 @@ function render(into,ctx){
   into.append(det);
 }
 
-function lotOverlay(cur,polyFn){
-  if(!cur||!showOverlay)return'';
-  const scan=cache.get(cacheKey(cur));if(!scan||!scan.trees?.length)return'';
+function lotOverlay(cur,polyFn,X){
+  if(!cur)return'';
+  const scan=cache.get(cacheKey(cur));
   let svg='';
-  for(const t of scan.trees)if(t.big){
-    const pts=[];for(let i=0;i<14;i++){const a=i*Math.PI/7;pts.push([t.x+Math.cos(a)*t.rad,t.y+Math.sin(a)*t.rad])}
-    svg+=polyFn(pts,'tree-root');
+  if(showOverlay&&scan?.trees?.length){
+    for(const t of scan.trees)if(t.big){
+      const pts=[];for(let i=0;i<14;i++){const a=i*Math.PI/7;pts.push([t.x+Math.cos(a)*t.rad,t.y+Math.sin(a)*t.rad])}
+      svg+=polyFn(pts,'tree-root');
+    }
+  }
+  if(typeof SmahusModel!=='undefined'&&X){
+    const st=uiState.get(cur.id);
+    if(st?.open)svg+=SmahusModel.lotOverlay(cur,scan,st,polyFn,X);
   }
   return svg;
 }

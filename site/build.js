@@ -142,13 +142,13 @@ function agent(B){if(!logins.length)return;const w=el('div','bset bshare');w.app
   B.append(w)}
 // ---------- the buildings of a tile, straight from the map file
 const shapes=new Map();
-async function outlines(i,j){const k=i+','+j;if(shapes.has(k))return shapes.get(k);const[X,Y,NX,NY]=O.meta.grid;if(i<0||j<0||i>=NX||j>=NY)return[];const ox=X+i*TS,oy=Y+j*TS,r=new Reader(b64(await O.bundle(i,j))),L=[];
+async function outlines(i,j){const k=i+','+j;if(shapes.has(k))return shapes.get(k);const[X,Y,NX,NY]=O.meta.grid;if(i<0||j<0||i>=NX||j>=NY)return[];const ox=X+i*TS,oy=Y+j*TS,r=new Reader(b64(await O.bundle(i,j))),pal=O.meta.pal||[],L=[];
   const ring=()=>{const n=r.u(),a=[];for(let q=0;q<n;q++){r.p();a.push(r.x/10+ox,r.y/10+oy)}return a},skip=n=>{while(n-->0)r.u()},pts=(n,k=0)=>{while(n-->0){r.p();skip(k)}}; // points are steps from the one before, so each must be read
   for(let n=r.u();n--;){if(r.c()===9)r.u();for(let q=r.u();q--;)ring()}
-  r.reset();for(let n=r.u();n--;){r.c();const roof=r.c();r.c();r.c();const e=r.u()/10,m=r.u()/10,rh=r.u()/10,R=[];for(let q=r.u();q--;)R.push(ring());
+  r.reset();for(let n=r.u();n--;){const st=r.c()&15,roof=r.c(),wi=r.c(),ri=r.c(),e=r.u()/10,m=r.u()/10,rh=r.u()/10,R=[];for(let q=r.u();q--;)R.push(ring());
     if(roof===5){r.c();if(r.c())skip(6);else{skip(3*r.u());for(let q=r.u();q--;){r.u();for(let h=r.u();h--;)pts(r.u())}for(let q=r.u();q--;){pts(2);skip(2)}}pts(r.u(),4)}
     else if(roof===1){pts(r.u(),1);let t=0;for(const q of R)t+=q.length/2;while(t--)skip(r.u()>>1)}else if(roof===2)r.c();
-    const o=R[0];let a=0,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let q=0,p=o.length-2;q<o.length;p=q,q+=2){a+=o[p]*o[q+1]-o[q]*o[p+1];x0=Math.min(x0,o[q]);x1=Math.max(x1,o[q]);y0=Math.min(y0,o[q+1]);y1=Math.max(y1,o[q+1])}L.push({r:o,h:e+rh,low:m,area:Math.abs(a/2),bb:[x0,y0,x1,y1]})}
+    const o=R[0];let a=0,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let q=0,p=o.length-2;q<o.length;p=q,q+=2){a+=o[p]*o[q+1]-o[q]*o[p+1];x0=Math.min(x0,o[q]);x1=Math.max(x1,o[q]);y0=Math.min(y0,o[q+1]);y1=Math.max(y1,o[q+1])}L.push({r:o,h:e+rh,e,rh,low:m,st,roof,wall:pal[wi],rc:pal[ri],area:Math.abs(a/2),bb:[x0,y0,x1,y1]})}
   shapes.set(k,L);return L}
 async function near(x,y,d){const[X,Y]=O.meta.grid,L=[];for(let j=Math.floor((y-d-Y)/TS);j<=Math.floor((y+d-Y)/TS);j++)for(let i=Math.floor((x-d-X)/TS);i<=Math.floor((x+d-X)/TS);i++)for(const b of await outlines(i,j))if(b.bb[0]<x+d&&b.bb[2]>x-d&&b.bb[1]<y+d&&b.bb[3]>y-d)L.push(b);return L}
 // ---------- the lot: the house's own rectangle, turned to face the street, grown until something is in the way
@@ -165,7 +165,9 @@ async function lotAt(b,px,py){
   const size=[R[2]-R[0],R[3]-R[1]].map(v=>Math.max(House.MAX.min,Math.min(House.MAX.side,Math.floor(v*10)/10))),origin=P((R[0]+R[2])/2,R[1]).map(v=>Math.round(v*100)/100);
   return{size,origin,u:U,w,d,uc:-(R[0]+R[2])/2,vc:-R[1]}}
 // what the map knows about the real building, in the lot's own metres: a help for an AI that builds from photos
-function mapped(b,l){const X=axes(l),R=[];for(let i=0;i<b.r.length&&R.length<60;i+=2)R.push(X.into(b.r[i],b.r[i+1]).map(v=>Math.round(v*10)/10));return{h:Math.round(b.h*10)/10,outline:R}}
+function mapped(b,l){const X=axes(l),R=[];for(let i=0;i<b.r.length&&R.length<60;i+=2)R.push(X.into(b.r[i],b.r[i+1]).map(v=>Math.round(v*10)/10));
+  const e=b.e>0?Math.round(Math.max(2,b.e-(b.low||0))*10)/10:undefined,rh=b.rh>=0?Math.round(b.rh*10)/10:undefined;
+  return{h:Math.round(b.h*10)/10,...(e?{e}:{}),...(rh!==undefined?{rh}:{}),outline:R}}
 const levelOf=h=>{const X=axes(h),poly=h.design.style==='custom'&&Array.isArray(h.design.poly)&&h.design.poly.length>=3?h.design.poly:null,[a,b,c,d]=House.footprint(h.design);let z=-1e9;
   if(poly)for(const[u,v]of poly.slice(0,24))z=Math.max(z,O.world.hg(...X.out(u,v)));
   else for(const u of[a,(a+c)/2,c])for(const v of[b,(b+d)/2,d])z=Math.max(z,O.world.hg(...X.out(u,v)));
@@ -178,23 +180,30 @@ const tilesOf=h=>{const X=axes(h),[W,D]=h.size,s=new Set(),add=(x,y)=>s.add(Math
 let timer=0;const show=(h,ms=60)=>{clearTimeout(timer);const k=tilesOf(h);waiting=new Set([...waiting,...k]);const flush=()=>{O.setExtra(all(),[...waiting]);waiting.clear()};if(ms<=0)flush();else timer=setTimeout(flush,ms)};let waiting=new Set();
 const shot=()=>JSON.stringify({design:cur.design,origin:cur.origin,u:cur.u,size:cur.size});
 function change(f,quiet){if(!quiet)past.push(shot());if(past.length>60)past.shift();const n=cur.design.items.length,d={...cur.design,items:cur.design.items.map(q=>({...q}))};f(d);const picked=d.items[sel];cur.design=House.fit(d,cur.size);sel=picked?cur.design.items.findIndex(q=>q.k===picked.k&&q.u===picked.u&&q.v===picked.v):-1;
+  if(pSel>=0&&(!Array.isArray(cur.design.parts)||pSel>=cur.design.parts.length))pSel=-1;
   note=cur.design.items.length<d.items.length?'Removed what no longer fits in the garden.':'';cur.level=levelOf(cur);keep();show(cur);panel()}
-const undo=()=>{if(!past.length)return;Object.assign(cur,JSON.parse(past.pop()));sel=-1;cur.level=levelOf(cur);note='';keep();show(cur);panel()};
+const undo=()=>{if(!past.length)return;Object.assign(cur,JSON.parse(past.pop()));sel=-1;pSel=-1;cur.level=levelOf(cur);note='';keep();show(cur);panel()};
 // let another side of the lot be the front: the side to the left becomes the street side, and everything stays where it is
-function front(){past.push(shot());const X=axes(cur),[W,D]=cur.size,l=Math.hypot(...cur.u),a=cur.u[0]/l,b=cur.u[1]/l,d=cur.design,mv=q=>({u:D/2-q.v,v:q.u+W/2});
+function front(){past.push(shot());const X=axes(cur),[W,D]=cur.size,l=Math.hypot(...cur.u),a=cur.u[0]/l,b=cur.u[1]/l,d=cur.design,mv=q=>({u:D/2-q.v,v:q.u+W/2}),turnS={front:'right',right:'back',back:'left',left:'front'};
   cur.origin=X.out(-W/2,D/2);cur.u=[b,-a];cur.size=[D,W];if(cur.map?.outline)cur.map={...cur.map,outline:cur.map.outline.map(([u,v])=>[Math.round((D/2-v)*10)/10,Math.round((u+W/2)*10)/10])};
-  cur.design=House.fit({...d,...mv(d),w:d.d,d:d.w,...(Array.isArray(d.poly)?{poly:d.poly.map(([u,v])=>[D/2-v,u+W/2])}:{}),...(Array.isArray(d.parts)?{parts:d.parts.map(p=>p.t==='block'?{...p,...mv(p),w:p.d,d:p.w}:p.t==='turret'?{...p,...mv(p)}:p)}:{}),items:d.items.map(q=>({...q,...mv(q),a:Math.round((q.a+Math.PI/2)%(2*Math.PI)*1e4)/1e4}))},cur.size);cur.level=levelOf(cur);sel=-1;note='';keep();show(cur);panel()}
+  cur.design=House.fit({...d,...mv(d),w:d.d,d:d.w,...(Array.isArray(d.poly)?{poly:d.poly.map(([u,v])=>[D/2-v,u+W/2])}:{}),...(Array.isArray(d.parts)?{parts:d.parts.map(p=>p.t==='block'||p.t==='chimney'?{...p,...mv(p),w:p.d,d:p.w}:p.t==='turret'?{...p,...mv(p)}:turnS[p.side]&&(p.on>0||!Array.isArray(d.poly))?{...p,side:turnS[p.side]}:p)}:{}),items:d.items.map(q=>({...q,...mv(q),a:Math.round((q.a+Math.PI/2)%(2*Math.PI)*1e4)/1e4}))},cur.size);if(turnS[wSide])wSide=turnS[wSide];cur.level=levelOf(cur);sel=-1;pSel=-1;note='';keep();show(cur);panel()}
+const hexOk=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+function designFromMap(b,l){
+  const stMap={1:'wood',2:'plaster',3:'funkis',4:'ribbon',6:'townhouse',8:'glass'},style=stMap[b.st]||'plaster';
+  const roof=b.roof===0||(b.rh!==undefined&&b.rh<.55)?'flat':b.roof===2?'shed':b.roof===3||b.roof===4?'hip':b.rh>3.4&&(b.e||b.h)>9.5?'mansard':'gable';
+  const eh=Math.max(2.6,(b.e||b.h*.78)-(b.low||0)),s0=House.STYLE[style],floors=Math.max(1,Math.min(House.MAX.floors,Math.round(1+(eh-s0.g-s0.x)/(s0.f||3.2))));
+  return{style,floors,w:l.w,d:l.d,u:l.uc,v:l.vc,roof,top:'none',wall:hexOk(b.wall)?b.wall:House.WALL[0],roofColour:hexOk(b.rc)?b.rc:House.TILE[0],trim:'none',fence:'none',yard:'keep',items:[]}}
 async function choose(hit){
   other=hit.other||null;if(other){panel();return}told='';
   if(hit.own){cur=hit.own}
   else{const{b,p}=hit;if(b.area<30){O.say('That is a shed or a garage. Click a house',3000);return}if(b.area>2200){O.say('That building is too big for one home',3000);return}
     const c=base.find(h=>liveClaim(h)&&(inLot(h.claim,...p)))?.claim;if(c&&![...mine,...shown()].some(h=>inLot(h,...p))){const h=JSON.parse(JSON.stringify({v:1,id:'h'+Date.now().toString(36),level:0,near:[],...c}));if(House.valid(h).length)console.warn(House.valid(h));else{h.level=levelOf(h);mine.push(h);cur=h;keep();show(h);door();opened();return}}
     const l=await lotAt(b,...p);if(!on)return;if(!l){O.say('That house cannot be used',3000);return}
-    const h={v:1,id:'h'+Date.now().toString(36),origin:l.origin,u:l.u.map(v=>Math.round(v*1e5)/1e5),level:0,size:l.size,hide:[p.map(v=>Math.round(v*10)/10)],map:mapped(b,l),near:[[b.bb[0],b.bb[1]],[b.bb[2],b.bb[3]]],
-      design:{style:'plaster',floors:Math.max(1,Math.min(3,Math.round((b.h-1.5)/3.3))),w:l.w,d:l.d,u:l.uc,v:l.vc,roof:'gable',top:'none',wall:House.WALL[0],roofColour:House.TILE[0],trim:'none',fence:'none',yard:'keep',items:[]}};
+    const h={v:1,id:'h'+Date.now().toString(36),origin:l.origin,u:l.u.map(v=>Math.round(v*1e5)/1e5),level:0,size:l.size,hide:[p.map(v=>Math.round(v*10)/10)],map:mapped(b,l),near:[[b.bb[0],b.bb[1]],[b.bb[2],b.bb[3]]],design:designFromMap(b,l)};
     h.design=House.fit(h.design,h.size);const bad=House.valid(h);if(bad.length){console.warn(bad);O.say('That house cannot be used',3000);return}h.level=levelOf(h);mine.push(h);cur=h;keep();show(h);door()}
   opened()}
-function opened(){past=[];shots=[];sel=-1;tool=null;hover=null;drag=null;ghost=null;note='';ktab='house';$('build').classList.toggle('kid',kid);const[x,y]=axes(cur).out(0,cur.size[1]/2);{const b=$('build').getBoundingClientRect(),side=b.width<innerWidth*.7,w=innerWidth-(side?b.width:0),h=innerHeight-(side?0:b.height);O.st.zoom=Math.max(.45,Math.min(3,Math.hypot(...cur.size)*1.12*innerHeight/Math.min(w,h)/(2*Math.tan(O.cam.fov/2)*O.st.h)))}O.st.free=aside(x,y);panel()}
+let wBody=0,wSide='front',pSel=-1;
+function opened(){past=[];shots=[];sel=-1;pSel=-1;wBody=0;wSide=cur?.design?.style==='custom'&&Array.isArray(cur.design.poly)&&cur.design.poly.length>=3?'w0':'front';tool=null;hover=null;drag=null;ghost=null;note='';ktab='house';$('build').classList.toggle('kid',kid);const[x,y]=axes(cur).out(0,cur.size[1]/2);{const b=$('build').getBoundingClientRect(),side=b.width<innerWidth*.7,w=innerWidth-(side?b.width:0),h=innerHeight-(side?0:b.height);O.st.zoom=Math.max(.45,Math.min(3,Math.hypot(...cur.size)*1.12*innerHeight/Math.min(w,h)/(2*Math.tan(O.cam.fov/2)*O.st.h)))}O.st.free=aside(x,y);panel()}
 // the middle of the part of the screen that the panel leaves open
 function aside(x,y){const b=$('build').getBoundingClientRect(),m=2*Math.tan(O.cam.fov/2)*O.st.h*O.st.zoom/innerHeight;return b.width<innerWidth*.7?{x:x+b.width/2*m,y}:{x,y:y-b.height/2*m}}
 function restore(){const h=cur;if(!h)return;if(h.shared&&token&&me&&my&&h.shared===my.id){told=note='Stop showing the house to everyone first.';self.Sound?.nope?.();O.say(told,3800);panel();const d=$('build').querySelector('details.badult');if(d)d.open=true;$('build').querySelector('.bshare')?.scrollIntoView({block:'nearest',behavior:'smooth'});return}
@@ -245,9 +254,99 @@ function playHere(){const h=cur;self.Sound?.magic?.();close();if(!h)return;const
 // ---------- the panel
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e},btn=(x,f,c='')=>{const b=el('button',c,x);b.type='button';b.onclick=f;return b};
 const ibtn=(ic,x,f,c='')=>{const b=el('button',c),i=el('i','bi',ic);i.setAttribute('aria-hidden','true');b.type='button';b.onclick=f;b.append(i,x);return b};
-const ICO={style:{wood:'🏠',plaster:'🧱',townhouse:'🏢',funkis:'🔲',glass:'🪟',ribbon:'✨',custom:'✏️',villa:'🏛️',castle:'🏰'},roof:{flat:'▬',gable:'⛺',hip:'🏠',mansard:'🏛️'},top:{none:'⬜',lounge:'🏖️',disco:'💃',pool:'🏊',helipad:'🚁'},trim:{none:'⚪',white:'⬜',gold:'✨',pink:'💗',cyan:'🩵',purple:'💜'},fence:{none:'⚪',hedge:'🌿',wood:'🪵',white:'🧱',gold:'✨'},yard:{keep:'🗺️',lawn:'🌱',stone:'🪨'},
+const ICO={style:{wood:'🏠',plaster:'🧱',townhouse:'🏢',funkis:'🔲',glass:'🪟',ribbon:'✨',custom:'✏️',villa:'🏛️',castle:'🏰'},roof:{flat:'▬',gable:'⛺',hip:'🏠',mansard:'🏛️',shed:'📐'},top:{none:'⬜',lounge:'🏖️',disco:'💃',pool:'🏊',helipad:'🚁'},trim:{none:'⚪',white:'⬜',gold:'✨',pink:'💗',cyan:'🩵',purple:'💜'},fence:{none:'⚪',hedge:'🌿',wood:'🪵',white:'🧱',gold:'✨'},yard:{keep:'🗺️',lawn:'🌱',stone:'🪨'},
   item:{trampoline:'🤸',playhouse:'🛝',goal:'⚽',hoop:'🏀',firepit:'🔥',pool:'🏊',tub:'🛁',helipad:'🚁',disco:'💃',fountain:'⛲',sauna:'🧖',lounge:'🏖️',gazebo:'🏛️',greenhouse:'🌱',dollar:'💲',statue:'🗽',flag:'🇳🇴',goldcar:'🏎️',pinkcar:'🚗',purplecar:'🚙',limecar:'🚕',bluecar:'🚙',charger:'🔌',palm:'🌴',oak:'🌳',spruce:'🌲',bush:'🌿'}};
 const KID_ITEMS=['trampoline','playhouse','goal','hoop','firepit','pool','tub','helipad','disco','fountain','sauna','lounge','gazebo','greenhouse','dollar','statue','flag','goldcar','pinkcar','purplecar','limecar','bluecar','charger','palm','oak','spruce','bush'];
+const PNAME={window:'Window',door:'Door',garageDoor:'Garage door',gate:'Courtyard gate',band:'Moulding',awning:'Awning',balcony:'Wooden balcony',ironBalcony:'Iron balcony',glassBalcony:'Glass balcony',bay:'Bay window',porch:'Porch',steps:'Front steps',dormer:'Dormer',skylight:'Skylight',chimney:'Chimney',block:'Extension wing',turret:'Corner turret'};
+const WKIND={plain:'Plain',cross:'With a cross',two:'Two panes',three:'Three panes',door:'Glass door',arch:'Arched',pediment:'Pediment',shop:'Shop window',ribbon:'Ribbon window',corner:'Corner window'};
+function facadeUI(B,d,hasPoly){
+  const r2=v=>Math.round(v*100)/100,cl=(v,a,b)=>v<a?a:v>b?b:v,[W,D]=cur.size,w=el('div','bset');
+  w.append(el('h3','','Walls & details'));
+  if(d.style!=='custom'){
+    w.append(el('p','dim','Add bays, porches, dormers, skylights, balconies, garage doors and corner windows directly in 3D.'),
+      btn('Customize walls, windows & details',()=>{self.Sound?.tap?.();change(x=>Object.assign(x,House.seedCustom(x,cur.size)))},'bwide'));
+    B.append(w);return}
+  const bodies=House.bodies(d);if(wBody>=bodies.length)wBody=0;
+  const b=bodies[wBody],sides=wBody===0&&hasPoly?Object.fromEntries(d.poly.map((a,i)=>{const q=d.poly[(i+1)%d.poly.length];return['w'+i,`Wall ${i+1} (${Math.round(Math.hypot(q[0]-a[0],q[1]-a[1])*10)/10} m)`]})):{front:'Towards the street',right:'Right side',back:'Away from the street',left:'Left side'};
+  if(!sides[wSide])wSide=Object.keys(sides)[0];
+  const wf=House.wallFrame(b,wSide),L=wf.len,bz=b.z||0,bh=b.h||6,brh=b.rh||0;
+  if(bodies.length>1){const br=el('div','bopts');bodies.forEach((_,i)=>{const bt=btn(i?`Wing ${i}`:'Main house',()=>{wBody=i;wSide=i===0&&hasPoly?'w0':'front';pSel=-1;panel()});bt.setAttribute('aria-pressed',wBody===i);br.append(bt)});w.append(br)}
+  const sr=el('div','bopts');for(const k in sides){const bt=btn(sides[k],()=>{wSide=k;pSel=-1;panel()});bt.setAttribute('aria-pressed',wSide===k);sr.append(bt)}w.append(sr);
+  const put=(mk)=>{self.Sound?.plop?.();change(x=>{const arr=Array.isArray(x.parts)?[...x.parts]:[],add=mk(x);if(!add)return;const list=Array.isArray(add)?add:[add];for(const q of list)if(arr.length<House.MAX.parts)arr.push(q);x.parts=arr;pSel=arr.length-1})};
+  const mid=pw=>r2(cl((L-pw)/2,0,Math.max(0,L-pw)));
+  const addRow=el('div','bopts');
+  for(const[lbl,fn]of[
+    ['+ Window row',()=>{const n=Math.max(1,Math.min(10,Math.floor((L-.3)/2.3))),cw=L/n,ww=r2(cl(cw*.52,.4,Math.min(1.6,L-.1))),wh=r2(cl(bh*.24,.7,1.6)),z=r2(bz+Math.min(bh-wh-.2,bh>4.5?bh*.56:bh*.26));return L<.6?null:Array.from({length:n},(_,i)=>({t:'window',side:wSide,on:wBody,at:r2(i*cw+(cw-ww)/2),z,w:ww,h:wh,kind:'cross',c:'#f4f1ea'}))}],
+    ['+ Window',()=>{const ww=r2(Math.min(1.25,L-.1)),wh=r2(Math.min(1.45,bh-.4));return L<.4?null:{t:'window',side:wSide,on:wBody,at:mid(ww),z:r2(bz+Math.max(.3,(bh-wh)*.45)),w:ww,h:wh,kind:'cross',c:'#f4f1ea'}}],
+    ['+ Corner window',()=>{const ww=r2(cl(Math.min(2.2,L*.38),.6,L-.05)),wh=r2(Math.min(1.45,bh-.4));return L<.7?null:{t:'window',side:wSide,on:wBody,at:r2(Math.max(0,L-ww)),z:r2(bz+Math.max(.3,(bh-wh)*.52)),w:ww,h:wh,kind:'corner',c:'#f4f1ea'}}],
+    ['+ Door',()=>L<.7?null:{t:'door',side:wSide,on:wBody,at:mid(1.1),z:r2(bz),w:r2(Math.min(1.1,L-.1)),h:r2(Math.min(2.25,bh-.15)),c:'#4a3428'}],
+    ['+ Garage door',()=>L<2.1||bh<1.9?null:{t:'garageDoor',side:wSide,on:wBody,at:mid(Math.min(2.8,L-.1)),z:r2(bz),w:r2(cl(2.8,2,L-.05)),h:r2(cl(2.2,1.8,Math.min(3.2,bh-.1))),c:'#ece8df'}],
+    ['+ Bay window',()=>L<1.4||bh<2?null:{t:'bay',side:wSide,on:wBody,at:mid(Math.min(2.8,L-.2)),z:r2(bz),w:r2(cl(2.8,1.2,L-.1)),h:r2(cl(Math.min(bh-.2,6.2),1.8,bh-.1)),out:1.1,shape:'angled',c:d.wall,roofColour:d.roofColour}],
+    ['+ Porch',()=>L<1.6||bh<2.2?null:{t:'porch',side:wSide,on:wBody,at:mid(Math.min(3.4,L-.2)),z:r2(bz),w:r2(cl(3.4,1.4,L-.1)),h:r2(cl(2.7,2.1,Math.min(3.6,bh-.1))),out:1.6,columns:2,rail:d.base>.2?'wood':'none',roof:'gable',c:'#f4f1ea',roofColour:d.roofColour}],
+    ['+ Steps',()=>L<.9?null:{t:'steps',side:wSide,on:wBody,at:mid(Math.min(1.8,L-.1)),z:r2(bz),w:r2(cl(1.8,.8,L-.05)),h:r2(cl((d.base||0)+.45,.35,2.2)),out:1.1,c:'#cfc8bd'}],
+    ['+ Balcony',()=>L<.9?null:{t:'balcony',side:wSide,on:wBody,at:mid(Math.min(3.2,L-.2)),z:r2(bz+Math.max(.4,bh*.52)),w:r2(cl(3.2,.8,L-.1)),out:1.3,c:'#f4f1ea'}],
+    ['+ Iron balcony',()=>L<.9?null:{t:'ironBalcony',side:wSide,on:wBody,at:mid(Math.min(2.8,L-.2)),z:r2(bz+Math.max(.4,bh*.52)),w:r2(cl(2.8,.8,L-.1)),out:.9,c:'#dcd6ca'}],
+    ['+ Glass balcony',()=>L<1?null:{t:'glassBalcony',side:wSide,on:wBody,at:mid(Math.min(3.4,L-.2)),z:r2(bz+Math.max(.4,bh*.52)),w:r2(cl(3.4,.8,L-.1)),out:1.35,c:'#d8d5ce'}],
+    ['+ Awning',()=>L<1?null:{t:'awning',side:wSide,on:wBody,at:mid(Math.min(3,L-.2)),z:r2(bz+Math.min(bh-.7,2.7)),w:r2(cl(3,.8,L-.1)),h:.65,out:1.1,c:'#8a2b2b'}],
+    ['+ Dormer',()=>{if(L<1||d.roof==='flat'&&!wBody)return null;const dh=r2(cl(1.45,.8,Math.max(.9,brh+.35)));return{t:'dormer',side:wSide,on:wBody,at:mid(Math.min(1.9,L-.2)),z:r2(Math.max(bz+.45,bz+bh-.25)),w:r2(cl(1.9,.8,L-.1)),h:dh,out:1.2,roof:'gable',c:d.wall,roofColour:d.roofColour}}],
+    ['+ Skylight',()=>{if(L<.6||d.roof==='flat'&&!wBody)return null;const top=bz+bh+Math.max(.8,brh),sh=r2(cl(1.2,.5,Math.max(.55,top-(bz+bh+.15))));return{t:'skylight',side:wSide,on:wBody,at:mid(Math.min(1.05,L-.2)),z:r2(bz+bh+.15),w:r2(cl(1.05,.4,L-.1)),h:sh,c:'#262a30'}}],
+    ['+ Chimney',()=>{const[a0,b0,a1,b1]=House.footprint(d);return{t:'chimney',u:r2(cl((a0+a1)/2+.8,-W/2+1,W/2-1)),v:r2(cl((b0+b1)/2,1,D-1)),w:.75,d:.75,z:r2(Math.max(1,d.h+(d.rh||0)*.55)),h:1.8,c:'#8a4233'}}],
+    ['+ Extension',()=>{const[a0,b0,a1,b1]=House.footprint(d),ew=r2(Math.min(4.2,W-2)),ed=r2(Math.min(3.6,D-2)),nu=cl(a1+ew/2-.4,-W/2+ew/2,W/2-ew/2),nv=cl((b0+b1)/2,ed/2,D-ed/2);return{t:'block',u:r2(nu),v:r2(nv),w:ew,d:ed,z:0,h:r2(Math.min(d.h,3.4)),c:d.wall,roof:d.roof==='flat'?'flat':'gable',rh:d.roof==='flat'?0:1.3,roofColour:d.roofColour}}],
+    ['+ Turret',()=>{const[a0,b0,a1]=House.footprint(d),tw=2.6;return{t:'turret',u:r2(cl(a1-.3,-W/2+tw/2,W/2-tw/2)),v:r2(cl(b0+.3,tw/2,D-tw/2)),w:tw,z:0,h:r2(d.h+1.2),c:d.wall,roof:'spire',rh:3.2,roofColour:d.roofColour}}]
+  ]){const bt=btn(lbl,()=>put(fn));if((lbl==='+ Dormer'||lbl==='+ Skylight')&&(wBody?b.roof==='flat':d.roof==='flat'))bt.disabled=true;addRow.append(bt)}
+  w.append(addRow);
+  const parts=d.parts||[],shownIdx=[];parts.forEach((p,i)=>{if(!p.side||(p.on===wBody&&p.side===wSide))shownIdx.push(i)});
+  if(shownIdx.length){
+    const lr=el('div','bopts'),cnt={};
+    for(const i of shownIdx){const p=parts[i],n=(cnt[p.t]=(cnt[p.t]||0)+1),bt=btn(`${PNAME[p.t]||p.t} ${n}`,()=>{pSel=pSel===i?-1:i;panel()});bt.setAttribute('aria-pressed',pSel===i);lr.append(bt)}
+    if(parts.some(p=>p.side===wSide&&p.on===wBody))lr.append(btn('Clear wall',()=>{self.Sound?.tap?.();pSel=-1;change(x=>{x.parts=(x.parts||[]).filter(p=>!(p.side===wSide&&p.on===wBody))})}));
+    w.append(lr)}
+  const sp=parts[pSel];
+  if(sp){
+    const box=el('details','bfine');box.open=true;box.append(el('summary','',PNAME[sp.t]||sp.t));
+    const pPick=(lbl,k,opts)=>{const g=el('div','bset');g.append(el('h3','',lbl));const r=el('div','bopts');for(const q in opts){const bt=btn(opts[q],()=>{self.Sound?.tap?.();change(x=>{if(x.parts?.[pSel])x.parts[pSel]={...x.parts[pSel],[k]:q}})});bt.setAttribute('aria-pressed',(sp[k]||'auto')===q);r.append(bt)}g.append(r);box.append(g)};
+    const pSlide=(lbl,k,lo,hi,st,unit=' m',sh=v=>v,from=v=>v)=>{if(hi<=lo)return;const val=sp[k]??0,l=el('label','bsl'),inp=el('input'),out=el('output','',sh(val).toFixed(st<1?1:0)+unit);inp.type='range';inp.min=lo;inp.max=hi;inp.step=st;inp.value=val;inp.dataset.f='ps_'+k;let first=true;
+      inp.oninput=()=>{const v=from(+inp.value);out.textContent=sh(v).toFixed(st<1?1:0)+unit;if(first){past.push(shot());first=false}livePart(pSel,k,v)};
+      inp.onchange=()=>{first=true;const v=from(+inp.value);change(x=>{if(x.parts?.[pSel])patchPart(x,pSel,k,v)},true)};
+      l.append(el('span','',lbl),inp,out);box.append(l)};
+    if(sp.t==='window')pPick('Kind of window','kind',WKIND);
+    if(sp.t==='bay')pPick('Shape','shape',{angled:'Angled bay',rect:'Rectangular bay'});
+    if(sp.t==='porch'){pPick('Roof','roof',{gable:'Gable',shed:'Mono-pitched',flat:'Flat'});pPick('Railing','rail',{wood:'Wood',iron:'Iron',glass:'Glass',none:'None'});pSlide('Columns','columns',2,8,1,'')}
+    if(sp.t==='dormer')pPick('Roof','roof',{gable:'Gable',shed:'Mono-pitched',flat:'Flat'});
+    if(sp.t==='block'){pPick('Roof','roof',House.ROOF);if(sp.roof!=='flat')pPick('Roof direction','ridge',sp.roof==='shed'?{back:'High at back',front:'High at street',left:'High at left',right:'High at right'}:{auto:'Automatic',along:'Along width',across:'Front to back'})}
+    if(sp.t==='turret')pPick('Roof','roof',{spire:'Spire',dome:'Dome',mansard:'Mansard',hip:'Hipped',flat:'Flat'});
+    const T=House.PART[sp.t];
+    if(sp.side){
+      const pb=bodies[sp.on]||b,pL=House.wallFrame(pb,sp.side).len,pz=pb.z||0,ph_=pb.h||6,pr=pb.rh||0;
+      pSlide('Along wall','at',0,r2(Math.max(0,pL-sp.w)),.05);
+      const zLo=sp.t==='window'?-House.MAX.base:sp.t==='dormer'||sp.t==='skylight'?r2(pz+.4):r2(pz-.1),zHi=sp.t==='dormer'||sp.t==='skylight'?r2(pz+ph_+Math.max(.8,pr)-(sp.h||0)+.4):sp.t==='steps'?r2(pz+ph_):r2(pz+ph_+Math.max(.4,pb.g||0)-(sp.h||0));
+      pSlide('Height','z',zLo,Math.max(zLo+.1,zHi),.05);
+      if(Array.isArray(T.w))pSlide('Width','w',T.w[0],r2(Math.min(T.w[1],pL)),.05);
+      if(Array.isArray(T.h))pSlide('Tall','h',T.h[0],r2(Math.min(T.h[1],sp.t==='steps'?2.8:ph_+2)),.05);
+      if(Array.isArray(T.out))pSlide('Depth','out',T.out[0],T.out[1],.05);
+    }else{
+      const hw=sp.t==='turret'?sp.w/2:sp.w/2,hd=sp.t==='turret'?sp.w/2:(sp.d||sp.w)/2;
+      pSlide('Sideways','u',r2(-W/2+hw),r2(W/2-hw),.1);
+      pSlide('From the street','v',r2(hd),r2(D-hd),.1);
+      if(Array.isArray(T.w))pSlide('Width','w',T.w[0],r2(Math.min(T.w[1],W-.4)),.1);
+      if(Array.isArray(T.d))pSlide('Depth','d',T.d[0],r2(Math.min(T.d[1],D-.4)),.1);
+      pSlide('Base height','z',sp.t==='chimney'?0:-1,r2(Math.min(18,d.h+(d.rh||0))),.1);
+      if(Array.isArray(T.h))pSlide('Wall height','h',T.h[0],Math.min(T.h[1],18),.1);
+      if(Array.isArray(T.rh)&&sp.roof!=='flat')pSlide('Roof height','rh',0,Math.min(T.rh[1],8),.1);
+      if(sp.t==='block')pSlide('Angle','a',-3.14,3.14,.05,'°',v=>Math.round(v*180/Math.PI),v=>v);
+    }
+    const cr=el('div','bopts');
+    for(const[ck,clbl]of[['c','Part colour'],...(sp.roofColour?[['roofColour','Part roof colour']]:[])]){const cw=el('div','bcol'),ci=el('input');ci.type='color';ci.value=sp[ck];ci.setAttribute('aria-label',clbl);ci.onchange=()=>{change(x=>{if(x.parts?.[pSel])x.parts[pSel]={...x.parts[pSel],[ck]:ci.value}})};cw.append(ci);cr.append(cw)}
+    cr.append(btn('Duplicate',()=>{self.Sound?.plop?.();change(x=>{const q=x.parts?.[pSel];if(!q||x.parts.length>=House.MAX.parts)return;const c={...q};if(c.side){const pL=House.wallFrame(House.bodies(x)[c.on]||b,c.side).len;c.at=r2(cl(c.at+Math.min(2.2,c.w+.4),0,Math.max(0,pL-c.w)))}else c.u=r2(cl(c.u+1.5,-W/2+c.w/2,W/2-c.w/2));x.parts=[...x.parts,c];pSel=x.parts.length-1})}),
+      btn('Remove',()=>{self.Sound?.tap?.();const rm=pSel;pSel=-1;change(x=>{if(!Array.isArray(x.parts))return;const old=x.parts[rm];if(old?.t==='block'){const bi=x.parts.slice(0,rm+1).filter(p=>p.t==='block').length;x.parts=x.parts.filter((p,idx)=>idx!==rm&&p.on!==bi).map(p=>p.on>bi?{...p,on:p.on-1}:p);if(wBody===bi)wBody=0}else x.parts=x.parts.filter((_,idx)=>idx!==rm)})}));
+    box.append(cr);w.append(box)}
+  B.append(w)}
+function patchPart(d,idx,k,v){const r2=x=>Math.round(x*100)/100,p={...d.parts[idx],[k]:k==='columns'?Math.round(v):r2(v)};
+  if(p.side&&k==='w'){const B=House.bodies(d),b=B[p.on]||B[0],L=House.wallFrame(b,p.side).len;p.at=r2(Math.min(p.at,Math.max(0,L-p.w)))}
+  if(!p.side&&(k==='w'||k==='d'||k==='a')){const[W,D]=cur.size,ca=Math.abs(Math.cos(p.a||0)),sa=Math.abs(Math.sin(p.a||0)),pw=p.w,pd_=p.t==='turret'?p.w:p.d,hu=(pw*ca+pd_*sa)/2,hv=(pw*sa+pd_*ca)/2;p.u=r2(Math.min(Math.max(p.u,-W/2+hu),W/2-hu));p.v=r2(Math.min(Math.max(p.v,hv),D-hv))}
+  d.parts=[...d.parts];d.parts[idx]=p;
+  if(p.t==='window'&&p.z+p.h<=0)d.base=r2(Math.min(House.MAX.base,Math.max(d.base||0,.1-p.z)))}
+function livePart(idx,k,v){if(!cur?.design?.parts?.[idx])return;const d={...cur.design,parts:[...cur.design.parts]};patchPart(d,idx,k,v);cur.design=House.fit(d,cur.size);cur.level=levelOf(cur);show(cur,90)}
 function panel(){const B=$('build'),y=B.scrollTop,f=document.activeElement?.dataset?.f;B.classList.toggle('kid',kid);B.textContent='';
   const top=el('div','bhead'),hb=el('div');hb.append(btn(kid?'Adult mode':'Kid mode',()=>setKid(!kid),'bmode'),btn('Done',close,'bx'));top.append(el('h2','',cur?'Your house':'Build your home'),hb);B.append(top);
   if(!cur&&other){B.append(el('p','','Somebody has made this house their own. Click another one to build on it.'));{const r=el('div','bopts');r.append(btn('Hide this house',()=>{const h=other;other=null;told='';hideHouse(h);O.say(HID,4500)}));B.append(r)}if(!kid&&(!self.OSLO_APP||self.OSLO_APP_BRIDGE)){B.append(el('p','dim','Is something wrong with it? A report hides the house when several people agree.'));if(told)B.append(el('p','',told));const r=el('div','bopts');if(token&&me)r.append(btn('Report this house',()=>doing(async()=>{await api('POST','/report',{id:other.id});return'Thank you. Your report is sent.'})));else for(const k of logins)r.append(btn('Log in with '+k[0].toUpperCase()+k.slice(1)+' to report',()=>login(k)));B.append(r)}return}
@@ -257,10 +356,11 @@ function panel(){const B=$('build'),y=B.scrollTop,f=document.activeElement?.data
       const ex=el('details','bfine');ex.append(el('summary','','Photo-built 3D examples'));for(const a of EXAMPLES)ex.append(btn(a.label,()=>tryExample(a),'bwide'));
       B.append(l,el('div','bhits'),kid?ibtn('📍','Use my location',findMe,'bwide'):btn('Use my location',findMe,'bwide'),kid?ibtn('📐','Try example: John Colletts allé 3 (Småhusplanen)',tryCollett,'bwide'):btn('Try example: John Colletts allé 3 (Småhusplanen)',tryCollett,'bwide'),...(!kid?[ex]:[]),...(shown().length?[kid?ibtn('🏘️',`Visit a shared house (${shown().length})`,()=>tour(),'bwide'):btn(`Visit a shared house (${shown().length})`,()=>tour(),'bwide')]:[]),...(!kid?[el('p','','Or click any house on the map. Drag to move, scroll to zoom.')]:[]));hits()}
     if(!kid&&mine.length){B.append(el('h3','','Your houses'));mine.forEach((h,i)=>{const n=O.city.near(...h.origin,60,e=>e.n>0&&e.k<=8);B.append(btn((n?O.meta.names[n.e.n]:'House')+(mine.length>1?' ('+(i+1)+')':''),()=>choose({own:h}),'bwide'))})}return}
-  const d=cur.design.style==='custom'?{cover:'plain',base:0,...cur.design}:cur.design,hasPoly=d.style==='custom'&&Array.isArray(d.poly)&&d.poly.length>=3,pick=(name,k,L,ic,grid,into=B)=>{const w=el('div','bset');w.append(el('h3','',name));const r=el('div',grid||'bopts');r.setAttribute('role','group');r.setAttribute('aria-label',name);for(const q in L){if(q==='custom'&&d.style!=='custom')continue;const lbl=L[q].n||L[q],b=ic?.[q]?ibtn(ic[q],lbl,()=>{self.Sound?.tap?.();change(d=>{d[k]=q})}):btn(lbl,()=>{self.Sound?.tap?.();change(d=>{d[k]=q})});b.dataset.f=k+q;b.setAttribute('aria-pressed',d[k]===q);r.append(b)}w.append(r);into.append(w)};
+  const d=cur.design.style==='custom'?{cover:'plain',roofMat:'auto',baseMat:'stone',ridge:'auto',base:0,...cur.design}:{ridge:'auto',...cur.design},hasPoly=d.style==='custom'&&Array.isArray(d.poly)&&d.poly.length>=3;
+  const pick=(name,k,L,ic,grid,into=B)=>{const w=el('div','bset');w.append(el('h3','',name));const r=el('div',grid||'bopts');r.setAttribute('role','group');r.setAttribute('aria-label',name);for(const q in L){if(kid&&q==='custom'&&d.style!=='custom')continue;const lbl=L[q].n||L[q],act=()=>{self.Sound?.tap?.();pSel=-1;change(x=>{if(k==='style'&&q==='custom'&&x.style!=='custom')Object.assign(x,House.seedCustom(x,cur.size));else{x[k]=q;if(k==='roof'&&q!=='flat'&&x.style==='custom'&&!(x.rh>.2))x.rh=q==='shed'?1.8:2.8}})},b=ic?.[q]?ibtn(ic[q],lbl,act):btn(lbl,act);b.dataset.f=k+q;b.setAttribute('aria-pressed',d[k]===q);r.append(b)}w.append(r);into.append(w)};
   const colour=(name,k,L,into=B)=>{const w=el('div','bset');w.append(el('h3','',name));const r=el('div','bcol');for(const c of L){const b=btn('',()=>{self.Sound?.tap?.();change(d=>{d[k]=c})});b.style.background=c;b.dataset.f=k+c;b.setAttribute('aria-label',name+' '+c);b.setAttribute('aria-pressed',d[k]===c);r.append(b)}const i=el('input');i.type='color';i.value=d[k];i.dataset.f=k+'any';i.setAttribute('aria-label',name+', any colour');i.onchange=()=>{self.Sound?.tap?.();change(d=>{d[k]=i.value})};r.append(i);w.append(r);into.append(w)};
   const slide=(name,k,a,b,step,unit=' m',shown=v=>v,into=B)=>{const l=el('label','bsl'),i=el('input'),o=el('output','',shown(d[k]).toFixed(step<1?1:0)+unit);i.type='range';i.min=a;i.max=b;i.step=step;i.value=d[k];i.dataset.f=k;let first=true;i.oninput=()=>{o.textContent=shown(+i.value).toFixed(step<1?1:0)+unit;const v=+i.value;if(first){past.push(shot());first=false}live(k,v)};i.onchange=()=>{first=true;change(d=>{d[k]=+i.value},true)};l.append(el('span','',name),i,o);into.append(l)};
-  const[W,D]=cur.size,m=House.MAX,sma=into=>{if(typeof Smahus!=='undefined')Smahus.render(into,{O,kit,cur,axes,base,getAiBrief:()=>({aiUrl:ai,photosText:about()}),onCopyAi:t=>copy(t,'AI architect brief copied (S-5190 + tree root zones)'),onApply:f=>{self.Sound?.tap?.();change(f)},onRedraw:onlyLot=>{if(onlyLot)draw();else panel()}})};
+  const[W,D]=cur.size,m=House.MAX,sma=into=>{if(typeof Smahus!=='undefined')Smahus.render(into,{O,kit,cur,axes,base,getAiBrief:()=>({aiUrl:ai,photosText:about()}),onCopyAi:t=>copy(t,'AI architect brief copied (S-5190 + tree root zones)'),onApply:f=>{self.Sound?.tap?.();pSel=-1;change(f)},onRedraw:onlyLot=>{if(onlyLot)draw();else panel()}})};
   if(kid){
     const tabs=el('div','btabs');for(const[id,ic,lbl]of[['house','🏠','House'],['garden','🌳','Garden'],['play','✨','Play!']]){const b=ibtn(ic,lbl,()=>{ktab=id;if(id!=='garden'){tool=null;ghost=null}self.Sound?.tap?.();panel()});b.dataset.f='tab'+id;b.setAttribute('aria-pressed',ktab===id);tabs.append(b)}B.append(tabs);
     if(ktab==='house'){
@@ -297,33 +397,42 @@ function panel(){const B=$('build'),y=B.scrollTop,f=document.activeElement?.data
     if(ktab!=='play')R.append(ibtn('🎮','Play here!',playHere,'bx'));
     foot.append(R);B.append(foot);
     B.scrollTop=y;if(f)[...B.querySelectorAll('[data-f]')].find(e=>e.dataset.f===f)?.focus({preventScroll:true});return}
-  const drawn=()=>Trace.open({design:cur.design.style==='custom'?cur.design:{...cur.design,...(cur.design.style==='wood'?{cover:'panel'}:{}),h:Math.min(m.h,House.height(cur.design)),rh:3,parts:[]},side:hasPoly?'w0':'front',now:()=>cur.design,
+  const drawn=()=>Trace.open({design:cur.design.style==='custom'?cur.design:{...cur.design,...(cur.design.style==='wood'?{cover:'panel'}:{}),h:Math.min(m.h,House.height(cur.design)),rh:3,parts:[]},side:hasPoly?(wBody===0&&/^w\d+$/.test(wSide)?wSide:'w0'):wSide,now:()=>cur.design,
     // what would not be allowed is said before anything is changed, and nothing that is there already is lost without a word
     check(n){const f=House.fit(n,cur.size),p=House.problems({...n,w:f.w,d:f.d,u:f.u,v:f.v},cur.size);return!Array.isArray(n.poly)&&(n.w>f.w+.011||n.d>f.d+.011)?'The wall is longer than there is room for on the lot.':f.parts.length<n.parts.length||p.length?'Some parts of the house do not fit with these measures. Check the length and the corners.':''},
     apply(n){change(d=>{for(const k in d)delete d[k];Object.assign(d,n)})}});
   const mapPoly=House.orientPoly(cur.map?.outline);
-  const togglePoly=()=>change(d=>{if(Array.isArray(d.poly)){delete d.poly;if(Array.isArray(d.parts))d.parts=d.parts.filter(p=>!/^w\d+$/.test(p.side))}
-    else if(mapPoly){if(d.style!=='custom'){const mh=cur.map?.h||House.height(d);d.style='custom';d.h=Math.min(m.h,Math.max(3,Math.round((d.roof==='flat'?mh:mh*.78)*10)/10));d.rh=d.roof==='flat'?0:Math.min(m.rh,Math.max(1.5,Math.round((mh-d.h)*10)/10));d.parts=[]}
-      d.poly=mapPoly;if(Array.isArray(d.parts))d.parts=d.parts.filter(p=>!p.side||p.on>0||/^w\d+$/.test(p.side))}});
+  const togglePoly=()=>{pSel=-1;change(d=>{if(Array.isArray(d.poly)){delete d.poly;wSide='front';if(Array.isArray(d.parts))d.parts=d.parts.filter(p=>!/^w\d+$/.test(p.side))}
+    else if(mapPoly){const me=cur.map?.e,mr=cur.map?.rh,mh=cur.map?.h||House.height(d);
+      if(d.style!=='custom'){d.style='custom';d.h=Math.min(m.h,Math.max(2.6,Math.round((me?me:d.roof==='flat'?mh:mh*.78)*10)/10));d.rh=d.roof==='flat'?0:Math.min(m.rh,Math.max(mr!==undefined?mr:1.5,Math.round((mr!==undefined?mr:mh-d.h)*10)/10));d.parts=[]}
+      d.poly=mapPoly;wBody=0;wSide='w0';if(Array.isArray(d.parts))d.parts=d.parts.filter(p=>!p.side||p.on>0||/^w\d+$/.test(p.side))}})};
   B.append(el('p','dim',`Lot ${W.toFixed(0)} × ${D.toFixed(0)} m, estimated from the map. ${cur.shared?'Shown to everyone.':'Saved in this browser.'}`));{const r=el('div','bopts');r.append(btn('Light: '+(['day','evening','night','now'][O.st.light]||'day'),()=>{O.act.time();panel()}),btn(O.st.tilt?'Seen at an angle':'Seen from above',()=>{O.act.view();panel()}),btn('Front to another side',front));B.append(r)}
   sma(B);
   {const w=el('div','bset');w.append(el('h3','','Your real house'),btn('From a drawing or a photo',drawn,'bwide'));if(hasPoly||mapPoly)w.append(btn(hasPoly?'Rectangular house':'Use map outline',togglePoly,'bwide'));B.append(w)}
-  pick('Style','style',House.STYLE);if(d.style==='custom'){pick('Cladding','cover',House.COVER);slide('Wall height','h',2,m.h,.1);if(d.roof!=='flat')slide('Roof height','rh',0,m.rh,.1);slide('Foundation','base',0,m.base,.1)}else slide('Floors','floors',1,m.floors,1,'');
+  facadeUI(B,d,hasPoly);
+  pick('Style','style',House.STYLE);if(d.style==='custom'){pick('Cladding','cover',House.COVER);slide('Wall height','h',2,m.h,.1);if(d.roof!=='flat')slide('Roof height','rh',0,m.rh,.1);slide('Foundation','base',0,m.base,.1);
+    const md=el('details','bfine');if(d.roofMat!=='auto'||d.baseMat!=='stone')md.open=true;md.append(el('summary','','Roof & foundation materials'));if(d.roof!=='flat')pick('Roof material','roofMat',House.ROOF_MAT,null,null,md);pick('Foundation material','baseMat',House.BASE_MAT,null,null,md);B.append(md)}else slide('Floors','floors',1,m.floors,1,'');
   if(!hasPoly){slide('Width','w',m.min,Math.min(m.side,W),.5);slide('Depth','d',m.min,Math.min(m.side,D),.5);slide('Sideways','u',-(W-d.w)/2,(W-d.w)/2,.1);slide('From the street','v',d.d/2,D-d.d/2,.1,' m',v=>v-d.d/2)}
-  colour('Walls','wall',House.WALL);if(d.style!=='villa')pick('Roof','roof',House.ROOF);if(d.style!=='villa'&&d.roof!=='flat'||d.style==='castle')colour('Roof colour','roofColour',House.TILE);if(d.roof==='flat'||d.style==='villa')pick('On the roof','top',House.TOP);pick('Trim and lights','trim',House.TRIM);pick('Fence','fence',House.FENCE);pick('Garden','yard',House.YARD);
+  colour('Walls','wall',House.WALL);if(d.style!=='villa'){pick('Roof','roof',House.ROOF);if(d.roof==='shed')pick('Roof direction','ridge',{back:'High at back',front:'High at street',left:'High at left',right:'High at right'});else if((d.roof==='gable'||d.roof==='hip')&&!hasPoly)pick('Roof direction','ridge',{auto:'Automatic',along:'Along width',across:'Front to back'})}
+  if(d.style!=='villa'&&d.roof!=='flat'||d.style==='castle')colour('Roof colour','roofColour',House.TILE);if(d.roof==='flat'||d.style==='villa')pick('On the roof','top',House.TOP);pick('Trim and lights','trim',House.TRIM);pick('Fence','fence',House.FENCE);pick('Garden','yard',House.YARD);
   const w=el('div','bset');w.append(el('h3','','Put in the garden'));const r=el('div','bopts');for(const k in House.ITEM){const b=btn(House.ITEM[k].n,()=>{tool=tool===k?null:k;ghost=null;sel=-1;note='';panel()});b.dataset.f='item'+k;b.setAttribute('aria-pressed',tool===k);r.append(b)}w.append(r);B.append(w);
-  if(!self.OSLO_APP||self.OSLO_APP_BRIDGE){share(B);agent(B)}const foot=el('div','bfoot'),msg=note||(tool?'Click on the lot to place: '+House.ITEM[tool].n+'.':sel>=0?House.ITEM[d.items[sel].k].n+' chosen. Click where it should go.':d.items.length?'Click a thing in the garden to move, turn or remove it.':'');const p=el('p','',msg);p.setAttribute('role','status');foot.append(p);const R=el('div','bopts');if(sel>=0)R.append(btn('Turn',turn),btn('Remove',remove));const u=btn('Undo',undo);u.disabled=!past.length;R.append(u,btn('Bring back the old house',restore),btn('Another house',()=>{cur=null;sel=-1;tool=null;ghost=null;panel()}));foot.append(R);B.append(foot);
+  if(!self.OSLO_APP||self.OSLO_APP_BRIDGE){share(B);agent(B)}const foot=el('div','bfoot'),msg=note||(tool?'Click on the lot to place: '+House.ITEM[tool].n+'.':sel>=0?House.ITEM[d.items[sel].k].n+' chosen. Click where it should go.':d.items.length?'Click a thing in the garden to move, turn or remove it.':'');const p=el('p','',msg);p.setAttribute('role','status');foot.append(p);const R=el('div','bopts');if(sel>=0)R.append(btn('Turn',turn),btn('Remove',remove));const u=btn('Undo',undo);u.disabled=!past.length;R.append(u,btn('Bring back the old house',restore),btn('Another house',()=>{cur=null;sel=-1;pSel=-1;tool=null;ghost=null;panel()}));foot.append(R);B.append(foot);
   B.scrollTop=y;if(f)[...B.querySelectorAll('[data-f]')].find(e=>e.dataset.f===f)?.focus({preventScroll:true})}
 // while a slider moves, the house follows but the panel stays as it is
 function live(k,v){cur.design=House.fit({...cur.design,[k]:v},cur.size);cur.level=levelOf(cur);show(cur,120)}
 const ph=()=>typeof Photo!=='undefined'?Photo:null;
-function open(){if(ph()?.on)ph().close();hideGuest();if(on||!O.st.ready||O.pl.ride||O.st.air)return;setReal(false);on=true;cur=null;other=null;tool=null;ghost=null;drag=null;sel=-1;O.st.hold=true;O.pl.vx=O.pl.vy=0;O.st.zoom=.9;$('toast').style.opacity=0;document.body.classList.add('building');$('build').classList.toggle('kid',kid);$('build').style.display='block';O.st.free=aside(O.pl.x,O.pl.y);$('lot').style.display='block';panel()}
+function open(){if(ph()?.on)ph().close();hideGuest();if(on||!O.st.ready||O.pl.ride||O.st.air)return;setReal(false);on=true;cur=null;other=null;tool=null;ghost=null;drag=null;sel=-1;pSel=-1;O.st.hold=true;O.pl.vx=O.pl.vy=0;O.st.zoom=.9;$('toast').style.opacity=0;document.body.classList.add('building');$('build').classList.toggle('kid',kid);$('build').style.display='block';O.st.free=aside(O.pl.x,O.pl.y);$('lot').style.display='block';panel()}
 function close(){if(!on)return;if(typeof Trace!=='undefined')Trace?.close?.();on=false;drag=null;ghost=null;const h=cur;cur=null;document.body.classList.remove('building');$('build').classList.remove('kid');$('build').style.display=$('lot').style.display='none';O.st.hold=false;O.st.free=null;O.st.zoom=1;door();if(h){O.pl.place(...axes(h).out(0,-3));O.city.clear();O.save()}}
 // ---------- outlines on top of the picture
 const poly=(pts,c)=>{const q=pts.map(([x,y])=>O.Gfx.project(x,y,O.world.hg(x,y)+.3));if(q.some(p=>!p))return'';return`<polygon class="${c}" points="${q.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`};
+const line3=(a,b,z)=>{const p=O.Gfx.project(a[0],a[1],z),q=O.Gfx.project(b[0],b[1],z);return p&&q?`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`:''};
 const itemBox=(X,q,cls)=>{const[a,b]=House.ITEM[q.k].pad,c=Math.cos(q.a),e=Math.sin(q.a);return poly([[-a,-b],[a,-b],[a,b],[-a,b]].map(([i,j])=>X.out(q.u+i*c-j*e,q.v+i*e+j*c)),cls)};
 function draw(){if(ph()?.on)return ph().draw();if(!on)return;let s='';if(cur){const X=axes(cur),[W,D]=cur.size;s=poly([[-W/2,0],[W/2,0],[W/2,D],[-W/2,D]].map(p=>X.out(...p)),'l');
-    if(typeof Smahus!=='undefined')s+=Smahus.lotOverlay(cur,poly);
+    if(typeof Smahus!=='undefined')s+=Smahus.lotOverlay(cur,poly,X);
+    if(!kid&&cur.design.style==='custom'){const B=House.bodies(cur.design),b=B[wBody]||B[0],wf=House.wallFrame(b,wSide),lv=cur.level||levelOf(cur);
+      s+=line3(X.out(...wf.A),X.out(wf.A[0]+wf.T[0]*wf.len,wf.A[1]+wf.T[1]*wf.len),lv+(b.z||0)+.15);
+      const sp=cur.design.parts?.[pSel];if(sp){if(sp.side){const pb=B[sp.on]||B[0],pf=House.wallFrame(pb,sp.side),out=sp.out||.15,pts=[[sp.at,-.05],[sp.at+sp.w,-.05],[sp.at+sp.w,out],[sp.at,out]].map(([t,n])=>X.out(pf.A[0]+pf.T[0]*t+pf.N[0]*n,pf.A[1]+pf.T[1]*t+pf.N[1]*n)),q=pts.map(([x,y])=>O.Gfx.project(x,y,lv+(sp.z||0)+(sp.h||.9)/2));if(q.every(Boolean))s+=`<polygon class="s" points="${q.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`}
+        else{const ca=Math.cos(sp.a||0),sa=Math.sin(sp.a||0),hw=sp.w/2,hd=(sp.d||sp.w)/2,pts=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(([u,v])=>X.out(sp.u+u*ca-v*sa,sp.v+u*sa+v*ca)),q=pts.map(([x,y])=>O.Gfx.project(x,y,lv+(sp.z||0)+.1));if(q.every(Boolean))s+=`<polygon class="s" points="${q.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`}}}
     if(drag?.kind==='house'){const gp=cur.design.style==='custom'&&Array.isArray(cur.design.poly)?cur.design.poly:null,[a,b,c,e]=House.footprint(cur.design);s+=poly((gp||[[a,b],[c,b],[c,e],[a,e]]).map(p=>X.out(...p)),drag.bad?'bad':'ok')}
     const q=cur.design.items[sel];if(q)s+=itemBox(X,q,drag?.kind==='item'?(drag.bad?'bad':'ok'):'s');
     if(drag?.ghost)s+=itemBox(X,drag.ghost,'bad');else if(ghost&&tool)s+=itemBox(X,ghost,ghost.ok?'ok':'bad')}
