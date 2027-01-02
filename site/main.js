@@ -1,5 +1,5 @@
 {
-const $=i=>document.getElementById(i),go=$('go'),fail=m=>{go.disabled=true;go.firstChild.textContent=m};
+const $=i=>document.getElementById(i),go=$('go'),fail=m=>{$('start').classList.remove('in');go.disabled=true;go.firstChild.textContent=m};
 if($('bCreate'))$('bCreate').onclick=()=>{const s=$('start');s.classList.remove('gp');s.classList.add('cp');s.scrollTop=0};
 if($('bBack'))$('bBack').onclick=()=>{const s=$('start'),c=s.classList.contains('cp');s.classList.remove('gp','cp');s.scrollTop=0;$(c?'bCreate':'bGames')?.focus({preventScroll:true})};
 const MARK=[['Opera House',150,-279],['Royal Palace',-1264,796],['City Hall',-915,225],['Stortinget',-554,335],['Munch Museum',293,-476],['Akershus Fortress',-772,-370],['Oslo Cathedral',-173,282],['Oslo Central Station',168,109],['National Theatre',-880,488],['National Museum',-1185,189],['Aker Brygge',-1230,103],['Astrup Fearnley Museum',-1570,-342],['Tjuvholmen sjøbad',-1662,-412],['Sørenga sjøbad',166,-778],['Frogner Park, Monolith',-2858,1970],['Holmenkollen ski jump',-4691,6076],['Ullevaal Stadion',-878,4360],['Bislett Stadion',-929,1672],['Olaf Ryes plass',462,1435],['St. Hanshaugen',-486,1911],['Youngstorget',-56,544],['Botanical Garden',1143,911],['Fram Museum',-2825,-740],['Ekebergparken',540,-1270],['Intility Arena',3167,888],['Nydalen',1172,4670],['Majorstuen',-1944,2235],['Lambertseter',3377,-4088],['Grorud',7404,5428]];
@@ -109,7 +109,12 @@ let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog
     if(self.OSLO_NOIR)pl.place(500,-40);else pl.place(rc.legs[0].s[0]-60,rc.legs[0].s[1]-40);
     lanes();city.prepare(against);spots();
     bar(.72,'Building the streets');window.OSLO={seen:SE_,hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:Race)(window.OSLO);Homes.start(window.OSLO);Gfx.finish();requestAnimationFrame(loop);
-  }catch(e){console.error(e);fail('The city data did not load. Reload to retry.')}
+  }catch(e){
+    console.error(e);
+    // window.OSLO is there, so everything was fetched and it is the graphics that gave way: a phone may take them from a page while it loads. Once more by itself, and then a button
+    if(window.OSLO)try{const t=Date.now();if(t-(+sessionStorage.getItem('oslo-again')||0)>6e4){sessionStorage.setItem('oslo-again',t);location.reload();return}}catch(x){}
+    fail('The city did not load. Tap to try again.');go.disabled=false;go.onclick=()=>location.reload(); // in the apps there is no other way to reload
+  }
 })();
 // a coarse index of every tram and bus path
 const way=new Map();

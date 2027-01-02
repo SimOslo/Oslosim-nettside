@@ -537,7 +537,9 @@ function upgradeStation(s){
   if(G.cash<cost){say(tr('Not enough cash'),1600);self.Sound?.buzz?.();return}
   G.cash-=cost;G.expYr+=cost;G.yrLog.build+=cost;s.tier++;
   self.Sound?.safe?.();popup(s.x,s.y,tr(s.tier===2?'Station!':'Major Hub!'),'#ffd23c');
-  renderHud()}
+  renderHud();
+  // the station is built before the eyes, as it looks now, however late in the game. Never one that shows it pulled down
+  const S=self.OSLO_STATION?.STATIONS,k=S&&looks(s).map(l=>l[1]).filter(k=>S[k]&&!S[k].down).pop();if(k)showStation(s,false,k)}
 
 function buildFacility(s,fk){
   const f=FACILITIES[fk];if(!f||!s.owned)return;
@@ -644,11 +646,11 @@ function showNews(date,title,body,photo,act){
   renderModal()}
 
 // Stations with a model in stasjon.js: built up in 3D the first time a line reaches them, and faded into a real photo. The file is fetched when the game starts. Without it, or without 3D, the game goes on as before
-const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad',vin:'vinderen',skg:'skogen',vok:'voksenkollen'};let modelLoad=null;
-// Three of them are not stops in the game. They are shown the first time a line is built past them. by: the links that pass, at: the station with the button in its panel
+const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad',vin:'vinderen',skg:'skogen',vok:'voksenkollen',vet:'vettakollen',lia:'voksenlia',lil:'lillevann',gul:'gulleraasen',gau:'gaustad',kje:'kjelsas',sag:'sagene'};let modelLoad=null;
+// Some are not stops in the game. They are shown the first time a line is built past them. by: the links that pass, at: the station with the button in its panel
 // Some of them change. LATER has the first year of each new look and its model. A stop that is only there had no model before that. from: there was no house before that year, only a platform
-const LATER={maj:[[1930,'majorstuen30']],nat:[[1956,'nationaltheatret56']],sto:[[1977,'stortinget75'],[1987,'stortinget87']],hko:[[1978,'holmenkollen78']],vin:[[1971,'vinderen71']]};
-const PASSED=[{id:'vin',name:'Vinderen',from:1912,at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
+const LATER={maj:[[1930,'majorstuen30']],nat:[[1956,'nationaltheatret56']],sto:[[1977,'stortinget75'],[1987,'stortinget87']],hko:[[1978,'holmenkollen78']],fro:[[1934,'froen35']],vin:[[1971,'vinderen71']]};
+const PASSED=[{id:'vin',name:'Vinderen',from:1912,at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vet',name:'Vettakollen',from:1907,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'gau',name:'Gaustad',at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'gul',name:'Gulleråsen',from:1978,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'lil',name:'Lillevann',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'lia',name:'Voksenlia',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
 const loadModels=()=>{if(self.OSLO_STATION||modelLoad)return;modelLoad=document.createElement('script');modelLoad.src=self.osloUrl?self.osloUrl('stasjon.js'):'stasjon.js';modelLoad.onerror=()=>{modelLoad=null};document.head.append(modelLoad)};
 const nextWord=()=>{const b=$('tycNext');if(b)b.textContent=tr(G.news||G.queue?.length?'Next':'OK')};
 const looks=s=>[[s.from||0,MODELS[s.id]],...(LATER[s.id]||[])].filter(l=>l[1]&&l[0]<=G.year),look=s=>looks(s).pop()?.[1];

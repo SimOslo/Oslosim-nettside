@@ -227,9 +227,10 @@ const KIND=[null,
   {n:'block1930',wood:2,wall:1,fh:2.95,sp:3,h:2},      // blocks from 1925-1945: smooth walls, wide windows, rounded balconies
   {n:'slab',wood:3,wall:1,fh:2.8,sp:3.3,h:2},          // long blocks from 1946-1985: rows of balconies on one side, a door for each stair on the other
   {n:'newflats',wood:2,wall:1,fh:3,sp:3.2,h:2},        // flats from after 1985: glass balconies that change side from storey to storey
-  {n:'garage',wood:2,wall:0,fh:0,sp:0,h:0}];           // garages and sheds: no windows, but a door for each car
+  {n:'garage',wood:2,wall:0,fh:0,sp:0,h:0},            // garages and sheds: no windows, but a door for each car
+  {n:'oldtimber',wood:1,wall:1,fh:2.75,sp:2.5,h:3}];   // plain timber houses from 1880-1930: casements with small panes, boards at the corners, no carving. ':' in the file
 // how the building is drawn when it is of a kind: [style, mouldings]. What a photo or a player has said about the front goes first
-const dressed=(t,st,deco,seen)=>{const k=KIND[t];if(t===9)return[0,st===1?2:0];if(st!==1&&st!==2&&st!==6)st=t===1||t===3?1:2;return[st,st===1?k.wood:deco||(t===5&&seen?.m)||k.wall]};
+const dressed=(t,st,deco,seen)=>{const k=KIND[t];if(t===9)return[0,st===1?2:0];if(st!==1&&st!==2&&st!==6)st=t===1||t===3||t===10?1:2;return[st,st===1?k.wood:deco||(t===5&&seen?.m)||k.wall]};
 // near: how far a point is from the closest street. busy: is there another roof at the point?
 function kit(B,K,t,EG,GA,see,st,seed,kv,bw0,g,HG,wc,ar,near,busy){
   const white=rgbm(222,220,212,31),grey=rgbm(150,148,142,30),slab=rgbm(196,193,186,30),dark=rgbm(74,86,96,31),iron=rgbm(40,42,46,31),R=i=>{const v=Math.sin(seed*991+i*57.3)*43758.5;return v-Math.floor(v)};
@@ -278,6 +279,19 @@ function kit(B,K,t,EG,GA,see,st,seed,kv,bw0,g,HG,wc,ar,near,busy){
       const reach=(v,last)=>{const b=bays(v);if(!b.n)return 1.5;const m=b.at(last?b.n-1:0);return Math.min(v.l*.45,(last?v.l-m:m)+1.32)},wa=reach(a,true),wq=reach(q,false);if(wa>3.4||wq>3.4)continue;
       for(let k=0;k<Math.min(F,3);k++){const m=Z(k)+((k?FH:G0)*.5+.16)/(kv||1),r=(st===1?.68:1.1)/(kv||1),z=m-r,h=2*r;if(z+h>Math.min(a.top,q.top)-.1||z<Math.max(foot(a,a.l),foot(q,0))+.35)continue;
         for(const[v,s,w]of[[a,a.l-wa/2+.06,wa],[q,wq/2-.06,wq]]){sheet(v,s,w,.05,z-.07,z+h+.07,white);const p=Math.max(2,Math.round(w/.95)),g=(w-.1)/p;for(let i=0;i<p;i++)sheet(v,s-w/2+.05+g*(i+.5),g-.09,.065,z,z+h,dark)}}}
+    return}
+  // plain timber houses from 1880-1930. One of three things stands at the door, and some have shutters
+  if(t===10){corner(.14,white);verge(.2,white,false);const e=main,b=bays(e),r=R(8),x=b.n>2?b.at(b.n>>1):b.n>1?b.at(R(6)<.5?0:b.n-1):e.l/2,w=told(e);
+    if(mayDoor(e)&&e.l>2.5){const room=street(e)>3&&[-1.2,0,1.2].every(s=>open(e,x+s,2));
+      if(r<.45&&room&&e.top-foot(e,x)>3.3){ // a small gabled roof on two posts
+        const G=door(e,x,1,2.15),W=2.1,o=1.35,z=G+2.5,h=.62,c=rgbm(128,72,54,31),f=Math.max(foot(e,x,o),G-.9),N=s=>nrm(e.dx*s*.5,e.dy*s*.5,.8);put(e,x,1.9,0,o,f-.4,G+.16,grey);for(const s of[-1,1])put(e,x+s*(W/2-.12),.12,o-.16,o-.04,G+.16,z,white,9);
+        put(e,x,W,0,o,z,z+.14,white,13);for(const s of[-1,1]){const a=pt(e,x+s*(W/2+.15),0),q=pt(e,x+s*(W/2+.15),o+.15),t0=pt(e,x,0),t1=pt(e,x,o+.15),V=(p,z)=>B.v(p[0],p[1],z,0,0,0,1,N(s),c),P=[V(a,z+.1),V(q,z+.1),V(t1,z+.1+h),V(t0,z+.1+h)];s>0?quad(K,...P):quad(K,P[1],P[0],P[3],P[2])}
+        const n=nrm(e.dy,-e.dx,0),F_=(s,z)=>{const p=pt(e,x+s,o+.02);return B.v(p[0],p[1],z,0,0,0,1,n,white)};K.push(F_(-W/2,z+.1),F_(W/2,z+.1),F_(0,z+.1+h*.95))}
+      else if(r<.65&&room&&e.l>=6&&e.top-foot(e,x)>3.3&&open(e,x-1.5,2.6)&&open(e,x+1.5,2.6)){ // a glazed veranda with small panes
+        const G=Math.max(foot(e,x),foot(e,x,1.7)),W=3,o=1.7,z=G+2.55;put(e,x,W,0,o,Math.min(foot(e,x),foot(e,x,o))-.4,z,white,9);put(e,x,W+.3,0,o+.15,z,z+.14,white,15);for(let i=0;i<4;i++)if(i!==1)for(let k=0;k<2;k++)sheet(e,x-W/2+W*(i+.5)/4,W/4-.14,o+.02,G+1+k*.68,G+1.58+k*.68,dark);sheet(e,x-W/8,W/4-.1,o+.02,G+.1,G+2.3,rgbm(...woodDoor,23));
+        for(const s of[-1,1])for(let i=0;i<2;i++){const u=x+s*(W/2+.02),a=pt(e,u,.16+i*.8),q=pt(e,u,.8+i*.8);s>0?face(a,q,G+1,G+2.26,nrm(e.dx,e.dy,0),dark):face(q,a,G+1,G+2.26,nrm(-e.dx,-e.dy,0),dark)}}
+      else{const G=door(e,x,1,2.15);put(e,x,1.5,0,.9,G-.4,G+.16,grey);canopy(e,x,1.6,.8,G+2.45,white)}}
+    if(R(9)<.22&&b.bw>=2.15&&!w?.b?.length){const c=rgbm(...[[62,84,70],[112,58,46],[66,78,92]][R(10)*3|0],31);for(let k=0;k<Math.min(F,2);k++){const m=Z(k)+((k?FH:G0)*.5+.1)/(kv||1),h=.7/(kv||1);if(m+h>e.top-.1||Z(k+1)>e.top+.28/(kv||1))break;for(let i=0;i<b.n;i++){const q=b.at(i);if(m-h<foot(e,q)+.3||!k&&Math.abs(q-x)<2)continue;for(const s of[-1,1])sheet(e,q+s*.87,.34,.05,m-h,m+h,c)}}}
     return}
   if(t===4){const S=L.filter(e=>e.l>=long*.7).sort((a,b)=>street(a)-street(b)),e=S[0],n=Math.max(1,Math.round(e.l/6.2)),c=rgbm(...woodDoor,23);
     for(let i=0;i<n;i++){const s=e.l*(i+(i&1?.78:.22))/n,G=foot(e,s);sheet(e,s,1.24,.05,G-.2,G+2.3,white);sheet(e,s,1,.07,G-.2,G+2.12,c);canopy(e,s,1.7,1,G+2.42,white);put(e,s,1.5,0,1,G-.3,G+.14,grey);if(i){const q=bays(e),m=(e.l-q.n*q.bw)/2,x=q.n>1?m+Math.round((e.l*i/n-m)/q.bw)*q.bw:e.l*i/n;sheet(e,x,.14,.04,foot(e,x)-.2,e.top-.05,white)}}
@@ -488,7 +502,7 @@ function build(ti,tj,text){
     let kind=mh<2.5&&roof===5&&TY?TY.charCodeAt(bno)-48:0;bno++;if(!(kind>0&&kind<KIND.length)||FT.length&&FT.some(f=>inRing(rings[0],f[0]-ox,f[1]-oy)))kind=0;
     // halls and churches keep their own front, whatever kind they are said to be. An office becomes a block of flats (5-8) only when a photo showed it, which buildtypes.py sees to: that is the owner's rule. Timber stays timber, and a shop stays a shop
     if(st>2&&st!==6&&!(st===3&&kind>4&&kind<9))kind=0;
-    if(kind){const k=KIND[kind];if(seen&&kind!==9){seen.h|=k.h&(seen.w.length?0:3);seen.fh=k.fh;if(!seen.sp&&!seen.w.some(w=>w.n))seen.sp=k.sp}else seen={x:0,y:0,f:0,fh:k.fh||3,sp:k.sp,m:0,s:0,h:k.h,w:[]};const plain=!deco;[st,deco]=dressed(kind,st,deco,seen);
+    if(kind){const k=KIND[kind];if(seen&&kind!==9){seen.h|=k.h&(seen.w.length&&kind!==10?0:3);seen.fh=k.fh;if(!seen.sp&&!seen.w.some(w=>w.n))seen.sp=k.sp}else seen={x:0,y:0,f:0,fh:k.fh||3,sp:k.sp,m:0,s:0,h:k.h,w:[]};const plain=!deco;[st,deco]=dressed(kind,st,deco,seen);
       // of 199 such blocks in photos 18 % had rich mouldings and 16 % round openings at the street
       if(kind===5&&st!==1){const a=Math.abs(Math.sin(rings[0][0]*12.9898+rings[0][1]*78.233)*43758.5),u=a%1,v=a*7.31%1;if(plain&&!seen.m&&u<.18)deco=3;if(!seen.w.length&&v<.16)seen.h|=1}}
     if(EXTRA.length&&replaced(rings[0],ox,oy,mh)||gone(rings[0],ox,oy))undo={b:B.n,k:K.length,s:seg.length,ras:ras.slice(),rf:rf.slice()};
