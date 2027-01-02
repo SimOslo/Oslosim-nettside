@@ -29,7 +29,72 @@ const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,clamp=(v,a,b)=>v<a?a
 const BYA_ITEMS=new Set(['sauna','playhouse','gazebo','greenhouse']);
 const CAR_ITEMS=new Set(['goldcar','pinkcar','purplecar','limecar','bluecar']);
 const HARD_ITEMS=new Set(['pool','dollar','disco','helipad','fountain','hoop','firepit','tub','charger']);
+const DRIVE_HARD={asphalt:1,stone:.85,gravel:.45,grass:.2}; // Permeability-weighted hard surface share (S-5190 §§ 5.2–5.3 / kap. 11)
 const MIN_PW={window:.2,door:.5,garageDoor:2,gate:1.4,band:.05,awning:.8,balcony:.6,ironBalcony:.6,glassBalcony:.8,bay:1.2,porch:1.4,steps:.8,dormer:.8,skylight:.4},MIN_PH={window:.2,door:1,garageDoor:1.8,gate:2.2,band:.03,awning:.25,bay:1.8,porch:2.1,steps:.2,dormer:.8,skylight:.5};
+
+const signedPolyArea=g=>{let a=0;for(let i=0,n=g.length;i<n;i++){const p=g[i],q=g[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2};
+const polyArea=g=>Math.abs(signedPolyArea(g));
+const rectLotPoly=sz=>{const W=Math.max(6,+sz?.[0]||24),D=Math.max(6,+sz?.[1]||30);return[[-W/2,0],[W/2,0],[W/2,D],[-W/2,D]]};
+const normLotPoly=(lp,sz)=>Array.isArray(lp)&&lp.length>=3?lp.map(p=>[+p[0]||0,+p[1]||0]):rectLotPoly(sz);
+const polyLotArea=lp=>Array.isArray(lp)&&lp.length>=3?r1(polyArea(lp)):0;
+
+function ptSegDist(px,py,ax,ay,bx,by){
+  const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+  const t=l2>1e-9?clamp(((px-ax)*dx+(py-ay)*dy)/l2,0,1):0;
+  return Math.hypot(px-(ax+dx*t),py-(ay+dy*t));
+}
+function ptInPoly(u,v,poly){
+  let ins=false;
+  for(let i=0,n=poly.length,j=n-1;i<n;j=i++){
+    const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];
+    if(((yi>v)!==(yj>v))&&(u<(xj-xi)*(v-yi)/(yj-yi)+xi))ins=!ins;
+  }
+  return ins;
+}
+function isStreetEdge(p,q,D){
+  const mv=(p[1]+q[1])/2,dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]);
+  return mv<=Math.max(2.2,D*.12)&&dy<=Math.max(1.8,dx*.85);
+}
+function boxLotMetrics(box,lotSize,lotPoly){
+  const poly=normLotPoly(lotPoly,lotSize),D=Math.max(6,+lotSize?.[1]||30);
+  const pts=Array.isArray(box?.poly)&&box.poly.length>=3?box.poly:(()=>{
+    const u=+box.u||0,v=+box.v||0,hw=(+box.w||0)/2,hd=(+box.d||0)/2;
+    return[[u-hw,v-hd],[u+hw,v-hd],[u+hw,v+hd],[u-hw,v+hd],[u,v-hd],[u,v+hd],[u-hw,v],[u+hw,v]];
+  })();
+  let inside=true,minNb=1e9,minSt=1e9;
+  for(const[pu,pv]of pts)if(!ptInPoly(pu,pv,poly))inside=false;
+  for(let i=0,n=poly.length;i<n;i++){
+    const a=poly[i],b=poly[(i+1)%n],st=isStreetEdge(a,b,D);
+    for(const[pu,pv]of pts){
+      const d=ptSegDist(pu,pv,a[0],a[1],b[0],b[1]);
+      if(st){if(d<minSt)minSt=d}else if(d<minNb)minNb=d;
+    }
+  }
+  if(minSt>1e8)minSt=minNb;if(minNb>1e8)minNb=minSt;
+  const sgn=inside?1:-1;
+  return{inside,minNeighborDist:r2(minNb*sgn),minStreetDist:r2(minSt*sgn),minEdgeDist:r2(Math.min(minNb,minSt)*sgn)};
+}
+function insetLotPoly(lotPoly,lotSize,sb=4,frontSb=4){
+  let poly=normLotPoly(lotPoly,lotSize);
+  if(signedPolyArea(poly)<0)poly=[...poly].reverse();
+  const D=Math.max(6,+lotSize?.[1]||30),n=poly.length,lines=[];
+  for(let i=0;i<n;i++){
+    const a=poly[i],b=poly[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+    const off=isStreetEdge(a,b,D)?frontSb:sb,nx=-dy/L,ny=dx/L;
+    lines.push({px:a[0]+nx*off,py:a[1]+ny*off,dx:dx/L,dy:dy/L});
+  }
+  const out=[];
+  for(let i=0;i<n;i++){
+    const l1=lines[(i+n-1)%n],l2=lines[i],det=l1.dx*l2.dy-l1.dy*l2.dx;
+    if(Math.abs(det)<1e-4)out.push([r2(l2.px),r2(l2.py)]);
+    else{
+      const t=((l2.px-l1.px)*l2.dy-(l2.py-l1.py)*l2.dx)/det;
+      const ix=l1.px+l1.dx*clamp(t,-60,60),iy=l1.py+l1.dy*clamp(t,-60,60);
+      out.push([r2(ix),r2(iy)]);
+    }
+  }
+  return polyArea(out)>4?out:[];
+}
 
 function detectZone(o={}){
   const x=+o.x||0,y=+o.y||0,st=String(o.street||''),no=parseInt(o.houseNo,10)||0;
@@ -61,20 +126,31 @@ function blockExtArea(p,a0,b0,a1,b1){
 const isChimney=p=>p&&(p.t==='chimney'||(p.t==='block'&&p.z>2&&(p.w*p.d<=2.5||Math.min(p.w,p.d)<=.95)));
 const isDormer=(p,a0,b0,a1,b1)=>p&&(p.t==='dormer'||(p.t==='block'&&!isChimney(p)&&p.z>=2.4&&blockExtArea(p,a0,b0,a1,b1)<p.w*p.d*.5));
 
-const polyArea=g=>{let a=0;for(let i=0,n=g.length;i<n;i++){const p=g[i],q=g[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a/2)};
 function designMetrics(design,lotSize,H){
   const lib=H||(typeof House!=='undefined'?House:null),pos=v=>Number.isFinite(+v)&&+v>0?+v:0;
-  if(!design||!lotSize)return{houseBya:0,mainBya:0,extBya:0,shedBya:0,carCount:0,garageBays:0,hardExtra:0,eaveM:0,ridgeM:0,mainEaveM:0,mainRidgeM:0,extEaveM:0,extRidgeM:0,greenTrees:0};
+  if(!design||!lotSize)return{houseBya:0,mainBya:0,extBya:0,shedBya:0,carCount:0,garageBays:0,hardExtra:0,drivewayM2:0,drivewayHardM2:0,drivewayKind:'',wallCount:0,wallLenM:0,maxWallH:0,retainingM2:0,hasSokkel:false,sokkelDoors:0,sedumRoof:false,rainbedCount:0,rainbedM2:0,eaveM:0,ridgeM:0,mainEaveM:0,mainRidgeM:0,extEaveM:0,extRidgeM:0,greenTrees:0};
   const dw=pos(design.w),dd=pos(design.d);
   const hasPoly=design.style==='custom'&&Array.isArray(design.poly)&&design.poly.length>=3;
   const mainBya=hasPoly?polyArea(design.poly):dw*dd,baseH=design.style==='custom'?pos(design.base):0;
   let extBya=0,extEaveM=0,extRidgeM=0,dormerEaveM=0,dormerRidgeM=0,garageBays=0;
+  let drivewayM2=0,drivewayHardM2=0,drivewayKind='',wallCount=0,wallLenM=0,maxWallH=0,retainingM2=0,sokkelOpenings=0,sokkelDoors=0;
   if(design.style==='custom'&&Array.isArray(design.parts)&&design.parts.length){
     // Main body plus any ground-reaching extension blocks, porches or bays > 0.5 m above terrain (TEK17 § 5-2 / NS 3940), plus extension heights
     const du=Number.isFinite(+design.u)?+design.u:0,dv=Number.isFinite(+design.v)?+design.v:0;
     const[a0,b0,a1,b1]=[du-dw/2,dv-dd/2,du+dw/2,dv+dd/2];
     for(const p of design.parts)if(p){
       if(p.t==='garageDoor')garageBays+=p.w>=4.4?2:1;
+      if((p.t==='window'||p.t==='door'||p.t==='garageDoor')&&p.z<-.25){sokkelOpenings++;if(p.t!=='window')sokkelDoors++}
+      if(p.t==='driveway'){
+        const area=blockExtArea(p,a0,b0,a1,b1),kd=DRIVE_HARD[p.kind]!==undefined?p.kind:'asphalt';
+        drivewayM2+=area;drivewayHardM2+=area*DRIVE_HARD[kd];if(!drivewayKind)drivewayKind=kd;
+        continue;
+      }
+      if(p.t==='wall'){
+        const wh=pos(p.h),ww=pos(p.w),wd=Math.max(.35,pos(p.d));
+        wallCount++;wallLenM+=ww;if(wh>maxWallH)maxWallH=wh;retainingM2+=ww*Math.max(wd,.8);
+        continue;
+      }
       if(isChimney(p))continue;
       if(p.t==='block'){
         if(p.z<=1.2&&p.z+p.h+baseH>.5)extBya+=blockExtArea(p,a0,b0,a1,b1);
@@ -92,7 +168,7 @@ function designMetrics(design,lotSize,H){
     }
   }
   const houseBya=mainBya+extBya;
-  let shedBya=0,ghUsed=false,carCount=0,hardExtra=0,greenTrees=0;
+  let shedBya=0,ghUsed=false,carCount=0,hardExtra=0,greenTrees=0,rainbedCount=0,rainbedM2=0;
   for(const q of design.items||[]){
     const pad=lib?.ITEM?.[q.k]?.pad||[1,1],area=4*pad[0]*pad[1];
     if(q.k==='greenhouse'){
@@ -100,6 +176,7 @@ function designMetrics(design,lotSize,H){
     }else if(BYA_ITEMS.has(q.k))shedBya+=area;
     else if(CAR_ITEMS.has(q.k))carCount++;
     else if(HARD_ITEMS.has(q.k))hardExtra+=area;
+    else if(q.k==='rainbed'){rainbedCount++;rainbedM2+=area}
     else if(q.k==='oak'||q.k==='spruce'||q.k==='palm')greenTrees++;
   }
   const flat=design.roof==='flat'||design.style==='villa',mono=design.roof==='shed'&&!flat;
@@ -108,12 +185,22 @@ function designMetrics(design,lotSize,H){
   const rawMainRidge=rawMainEave+roofH+(design.style==='castle'?6.2:0);
   const mainEaveM=Math.max(rawMainEave,dormerEaveM),mainRidgeM=Math.max(rawMainRidge,dormerRidgeM);
   const eaveM=Math.max(mainEaveM,extEaveM),ridgeM=Math.max(mainRidgeM,extRidgeM);
-  return{houseBya:r1(houseBya),mainBya:r1(mainBya),extBya:r1(extBya),shedBya:r1(shedBya),carCount,garageBays,hardExtra:r1(hardExtra),eaveM:r1(eaveM),ridgeM:r1(ridgeM),mainEaveM:r1(mainEaveM),mainRidgeM:r1(mainRidgeM),extEaveM:r1(extEaveM),extRidgeM:r1(extRidgeM),flat,mono,greenTrees,floors:design.floors||1};
+  const hasSokkel=baseH>=1.2||sokkelOpenings>0,sedumRoof=design.roofMat==='sedum';
+  return{
+    houseBya:r1(houseBya),mainBya:r1(mainBya),extBya:r1(extBya),shedBya:r1(shedBya),carCount,garageBays,hardExtra:r1(hardExtra),
+    drivewayM2:r1(drivewayM2),drivewayHardM2:r1(drivewayHardM2),drivewayKind,
+    wallCount,wallLenM:r1(wallLenM),maxWallH:r2(maxWallH),retainingM2:r1(retainingM2),
+    hasSokkel,sokkelDoors,sedumRoof,rainbedCount,rainbedM2:r1(rainbedM2),baseM:r2(baseH),
+    eaveM:r1(eaveM),ridgeM:r1(ridgeM),mainEaveM:r1(mainEaveM),mainRidgeM:r1(mainRidgeM),extEaveM:r1(extEaveM),extRidgeM:r1(extRidgeM),
+    flat,mono,greenTrees,floors:design.floors||1
+  };
 }
 
 function assess(opts={}){
   const rawLot=Array.isArray(opts.lotSize)&&opts.lotSize.length>=2?opts.lotSize:[24,30];
-  const lotSize=[Math.max(6,+rawLot[0]>0?+rawLot[0]:24),Math.max(6,+rawLot[1]>0?+rawLot[1]:30)],estLotM2=r1(lotSize[0]*lotSize[1]);
+  const lotSize=[Math.max(6,+rawLot[0]>0?+rawLot[0]:24),Math.max(6,+rawLot[1]>0?+rawLot[1]:30)];
+  const polyM2=polyLotArea(opts.lotPoly||opts.design?.lotPoly);
+  const estLotM2=polyM2>0?polyM2:r1(lotSize[0]*lotSize[1]);
   const lotM2=Math.max(50,r1(+opts.lotM2>0?+opts.lotM2:estLotM2));
   const det=detectZone(opts),zone=opts.zone||det.zone;
   const byaPct=zone==='ab'?RULES.byaAB:RULES.byaStd;
@@ -158,10 +245,10 @@ function assess(opts={}){
   const maxMultiUnits=lotM2>=RULES.minLotMulti*2?Math.min(RULES.maxMultiUnits,Math.floor(lotM2/RULES.minLotMulti)):0;
   const canSplitSingle=maxSingleUnits>=2;
 
-  // Terrain & natural hazard screening (§§ 14.2–14.3)
-  const elevM=r1(opts.elevM??40),slopeDiffM=r1(opts.slopeDiffM??0);
+  // Terrain & natural hazard screening (§§ 5.4, 14.2–14.3)
+  const elevM=r1(opts.elevM??40),slopeDiffM=r1(opts.slopeDiffM??0),slopeSide=opts.slopeSide||'front';
   const marineHazard=elevM<RULES.marineLimitM;
-  const steepSlope=slopeDiffM>=3.5;
+  const steepSlope=slopeDiffM>=3.5,sokkelFit=slopeDiffM>=1.8;
 
   // Live check of the player's current SimOslo house design on the lot (each garage bay covers one required parking slot without double-counting 18 m²)
   const dm=designMetrics(opts.design,lotSize,opts.House);
@@ -171,9 +258,28 @@ function assess(opts={}){
   const designByaM2=r1(dm.houseBya+dm.shedBya+designCarsBya);
   const designByaPct=r1(designByaM2/lotM2*100);
   const stoneYard=opts.design?.yard==='stone';
-  const designHardM2=stoneYard?lotM2:r1(dm.houseBya+dm.shedBya+dm.hardExtra+designCarsBya);
+  const extraParkHard=Math.max(0,designCarsBya-dm.drivewayM2);
+  const designHardM2=stoneYard?lotM2:r1(dm.houseBya+dm.shedBya+dm.hardExtra+dm.drivewayHardM2+extraParkHard);
   const designGreenM2=Math.max(0,r1(lotM2-designHardM2));
   const designGreenPct=r1(designGreenM2/lotM2*100);
+
+  // S-5190 § 5.4 untouched terrain (>= 50 % of lot) & retaining wall height cap (<= 1.5 m, or <= 2.0 m on steep terrain)
+  const alteredM2=stoneYard?lotM2:r1(dm.houseBya+dm.shedBya+dm.drivewayM2+dm.hardExtra+extraParkHard+dm.retainingM2*1.5+(dm.baseM>1.2?dm.mainBya*.15:0));
+  const untouchedM2=Math.max(0,r1(lotM2-alteredM2));
+  const untouchedPct=r1(untouchedM2/lotM2*100);
+  const wallLimM=steepSlope?2.0:1.5;
+  const okTerrain=untouchedPct+.05>=RULES.untouchedMinPct;
+  const okWall=dm.maxWallH<=wallLimM+.05;
+
+  // Blue-green factor (BGF) & stormwater management (S-5190 §§ 5.2–5.3 & kap. 11)
+  const permDriveM2=Math.max(0,dm.drivewayM2-dm.drivewayHardM2);
+  const openSoilM2=Math.max(0,designGreenM2-permDriveM2);
+  const treeEcoM2=Math.min(lotM2*.35,bigTrees.length*22)+Math.min(lotM2*.2,dm.greenTrees*12);
+  const sedumEcoM2=dm.sedumRoof?dm.houseBya*.65:0;
+  const rainEcoM2=dm.rainbedCount*18;
+  const bgfScore=r2((openSoilM2+permDriveM2*.5+sedumEcoM2+treeEcoM2+rainEcoM2)/lotM2);
+  const bgfTarget=.8,okStormwater=bgfScore>=.75&&designGreenPct+.05>=RULES.greenMinPct;
+
   const eaveLim=dm.flat?RULES.eaveFlat:dm.mono?RULES.eaveMonoLow:RULES.eaveGable,ridgeLim=dm.flat?RULES.eaveFlat:dm.mono?RULES.eaveMonoHigh:RULES.ridgeGable;
   const existH=lockPhoto&&opts.existingMapHeightM>0?opts.existingMapHeightM+.8:0;
   const okBya=designByaM2<=maxByaM2+.05||(lockPhoto&&existingMapByaM2>0&&dm.mainBya<=existingMapByaM2+.5&&dm.extBya<=.05&&dm.shedBya<=.05&&dm.carCount<=parkingSlots);
@@ -186,9 +292,11 @@ function assess(opts={}){
   if(!okBya)reasons.push(`BYA ${designByaM2} m² (${designByaPct} %) > ${maxByaM2} m² (${byaPct} %)`);
   if(!okGreen)reasons.push(`${tr('Green area')} ${designGreenPct} % < ${RULES.greenMinPct} %`);
   if(!okHeight)reasons.push(customMainOk?`${tr('Height')} ${dm.extEaveM}/${dm.extRidgeM} m > ${RULES.eaveGable}/${RULES.ridgeGable} m`:`${tr('Height')} ${dm.eaveM}/${dm.ridgeM} m > ${eaveLim}/${ridgeLim} m`);
+  if(!okTerrain)reasons.push(`${tr('Untouched terrain (§ 5.4)')} ${untouchedPct} % < ${RULES.untouchedMinPct} %`);
+  if(!okWall)reasons.push(`${tr('Retaining wall')} ${dm.maxWallH} m > ${wallLimM} m`);
 
   return{
-    lotM2,estLotM2,zone,autoZone:det.auto,zoneReason:det.reason,heritageLocked,
+    lotM2,estLotM2,polyM2,zone,autoZone:det.auto,zoneReason:det.reason,heritageLocked,
     byaPct,oldByaPct,maxByaM2,oldMaxByaM2,deltaVsOldM2,
     existingMapByaM2,parkingSlots,parkingByaM2,usedMapByaM2,
     remainingByaM2,overMapByaM2,reallocByaM2,greenhouseBonusM2:RULES.greenhouseM2,
@@ -198,8 +306,13 @@ function assess(opts={}){
     bigTreesCount:bigTrees.length,allTreesCount:trees.length,treeRootAreaM2,
     maxSingleUnits,maxMultiUnits,canSplitSingle,
     secMaxBra:RULES.secMaxBra,muaSingleM2:RULES.muaMain,muaWithSecM2:RULES.muaMain+RULES.muaSec,
-    elevM,slopeDiffM,marineHazard,steepSlope,
-    designCheck:{...dm,designHardM2,designByaM2,designByaPct,designGreenM2,designGreenPct,eaveLim,ridgeLim,okBya,okGreen,okHeight,okAll:okBya&&okGreen&&okHeight,reasons}
+    elevM,slopeDiffM,slopeSide,marineHazard,steepSlope,sokkelFit,
+    designCheck:{
+      ...dm,designHardM2,designByaM2,designByaPct,designGreenM2,designGreenPct,
+      untouchedM2,untouchedPct,wallLimM,bgfScore,bgfTarget,okStormwater,
+      eaveLim,ridgeLim,okBya,okGreen,okHeight,okTerrain,okWall,
+      okAll:okBya&&okGreen&&okHeight&&okTerrain&&okWall,reasons
+    }
   };
 }
 
@@ -213,7 +326,7 @@ function scaleFacadePart(p,orig,cur){
     p.w=r2(clamp(p.w*kL,mw,newL));
     p.at=r2(clamp(p.at*kL,0,Math.max(0,newL-p.w)));
   }
-  if(kh<.9999&&!(p.t==='window'&&zb<.3&&p.z+(p.h||0)<=0)){
+  if(kh<.9999&&!((p.t==='window'||p.t==='door'||p.t==='garageDoor')&&zb<.3&&p.z<.05)){
     const rz=Math.max(0,(p.z-zb)*kh);
     if(p.h!==undefined){
       const mh=MIN_PH[p.t]||.2;
@@ -238,8 +351,8 @@ function rebuildCustomParts(parts,transformBlock,mainScale){
   const out=[...keptBlocks];
   for(const raw of parts)if(raw&&raw.t!=='block'){
     const p={...raw};
-    if(p.t==='turret'||p.t==='chimney'){
-      if(mainScale&&mainScale.orig.h>0&&mainScale.cur.h<mainScale.orig.h){const kh=mainScale.cur.h/mainScale.orig.h;if(p.t==='chimney')p.z=r2(Math.max(0,p.z*kh));else{p.h=r2(Math.max(1,p.h*kh));p.rh=r2(Math.max(0,(p.rh||0)*kh))}}
+    if(!p.side){
+      if((p.t==='turret'||p.t==='chimney')&&mainScale&&mainScale.orig.h>0&&mainScale.cur.h<mainScale.orig.h){const kh=mainScale.cur.h/mainScale.orig.h;if(p.t==='chimney')p.z=r2(Math.max(0,p.z*kh));else{p.h=r2(Math.max(1,p.h*kh));p.rh=r2(Math.max(0,(p.rh||0)*kh))}}
       out.push(p);
     }else if(p.on===0){
       if(mainScale&&!scaleFacadePart(p,mainScale.orig,mainScale.cur))continue;
@@ -306,7 +419,8 @@ function fitDesign(design,lotSize,opts={}){
     d.h=r2(Math.min(origMain.h,eLim));
     d.rh=d.roof==='flat'?0:r2(Math.max(0,Math.min(d.rh||2,rLim-d.h)));
 
-    // 1. Clamp extension blocks' height to S-5190 (7.0 m eave / 9.0 m ridge); preserve narrow chimneys and existing roof dormers when lockMain is on
+    // 1. Clamp extension blocks' height to S-5190 (7.0 m eave / 9.0 m ridge) and retaining walls to § 5.4 (1.5 / 2.0 m)
+    const wallLim=opts.steepSlope?2.0:1.5;
     d.parts=rebuildCustomParts(d.parts,b=>{
       if(isChimney(b))return b;
       const bFlat=b.roof==='flat',z0=Math.max(0,b.z),dorm=isDormer(b,ma0,mb0,ma1,mb1);
@@ -317,6 +431,13 @@ function fitDesign(design,lotSize,opts={}){
       b.rh=bFlat?0:r2(Math.max(0,Math.min(b.rh||0,bRLim-z0-b.h)));
       return b;
     },d.h<origMain.h?{orig:origMain,cur:{w:d.w,d:d.d,h:d.h}}:null);
+    for(const p of d.parts)if(p){
+      if(p.t==='wall'&&p.h>wallLim)p.h=wallLim;
+      if(p.t==='driveway'&&p.kind!=='grass'){
+        const dmP=designMetrics(d,lotSize,lib),exP=Math.max(0,carsOf(dmP)-dmP.drivewayM2);
+        if(dmP.houseBya+dmP.shedBya+dmP.hardExtra+dmP.drivewayHardM2+exP>lotM2*.395)p.kind='grass';
+      }
+    }
 
     // 2. If total BYA or hard surface still exceeds cap, trim removable hard/BYA garden sheds before touching main house
     if(lockMain)trimGarden();
@@ -472,10 +593,33 @@ function ensureStyle(){
 .bsma .smod .bsl{grid-template-columns:98px minmax(0,1fr) 54px;font-size:13.5px;min-height:32px}
 .bsma .sgo{width:100%;min-height:42px;margin-top:8px;background:var(--hot);color:#16181c;border:0;border-radius:7px;font-weight:900;font-size:15px;padding:5px 12px 3px;text-align:center}
 .bsma .sgo:hover{filter:brightness(1.06)}
+.bpov{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px;padding:7px 8px;border-radius:8px;background:rgba(14,20,28,.82);border:1px solid rgba(107,197,255,.3)}
+.bpov b{width:100%;font-size:12px;color:#9ad6ff;letter-spacing:.02em}
+.bpov button{min-height:30px;font-size:12.5px;padding:3px 8px}
 #lot .tree-root{stroke:#4be38a;stroke-width:2;stroke-dasharray:5 4;fill:rgba(75,227,138,.14)}
 #lot .sma-setback{stroke:#6bc5ff;stroke-width:2;stroke-dasharray:7 5;fill:none}
 #lot .sma-plan{stroke:#ffd23c;stroke-width:3;stroke-dasharray:6 4;fill:rgba(255,210,60,.16)}
-#lot .sma-gar{stroke:#70e6ff;stroke-width:3;stroke-dasharray:5 4;fill:rgba(112,230,255,.18)}`;
+#lot .sma-gar{stroke:#70e6ff;stroke-width:3;stroke-dasharray:5 4;fill:rgba(112,230,255,.18)}
+#lot .sma-shadow{stroke:rgba(24,34,58,.55);stroke-width:1.4;fill:rgba(16,24,44,.42)}
+#lot .sma-mua{stroke:#ffe168;stroke-width:2;stroke-dasharray:4 4;fill:rgba(255,225,104,.16)}
+#lot .lot-h{fill:#ffd23c;stroke:#141a22;stroke-width:2.5}
+#lot .lot-h.act{fill:#5ff09a;r:9}
+#lot .dim-l{stroke:#fff;stroke-width:2;stroke-dasharray:4 3}
+#lot .dim-l.bad{stroke:#ff6b5b;stroke-dasharray:none;stroke-width:2.6}
+#lot .dim-t{fill:#fff;font:800 12.5px Overpass,sans-serif;paint-order:stroke;stroke:rgba(12,16,22,.92);stroke-width:4px;text-anchor:middle;dominant-baseline:central}
+#lot .dim-t.bad{fill:#ffb0a6}
+dialog.sma-sheet{width:min(1040px,96vw);max-height:92vh;overflow:auto;background:#111720;color:#eef3f8;border:1px solid rgba(255,210,60,.45);border-radius:12px;padding:14px}
+dialog.sma-sheet::backdrop{background:rgba(4,8,14,.74)}
+.sma-sheet-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.sma-sheet-bar .bopts{margin:0}
+.sma-sheet-wrap{background:#fff;border-radius:8px;padding:8px;overflow:auto}
+.sma-sheet-wrap svg{display:block;width:100%;height:auto}
+@media print{
+  body>*:not(dialog.sma-sheet){display:none!important}
+  dialog.sma-sheet{position:static!important;width:100%!important;max-width:none!important;max-height:none!important;border:0!important;padding:0!important;background:#fff!important;overflow:visible!important}
+  .sma-sheet-bar{display:none!important}
+  .sma-sheet-wrap{padding:0!important}
+}`;
   document.head.append(s);
 }
 
@@ -489,7 +633,8 @@ async function scanLot(O,kit,h,axesFn){
   if(cache.has(key))return cache.get(key);
   const X=axesFn(h),[W,D]=h.size,c=X.out(0,D/2),eb=optsEntry(h),parcel=Array.isArray(eb?.parcel)&&eb.parcel.length===3?eb.parcel:null;
   const sCenter=parcel?X.out(parcel[0],parcel[1]):c,sRad=parcel?parcel[2]+18:Math.hypot(W,D)/2+16;
-  const inL=(x,y)=>{const[u,v]=X.into(x,y);return(Math.abs(u)<=W/2+.2&&v>=-.2&&v<=D+.2)||(parcel?Math.hypot(u-parcel[0],v-parcel[1])<=parcel[2]:false)};
+  const lPoly=Array.isArray(h.lotPoly)&&h.lotPoly.length>=3?h.lotPoly:null;
+  const inL=(x,y)=>{const[u,v]=X.into(x,y);if(lPoly&&ptInPoly(u,v,lPoly))return true;return(Math.abs(u)<=W/2+.2&&v>=-.2&&v<=D+.2)||(parcel?Math.hypot(u-parcel[0],v-parcel[1])<=parcel[2]:false)};
   // 1. Existing real OSM buildings on the lot
   let mapBya=0,mapH=0;
   try{
@@ -532,11 +677,20 @@ async function scanLot(O,kit,h,axesFn){
       }
     }catch(e){}
   }
-  // 3. Elevation & slope from Kartverket 1m terrain grid
+  // 3. Elevation & 5×5 slope profile from Kartverket 1m terrain grid (finding downhill direction for sokkel / § 5.4)
   let zMin=1e9,zMax=-1e9,zSum=0,zn=0;
-  for(const uf of[-.42,0,.42])for(const vf of[.1,.5,.9]){
-    const[px,py]=X.out(uf*W,vf*D),z=O.world?.hg?O.world.hg(px,py):40;
+  const ufs=[-.45,-.225,0,.225,.45],vfs=[.06,.28,.5,.72,.94],edgeSum={front:0,back:0,left:0,right:0};
+  for(let iu=0;iu<5;iu++)for(let iv=0;iv<5;iv++){
+    const[px,py]=X.out(ufs[iu]*W,vfs[iv]*D),z=O.world?.hg?O.world.hg(px,py):40;
     zMin=Math.min(zMin,z);zMax=Math.max(zMax,z);zSum+=z;zn++;
+    if(iv===0)edgeSum.front+=z;if(iv===4)edgeSum.back+=z;
+    if(iu===0)edgeSum.left+=z;if(iu===4)edgeSum.right+=z;
+  }
+  let slopeSide='front',lowEdge=1e9,highEdge=-1e9;
+  for(const k of['front','back','left','right']){
+    const av=edgeSum[k]/5;
+    if(av<lowEdge){lowEdge=av;slopeSide=k}
+    if(av>highEdge)highEdge=av;
   }
   // 4. Street & address label (including named extra.json claims such as "John Colletts allé 3")
   let street='',houseNo=0,label='';
@@ -548,7 +702,8 @@ async function scanLot(O,kit,h,axesFn){
   const info={
     x:c[0],y:c[1],street,houseNo,label,nearStream,
     existingMapByaM2:r1(mapBya),existingMapHeightM:r1(mapH),
-    trees,elevM:r1(zSum/(zn||1)),slopeDiffM:r1(Math.max(0,zMax-zMin))
+    trees,elevM:r1(zSum/(zn||1)),zMin:r1(zMin),zMax:r1(zMax),
+    slopeDiffM:r1(Math.max(0,zMax-zMin)),slopeDropM:r1(Math.max(0,highEdge-lowEdge)),slopeSide
   };
   cache.set(key,info);return info;
 }
@@ -565,11 +720,20 @@ function optsName(h){
 function stateFor(h,scan){
   let s=uiState.get(h.id);
   if(!s){
-    const eb=optsEntry(h),defLot=eb?.lotM2>0?Math.round(eb.lotM2):Math.round(h.size[0]*h.size[1]);
+    const eb=optsEntry(h),polyM2=polyLotArea(h.lotPoly);
+    const defLot=polyM2>0?Math.round(polyM2):eb?.lotM2>0?Math.round(eb.lotM2):Math.round(h.size[0]*h.size[1]);
     s={lotM2:defLot,mapBya:scan?scan.existingMapByaM2:0,parkingSlots:1,zone:'',lockMain:true,open:true};
     uiState.set(h.id,s);
   }else if(scan&&!s.touchedMap){s.mapBya=scan.existingMapByaM2}
   return s;
+}
+
+function syncLotPoly(h){
+  if(!h)return;
+  const s=stateFor(h,cache.get(cacheKey(h)));
+  const polyM2=polyLotArea(h.lotPoly);
+  if(polyM2>=50)s.lotM2=Math.round(polyM2);
+  else{const eb=optsEntry(h);s.lotM2=eb?.lotM2>0?Math.round(eb.lotM2):Math.round(h.size[0]*h.size[1])}
 }
 
 // Builds a complete AI / MCP architectural brief combining EXIF-sorted house photos, S-5190 BYA/height/green caps, and [u, v, rad] protected tree root zones
@@ -580,10 +744,10 @@ function aiPrompt(opts={}){
   const rawTrees=opts.trees||scan?.trees||[];
   const trees=rawTrees.map(t=>typeof t.u==='number'||!X?t:{...t,u:r1(X.into(t.x,t.y)[0]),v:r1(X.into(t.x,t.y)[1])});
   const res=opts.res||assess({
-    lotSize:cur.size,lotM2:st.lotM2,existingMapByaM2:scan?st.mapBya:0,existingMapHeightM:scan?.existingMapHeightM||0,
+    lotSize:cur.size,lotPoly:cur.lotPoly,lotM2:st.lotM2,existingMapByaM2:scan?st.mapBya:0,existingMapHeightM:scan?.existingMapHeightM||0,
     parkingSlots:st.parkingSlots,zone:st.zone||undefined,lockMain:st.lockMain,
     x:scan?.x||cur.origin[0],y:scan?.y||cur.origin[1],street:scan?.street||optsName(cur),houseNo:scan?.houseNo||0,
-    nearStream:scan?.nearStream,trees,elevM:scan?.elevM,slopeDiffM:scan?.slopeDiffM,design:cur.design,House:opts.House
+    nearStream:scan?.nearStream,trees,elevM:scan?.elevM,slopeDiffM:scan?.slopeDiffM,slopeSide:scan?.slopeSide,design:cur.design,House:opts.House
   });
   const label=opts.label||scan?.label||optsName(cur)||'';
   const bigs=trees.filter(t=>t.big&&typeof t.u==='number');
@@ -600,12 +764,12 @@ function aiPrompt(opts={}){
     ?`\n- Suggested tree-free extension envelope (parts entry with t: "block"): ${ext.side} side at u=${ext.u}, v=${ext.v}, w=${ext.w}, d=${ext.d} (${ext.area} m² BYA, z=0, h<=7.0, h+rh<=9.0).`:'';
   const rules=[
     `Småhusplanen 2026 (S-5190) constraints for this plot${label?` (${label})`:''}:`,
-    `- Lot frame: ${r1(W)} × ${r1(D)} m (u from ${r1(-W/2)} to +${r1(W/2)} m sideways; v from 0 at street to ${r1(D)} m in back garden; plot area ${res.lotM2} m²).`,
+    `- Lot frame: ${r1(W)} × ${r1(D)} m (u from ${r1(-W/2)} to +${r1(W/2)} m sideways; v from 0 at street to ${r1(D)} m in back garden; plot area ${res.lotM2} m², slope ${res.slopeDiffM} m lowest toward ${res.slopeSide}).`,
     `- Zoning: ${res.zoneReason}`,
     `- Max footprint (%-BYA): ${res.byaPct} % = ${res.maxByaM2} m² total (existing mapped buildings: ${res.existingMapByaM2} m²; surface parking: ${res.parkingSlots} × 18 m² = ${res.parkingByaM2} m²).`,
     `- Remaining legal BYA for additions/outbuildings: ${remTxt} + 1 detached greenhouse <= 8 m² (§ 3.3).`,
     `- Height caps (§ 3.6): pitched roof eave h <= 7.0 m, ridge h + rh <= 9.0 m; flat roof h <= 7.0 m.`,
-    `- Green area (§ 5.2): >= 60 % vegetated (>= ${res.minGreenM2} m², max ${res.maxHardTotalM2} m² built + hard surfaces; use yard: "lawn" or "keep", never "stone").`,
+    `- Green area (§ 5.2) & terrain (§ 5.4): >= 60 % vegetated (>= ${res.minGreenM2} m²), >= 50 % untouched terrain (>= ${res.minUntouchedM2} m²), retaining walls <= ${res.designCheck.wallLimM} m.`,
     `- Protected large trees (> 90 cm trunk, § 5) — do NOT place any building block or hard paving inside these root circles: ${treeTxt}.${extLine}`,
     `- Photo-to-3D rule: Reconstruct my real existing house from photos as the main body (style: "custom", on: 0) with its real wall proportions, windows and doors intact. Model any proposed addition (tilbygg) as a separate "block" in parts (on: 1) inside the S-5190 budget and outside all protected tree root circles.`
   ].join('\n');
@@ -614,6 +778,8 @@ function aiPrompt(opts={}){
     :`Build my house and any legal addition within Småhusplanen S-5190.`;
   return`${head}\n\n${rules}\n\nWhat I want: ${want}`;
 }
+
+const SIDE_LBL={front:'toward street',back:'toward garden',left:'toward left boundary',right:'toward right boundary'};
 
 function render(into,ctx){
   ensureStyle();
@@ -630,10 +796,10 @@ function render(into,ctx){
   }
   const st=stateFor(cur,scan),isCustom=cur.design?.style==='custom';
   const res=assess({
-    lotSize:cur.size,lotM2:st.lotM2,existingMapByaM2:st.mapBya,existingMapHeightM:scan.existingMapHeightM,
+    lotSize:cur.size,lotPoly:cur.lotPoly,lotM2:st.lotM2,existingMapByaM2:st.mapBya,existingMapHeightM:scan.existingMapHeightM,
     parkingSlots:st.parkingSlots,zone:st.zone||undefined,lockMain:isCustom&&st.lockMain,
     x:scan.x,y:scan.y,street:scan.street,houseNo:scan.houseNo,nearStream:scan.nearStream,
-    trees:scan.trees,elevM:scan.elevM,slopeDiffM:scan.slopeDiffM,design:cur.design
+    trees:scan.trees,elevM:scan.elevM,slopeDiffM:scan.slopeDiffM,slopeSide:scan.slopeSide,design:cur.design
   });
 
   const det=document.createElement('details');det.className='bsma';det.open=st.open;
@@ -646,7 +812,9 @@ function render(into,ctx){
   sum.append(title,badge);det.append(sum);
 
   const mk=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=txt;return e};
-  if(scan.label)det.append(mk('p','dim',`${scan.label} · ${res.elevM} ${tr('m a.s.l.')} · ${tr('slope')} ${res.slopeDiffM} m`));
+  const slopeTxt=`${tr('slope')} ${res.slopeDiffM} m (${tr(SIDE_LBL[res.slopeSide]||'toward street')})`;
+  if(scan.label)det.append(mk('p','dim',`${scan.label} · ${res.elevM} ${tr('m a.s.l.')} · ${slopeTxt}`));
+  else det.append(mk('p','dim',`${res.elevM} ${tr('m a.s.l.')} · ${slopeTxt}`));
 
   // Zone selector buttons
   const zr=mk('div','bopts');
@@ -659,7 +827,7 @@ function render(into,ctx){
   }
   det.append(zr,mk('div','swarn'+(res.heritageLocked?' red':''),tr(res.zoneReason)));
 
-  // Editable real-world inputs (Matrikkel lot m², existing mapped BYA m², surface parking spaces)
+  // Editable real-world inputs (Matrikkel lot m², existing mapped BYA m², interactive polygon lot corners)
   const form=mk('div','sinp');
   const addNum=(lbl,val,min,max,fn)=>{
     const sp=mk('span','',tr(lbl)),inp=mk('input');inp.type='number';inp.min=min;inp.max=max;inp.step='1';inp.value=Math.round(val);
@@ -669,6 +837,27 @@ function render(into,ctx){
   addNum('Plot area (m²)',st.lotM2,80,25000,v=>{st.lotM2=v});
   addNum('Existing buildings on map (m²)',st.mapBya,0,10000,v=>{st.mapBya=v;st.touchedMap=true});
   det.append(form);
+
+  if(ctx.onToggleLotEdit){
+    const lr=mk('div','bopts');lr.style.margin='2px 0 6px';
+    const eb=mk('button','',tr(ctx.lotEdit?'Done editing lot corners':'Adjust lot corners on map'));eb.type='button';
+    eb.setAttribute('aria-pressed',!!ctx.lotEdit);
+    eb.onclick=()=>ctx.onToggleLotEdit();
+    lr.append(eb);
+    if(ctx.lotEdit||Array.isArray(cur.lotPoly)){
+      if(ctx.lotEdit&&ctx.onAddLotCorner){
+        const ab=mk('button','',tr('+ Corner'));ab.type='button';
+        ab.onclick=()=>ctx.onAddLotCorner();
+        lr.append(ab);
+      }
+      if(Array.isArray(cur.lotPoly)&&ctx.onResetLotPoly){
+        const rb=mk('button','',tr('Reset rectangle'));rb.type='button';
+        rb.onclick=()=>ctx.onResetLotPoly();
+        lr.append(rb);
+      }
+    }
+    det.append(lr);
+  }
 
   const pr=mk('div','bopts');pr.style.margin='4px 0 8px';
   for(const n of[0,1,2]){
@@ -711,10 +900,11 @@ function render(into,ctx){
   box.append(kv);
   det.append(box);
 
-  if(res.marineHazard||res.steepSlope){
+  if(res.marineHazard||res.steepSlope||res.sokkelFit){
     const hz=[];
     if(res.marineHazard)hz.push(tr('Below marine limit (~210 m a.s.l.): ~55 % of small-house lots lie in NVE/municipal hazard zones requiring quick-clay/flood check (TEK17 §§ 7-2, 7-3).'));
     if(res.steepSlope)hz.push(tr('Sloping lot: terrain walls/cuts may cover at most 50 % of the plot (§ 5.4).'));
+    else if(res.sokkelFit)hz.push(tr('Sloped terrain (>= 1.8 m): well suited for a walk-out lower floor (sokkeletasje) reducing retaining walls (§ 5.4).'));
     det.append(mk('div','swarn',hz.join(' ')));
   }
 
@@ -733,6 +923,14 @@ function render(into,ctx){
     dkv.append(mk('dt','',tr('Covered garage parking')),mk('dd','',`${dc.garageBays} ${tr(dc.garageBays===1?'car':'cars')}`));
   }
   dkv.append(mk('dt','',tr('3D design green area')),mk('dd','',`${dc.designGreenM2} m² (${dc.designGreenPct} %)`));
+  dkv.append(mk('dt','',tr('Untouched terrain (§ 5.4)')),mk('dd','',`${dc.untouchedM2} m² (${dc.untouchedPct} %)`));
+  dkv.append(mk('dt','',tr('Blue-green factor (BGF / stormwater)')),mk('dd','',`${dc.bgfScore.toFixed(2)} ${dc.okStormwater?'✓':`(< ${dc.bgfTarget.toFixed(2)})`}`));
+  if(dc.drivewayM2>0){
+    dkv.append(mk('dt','',tr('Driveway (runoff-weighted)')),mk('dd','',`${dc.drivewayM2} m² → ${dc.drivewayHardM2} m²`));
+  }
+  if(dc.wallCount>0){
+    dkv.append(mk('dt','',tr('Retaining walls (§ 5.4)')),mk('dd','',`${dc.wallLenM} m · ${tr('max')} ${dc.maxWallH} m`));
+  }
   dkv.append(mk('dt','',tr('3D design eave / ridge')),mk('dd','',`${dc.eaveM} / ${dc.ridgeM} m`));
   dbox.append(dkv);
   if(!dc.okAll)dbox.append(mk('div','swarn red',`${tr('Breaks S-5190')}: ${dc.reasons.join(' · ')}`));
@@ -744,8 +942,13 @@ function render(into,ctx){
     act.append(lkB);
   }
   const fitB=mk('button','bwide',tr('Fit 3D house to Småhusplanen (S-5190)'));fitB.type='button';
-  fitB.onclick=()=>onApply?.(d=>Object.assign(d,fitDesign(d,cur.size,{lotM2:st.lotM2,zone:st.zone||res.zone,parkingSlots:st.parkingSlots,lockMain:d.style==='custom'&&st.lockMain,existingMapHeightM:scan.existingMapHeightM})));
+  fitB.onclick=()=>onApply?.(d=>Object.assign(d,fitDesign(d,cur.size,{lotM2:st.lotM2,zone:st.zone||res.zone,parkingSlots:st.parkingSlots,lockMain:d.style==='custom'&&st.lockMain,existingMapHeightM:scan.existingMapHeightM,steepSlope:res.steepSlope})));
   act.append(fitB);
+  if(typeof SmahusModel!=='undefined'&&SmahusModel.openSheet){
+    const shB=mk('button','bwide',tr('2D Site Plan (1:500) & S-5190 Architect Sheet'));shB.type='button';
+    shB.onclick=()=>SmahusModel.openSheet({O,cur,scan,st,res,axes});
+    act.append(shB);
+  }
   const aiB=mk('button','bwide',tr('Copy AI architect brief (photos + S-5190)'));aiB.type='button';
   aiB.onclick=()=>{
     const extra=getAiBrief?.()||{};
@@ -781,6 +984,6 @@ function lotOverlay(cur,polyFn,X){
   return svg;
 }
 
-return{RULES,detectZone,designMetrics,assess,fitDesign,suggestExtension,aiPrompt,scanLot,render,lotOverlay,clearCache:()=>cache.clear()};
+return{RULES,DRIVE_HARD,rectLotPoly,normLotPoly,polyLotArea,ptInPoly,ptSegDist,boxLotMetrics,insetLotPoly,syncLotPoly,detectZone,designMetrics,assess,fitDesign,suggestExtension,aiPrompt,scanLot,peekScan:h=>h?cache.get(cacheKey(h))||null:null,render,lotOverlay,clearCache:()=>cache.clear()};
 })();
 if(typeof module!=='undefined')module.exports=Smahus;

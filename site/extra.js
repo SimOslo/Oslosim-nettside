@@ -104,6 +104,13 @@ function drawParts(X,L,list,env){
         for(let j=0;j<=5;j++){const f=j/5,r=R*f,zz=g+H+.75*Math.sin(f*2.2)-1.5*f*f,w=.42*Math.sin(Math.min(1,f*1.15+.12)*Math.PI)+.03,q=[B.v(...P(cu+dx*r-dy*w,cv+dy*r+dx*w),zz-.12,r,w,0,1,UP,k),B.v(...P(cu+dx*r,cv+dy*r),zz+.06,r,0,0,1,UP,k),B.v(...P(cu+dx*r+dy*w,cv+dy*r-dx*w),zz-.12,r,-w,0,1,UP,k)];if(p){quad(K,p[0],q[0],q[1],p[1]);quad(K,p[1],q[1],q[2],p[2])}p=q}}},
     // paving laid on the ground itself
     paving({r,m=3}){quad(I[1],...rect(r).map(p=>M.v(...P(...p),0,0,0,0,0,UP,rgbm(0,0,0,m))))},
+    // terrain-hugging driveway (asphalt, stone pavers, gravel or permeable grass-pavers with wheel tracks)
+    drive({at:[cu,cv],w,d,a=0,kind='asphalt',c}){const ca=Math.cos(a),sa=Math.sin(a),W=(su,sv)=>P(cu+su*ca-sv*sa,cv+su*sa+sv*ca);
+      const km=kind==='grass'?'leaf':kind==='gravel'?'granite':kind==='stone'?'stone':'plain',kc=c||(kind==='grass'?'#557d3b':kind==='gravel'?'#9f9789':kind==='stone'?'#b7b0a4':'#3d4046'),k=col(kc,km);
+      const nu=Math.max(2,Math.min(10,Math.ceil(w/2))),nv=Math.max(2,Math.min(16,Math.ceil(d/2))),V=(su,sv,dz,kk)=>{const p=W(su,sv);return B.v(p[0],p[1],HG(p[0],p[1])+dz,su+w/2,sv+d/2,0,1,UP,kk)};
+      for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const u0=-w/2+w*i/nu,u1=-w/2+w*(i+1)/nu,v0=-d/2+d*j/nv,v1=-d/2+d*(j+1)/nv;quad(K,V(u0,v0,.035,k),V(u1,v0,.035,k),V(u1,v1,.035,k),V(u0,v1,.035,k))}
+      if(kind==='grass'&&w>=2.1){const tk=col('#9d988e','stone');for(const s of[-.82,.82])if(Math.abs(s)+.28<=w/2)for(let j=0;j<nv;j++){const v0=-d/2+d*j/nv,v1=-d/2+d*(j+1)/nv;quad(K,V(s-.27,v0,.052,tk),V(s+.27,v0,.052,tk),V(s+.27,v1,.052,tk),V(s-.27,v1,.052,tk))}}
+      else if(kind==='asphalt'){const ek=col('#a9a49b','stone');for(const s of[-w/2+.08,w/2-.08])for(let j=0;j<nv;j++){const v0=-d/2+d*j/nv,v1=-d/2+d*(j+1)/nv;quad(K,V(s-.08,v0,.05,ek),V(s+.08,v0,.05,ek),V(s+.08,v1,.05,ek),V(s-.08,v1,.05,ek))}}},
     // a pitched roof over a rectangle: gable, hip, mansard or mono-pitched shed, with optional ridge direction and gable verge boards
     roof({r:[u0,v0,u1,v1],z,h:H,type='gable',ridge,c,m='tile',wall,over=.45,cover,verge}){const seam=m==='seam',uv=(eu,ev)=>seam?[ev,eu*1.75]:[eu,ev],wk=cover?rgbm(...hex(wall),cover):col(wall);
       if(type==='shed'){const hi=ridge==='front'||ridge==='along'?'front':ridge==='left'?'left':ridge==='right'||ridge==='across'?'right':'back',du=Math.max(.2,u1-u0),dv=Math.max(.2,v1-v0);

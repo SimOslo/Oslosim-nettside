@@ -10,7 +10,7 @@ const ROOF={flat:'Flat',gable:'Gable',hip:'Hipped',mansard:'Mansard',shed:'Mono-
 const TRIM={none:'None',white:'White',gold:'Gold',pink:'Pink neon',cyan:'Blue neon',purple:'Purple neon'},FENCE={none:'None',hedge:'Hedge',wood:'Wooden fence',white:'White wall',gold:'Gold wall'},YARD={keep:'As it is',lawn:'Lawn',stone:'Paving'};
 // cladding on a house of your own design: upper bits of style 0 (boards, panel, rustic) or material numbers in gfx.js (brick 44, stone 30, granite 45). Without `cover`, smooth walls as before
 const COVER={plain:'Smooth',boards:'Standing boards',panel:'Lying boards',brick:'Brick',rustic:'Rusticated plaster',stone:'Dressed stone',granite:'Rough granite'},CODE={boards:64,panel:128,rustic:192,brick:44,stone:30,granite:45};
-const ROOF_MAT={auto:'Default',tile:'Clay tile',slate:'Slate',metal:'Standing-seam metal'},BASE_MAT={stone:'Dressed stone',granite:'Rough granite',brick:'Brick',plain:'Plaster'};
+const ROOF_MAT={auto:'Default',tile:'Clay tile',slate:'Slate',metal:'Standing-seam metal',sedum:'Green sedum roof'},BASE_MAT={stone:'Dressed stone',granite:'Rough granite',brick:'Brick',plain:'Plaster'};
 const WALL=['#f4f1ea','#e2d3ac','#d9a441','#c96f4a','#8a3a2c','#e59bb0','#a9c4a0','#7fa3b8','#5b6b7a','#3a3f45','#8a2bff','#17171b'],TILE=['#7a4c3e','#a2452f','#4c4f52','#6b6f72','#17171b','#56655e','#c9c4b8','#d9306f'];
 const NEON={pink:'#ff1f8f',cyan:'#19d8e6',purple:'#8a2bff'},GOLD='#e8a820',WHITE='#f4f1ea',DARK='#17171b',WATER='#12c4d6',GLASS='#5b7285';
 const box=(r,z,c,o)=>({t:'box',r,z,c,...o}),ball=(at,r,z,c,m)=>({t:'ball',at,r,z,c,m}),round=(at,rings,c,m,o)=>({t:'round',at,rings,c,m,...o}),line=(path,w,z,c,m)=>({t:'stroke',path,w,z,c,m}),frame=(r,z,w,c,m)=>({t:'frame',r,z,w,c,m});
@@ -32,6 +32,7 @@ const ITEM={
   hoop:{n:'Basketball hoop',pad:[1.5,1.8],p:[box([-1.4,-1.7,1.4,1.7],[-1.5,.05],'#34465a',{m:'stone'}),frame([-1.24,-1.54,1.24,1.54],[.05,.07],.05,WHITE),line([{arc:[0,.35,.75,180,360]}],.05,.07,WHITE),round([0,1.42],[[.07,-.5],[.06,2.85]],'#23272e','metal',{hard:1}),box([-.06,1.16,.06,1.44],[2.62,2.74],'#23272e',{m:'metal'}),box([-.64,1.12,.64,1.19],[2.32,3.12],WHITE),frame([-.65,1.11,.65,1.2],[2.31,3.13],.03,'#23272e'),frame([-.24,1.09,.24,1.14],[2.44,2.78],.035,'#e03c28'),line([{arc:[0,.86,.23,0,360]}],.045,2.44,'#ff6a1a'),round([0,.86],[[.21,2.42],[.15,2.14]],'#eef2f6'),ball([-.35,-.35],[.14,.14,.14],.19,'#e8651a')]},
   firepit:{n:'Campfire',pad:[1.7,1.7],p:[round([0,0],[[1.62,-1.5],[1.62,.04],[0,.04]],'#6d6a63','stone'),round([0,0],[[.72,-.4],[.72,.32],[.5,.32],[.5,.12]],'#8a857c','stone',{hard:1}),round([0,0],[[.52,.14],[0,.14]],'#26211d'),line([[-.34,-.18],[.34,.18]],.11,.2,'#5c3a21'),line([[-.22,.32],[.22,-.32]],.11,.23,'#6b4428'),ball([0,0],[.34,.34,.11],.22,'#ff5a1f','neon'),ball([-.07,.04],[.17,.17,.3],.42,'#ff9d2e','neon'),ball([.09,-.05],[.14,.14,.25],.37,'#ffd23c','neon'),box([-.85,-1.48,.85,-1.12],[.04,.44],'#8a5a36',{m:'leaf',hard:1}),box([-1.48,-.75,-1.12,.85],[.04,.44],'#8a5a36',{m:'leaf',hard:1}),box([1.12,-.75,1.48,.85],[.04,.44],'#8a5a36',{m:'leaf',hard:1})],glow:[7,1.3,.62,.16]},
   greenhouse:{n:'Greenhouse',pad:[1.9,2.5],p:[box([-1.8,-2.4,1.8,2.4],[-2,.42],'#c4bdb2',{m:'stone',hard:1}),box([-1.55,-2.1,.45,2.1],[.42,.95],'#3f7a2c',{m:'leaf'}),box([.6,-2.1,1.55,2.1],[.42,1.05],'#4f8c35',{m:'leaf'}),ball([-.55,-1.1],[.55,.55,.55],1.2,'#46842f','leaf'),ball([-.55,.9],[.6,.6,.6],1.25,'#57953a','leaf'),ball([1.05,.2],[.45,.8,.5],1.3,'#3f7a2c','leaf'),box([-1.72,-2.32,1.72,2.32],[.42,1.95],'#7fb2c9',{m:'glass'}),frame([-1.74,-2.34,1.74,2.34],[.42,1.98],.06,WHITE),frame([-1.74,-2.34,1.74,2.34],[1.92,2],.07,WHITE),{t:'roof',r:[-1.74,-2.34,1.74,2.34],z:1.96,h:.95,type:'gable',c:'#8ec0d6',m:'glass',wall:WHITE,over:.1}],glow:[5,.4,.7,.35]},
+  rainbed:{n:'Rain garden',pad:[1.5,1.1],p:[frame([-1.42,-1.02,1.42,1.02],[-.6,.16],.12,'#8d887f','granite'),box([-1.42,-1.02,1.42,1.02],[-1.2,.04],'#6d685e',{m:'granite'}),line([[-1.05,0],[1.05,0]],1.3,.06,'#3a7284','pool'),ball([-.75,-.25],[.45,.38,.36],.24,'#467c30','leaf'),ball([.15,.22],[.52,.42,.42],.28,'#548e3a','leaf'),ball([.82,-.18],[.4,.35,.32],.22,'#3c6e29','leaf'),ball([-.25,-.32],[.22,.2,.14],.12,'#9c968c','granite'),ball([.48,.28],[.2,.18,.13],.11,'#a8a298','granite')]},
   gazebo:{n:'Pavilion',pad:[2.2,2.2],p:[round([0,0],[[2.15,-2],[2.15,.22],[0,.22]],'#ece7de','stone',{hard:1}),...[0,1,2,3,4,5].map(i=>round([Math.cos(i*Math.PI/3)*1.78,Math.sin(i*Math.PI/3)*1.78],[[.13,.22],[.11,2.45]],WHITE)),round([0,0],[[.75,.82],[.75,.9],[.12,.9],[.12,.22]],WHITE),ball([0,0],[.18,.18,.22],2.35,'#ffd27a','neon'),round([0,0],[[2.25,2.42],[2.25,2.52],[.45,3.45],[0,3.85]],'#3d4849','slate'),ball([0,0],[.12,.12,.16],3.92,GOLD,'gold')],glow:[7,1.1,.8,.35]},
   charger:{n:'EV charger',pad:[.7,.7],p:[box([-.55,-.55,.55,.55],[-1.5,.08],'#6e7075',{m:'stone',hard:1}),box([-.22,-.16,.22,.16],[.08,1.38],'#1e2229',{m:'metal',hard:1}),box([-.15,-.18,.15,-.15],[1.02,1.24],NEON.cyan,{m:'neon'}),round([.24,0],[[.12,.62],[.12,.82],[0,.82]],'#111317'),box([-.5,.36,.5,.5],[.08,.18],WHITE,{m:'stone'})],glow:[4,.1,.85,.95]},
   pool:{n:'Pool',pad:[4,2.5],p:pool(4,2.5),glow:[12,.1,1.5,1.7]},
@@ -65,11 +66,13 @@ const PART={
   dormer:{side:1,on:1,at:1,z:1,w:[.8,10],h:[.8,4],out:[.4,3.5],roof:['gable','flat','shed'],c:1,roofColour:1},
   skylight:{side:1,on:1,at:1,z:1,w:[.4,4],h:[.5,3],c:1},
   chimney:{u:1,v:1,w:[.4,2.4],d:[.4,2.4],z:1,h:[.5,14],c:1},
+  driveway:{u:1,v:1,w:[1.8,22],d:[1.8,38],kind:['asphalt','stone','gravel','grass'],c:1},
+  wall:{u:1,v:1,w:[.4,36],d:[.18,2.5],z:1,h:[.25,3.5],c:1},
   block:{u:1,v:1,w:[.2,48],d:[.2,48],z:1,h:[.05,24],c:1,roof:['flat','gable','hip','mansard','shed'],rh:[0,10],roofColour:1},
   turret:{u:1,v:1,w:[1.2,10],z:1,h:[1,26],c:1,roof:['flat','hip','mansard','spire','dome'],rh:[0,12],roofColour:1}};
-const OPT={block:{a:[-3.2,3.2],ridge:Object.keys(RIDGE)}};
+const OPT={block:{a:[-3.2,3.2],ridge:Object.keys(RIDGE)},driveway:{a:[-3.2,3.2]},wall:{a:[-3.2,3.2]}};
 const SIDES=['front','back','left','right'],HEX=/^#[0-9a-f]{6}$/i;
-const roofCode=(rm,roof)=>rm==='metal'?'seam':rm==='slate'?'slate':rm==='tile'?'tile':roof==='mansard'?'slate':'tile';
+const roofCode=(rm,roof)=>rm==='sedum'?'leaf':rm==='metal'?'seam':rm==='slate'?'slate':rm==='tile'?'tile':roof==='mansard'?'slate':'tile';
 const polyArea=g=>{let a=0;for(let i=0,n=g.length;i<n;i++){const p=g[i],q=g[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2};
 const polyBounds=g=>{let u0=1e9,v0=1e9,u1=-1e9,v1=-1e9;for(const[u,v]of g){u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v)}return[u0,v0,u1,v1]};
 const polyWalls=g=>g.map((a,i)=>{const b=g[(i+1)%g.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,T=[dx/len,dy/len];return{A:a,B:b,T,N:[T[1],-T[0]],len,ang:true}});
@@ -98,6 +101,8 @@ function partProblem(p,d,[W,D],B){const T=p&&has(PART,p.t)?PART[p.t]:null;if(!T)
   for(const k in T){const v=p[k],t=T[k];if(k==='side'){if(!validSide(v,b||B[0]))return'needs side: '+SIDES.join(', ')}else if(k==='c'||k==='roofColour'){if(typeof v!=='string'||!HEX.test(v))return'needs '+k+', a colour like #f4f1ea'}else if(Array.isArray(t)&&typeof t[0]==='string'){if(!t.includes(v))return'needs '+k+': '+t.join(', ')}else if(!num(v))return'needs a number for '+k;else if(k==='columns'&&!Number.isInteger(v))return'columns must be a whole number';else if(Array.isArray(t)&&(v<t[0]||v>t[1]))return k+' must be '+t[0]+' to '+t[1]}
   const O=OPT[p.t];if(O)for(const k in O){const v=p[k];if(v===undefined)continue;const t=O[k];if(typeof t[0]==='string'){if(!t.includes(v))return'needs '+k+': '+t.join(', ')}else if(!num(v)||v<t[0]||v>t[1])return k+' must be '+t[0]+' to '+t[1]}
   if(p.t==='block'){if(p.z<-3||p.z+p.h+p.rh>34)return'is too high or too low';const ca=Math.abs(Math.cos(p.a||0)),sa=Math.abs(Math.sin(p.a||0)),hu=(p.w*ca+p.d*sa)/2,hv=(p.w*sa+p.d*ca)/2;if(p.u-hu<-W/2-.01||p.u+hu>W/2+.01||p.v-hv<-.01||p.v+hv>D+.01)return'reaches outside the lot';return''}
+  if(p.t==='driveway'){const ca=Math.abs(Math.cos(p.a||0)),sa=Math.abs(Math.sin(p.a||0)),hu=(p.w*ca+p.d*sa)/2,hv=(p.w*sa+p.d*ca)/2;if(p.u-hu<-W/2-.01||p.u+hu>W/2+.01||p.v-hv<-.01||p.v+hv>D+.01)return'reaches outside the lot';return''}
+  if(p.t==='wall'){if(p.z<-4.5||p.z+p.h>12)return'is too high or too low';const ca=Math.abs(Math.cos(p.a||0)),sa=Math.abs(Math.sin(p.a||0)),hu=(p.w*ca+p.d*sa)/2,hv=(p.w*sa+p.d*ca)/2;if(p.u-hu<-W/2-.01||p.u+hu>W/2+.01||p.v-hv<-.01||p.v+hv>D+.01)return'reaches outside the lot';return''}
   if(p.t==='chimney'){if(p.z<0||p.z+p.h>38)return'is too high or too low';if(p.u-p.w/2<-W/2-.01||p.u+p.w/2>W/2+.01||p.v-p.d/2<-.01||p.v+p.d/2>D+.01)return'reaches outside the lot';return''}
   if(p.t==='turret'){if(p.z<-3||p.z+p.h+p.rh>38)return'is too high or too low';const r=p.w/2;if(p.u-r<-W/2-.01||p.u+r>W/2+.01||p.v-r<-.01||p.v+r>D+.01)return'reaches outside the lot';return''}
   if(!b||!Number.isInteger(p.on))return'on must be 0 for the house, or the number of a block';if(!validSide(p.side,b))return'needs side: '+SIDES.join(', ');
@@ -105,15 +110,20 @@ function partProblem(p,d,[W,D],B){const T=p&&has(PART,p.t)?PART[p.t]:null;if(!T)
   if(p.at<-o||p.at+p.w>len+o)return`does not fit on that side, which is ${r1(len)} m long`;
   if(p.t==='dormer'||p.t==='skylight'){const top=b.z+b.h+Math.max(.8,b.rh||0);if(p.z<b.z+.4||p.z+p.h>top+.6)return`is outside the roof, which goes up to ${r1(top)} m`;return''}
   if(p.t==='steps'){if(p.z<b.z-.2||p.z>b.z+b.h||p.z-p.h<-MAX.base-1.5)return'is outside the wall';return''}
-  const deep=cellar(p,b);if(p.z<(deep?-MAX.base:b.z-.6)||p.z+(p.h||0)>b.z+b.h+Math.max(.6,b.g||0))return`is outside the wall, which goes from ${r1(b.z)} to ${r1(b.z+b.h)} m`;return''}
-const cellar=(p,b)=>p.t==='window'&&b.z<.3&&p.z+p.h<=0;
+  const deep=cellar(p,b);if(p.z<(deep?-MAX.base-.1:b.z-.6)||p.z+(p.h||0)>b.z+b.h+Math.max(.6,b.g||0))return`is outside the wall, which goes from ${r1(b.z)} to ${r1(b.z+b.h)} m`;return''}
+const cellar=(p,b)=>(p.t==='window'||p.t==='door'||p.t==='garageDoor')&&b.z<.3&&p.z<.05;
 // the rectangle of something `w` long that stands out from a side
 function onSide(r,side,at,w,out,inn=.02){const[a,b,c,e]=r;return side==='front'?[a+at,b-out,a+at+w,b+inn]:side==='back'?[c-at-w,e-inn,c-at,e+out]:side==='left'?[a-out,e-at-w,a+inn,e-at]:[c-inn,b+at,c+out,b+at+w]}
 function own(d){const P=[],B=bodies(d),bm=has(BASE_MAT,d.baseMat)?d.baseMat:'stone',rm0=d.roofMat;for(const p of d.parts){
+  if(p.t==='driveway'){P.push({t:'drive',at:[p.u,p.v],w:p.w,d:p.d,a:p.a||0,kind:p.kind,c:p.c});continue}
+  if(p.t==='wall'){const rot=p.a&&Math.abs(p.a)>1e-4,r=rot?[-p.w/2,-p.d/2,p.w/2,p.d/2]:[p.u-p.w/2,p.v-p.d/2,p.u+p.w/2,p.v+p.d/2],zt=p.z+p.h,
+    W_=[box(r,[Math.min(-3.6,p.z-1.5),zt-.08],p.c,{m:'granite',hard:1}),box([r[0]-.04,r[1]-.04,r[2]+.04,r[3]+.04],[zt-.08,zt],'#cfc9be',{m:'stone'})];
+    if(rot)P.push({t:'turn',at:[p.u,p.v],a:p.a,parts:W_});else P.push(...W_);continue}
   if(p.t==='block'){const rot=p.a&&Math.abs(p.a)>1e-4,r=rot?[-p.w/2,-p.d/2,p.w/2,p.d/2]:[p.u-p.w/2,p.v-p.d/2,p.u+p.w/2,p.v+p.d/2],Q=rot?[]:P;
     if(p.w>1.5&&p.d>1.5&&p.h>1.5)Q.push({t:'storey',r,z:[p.z,p.z+p.h],wall:p.c,style:CODE[d.cover]||0,seed:.3,roof:p.roofColour});else Q.push(box(r,[p.z,p.z+p.h],p.c));
     if(p.z<.3&&p.w>1&&p.d>1)Q.push(box(r,[-3,p.z+.02],'#b9b3a8',{m:bm}));
-    if(p.roof!=='flat'&&p.rh>.05&&p.w>.5&&p.d>.5)Q.push({t:'roof',r,z:p.z+p.h,h:p.rh,type:p.roof,ridge:p.ridge,c:p.roofColour,m:roofCode(rm0,p.roof),wall:p.c,cover:CODE[d.cover],over:Math.min(.35,p.w*.12,p.d*.12)});
+    if(p.roof==='flat'&&rm0==='sedum'&&p.w>1&&p.d>1)Q.push(frame([r[0]+.12,r[1]+.12,r[2]-.12,r[3]-.12],[p.z+p.h-.05,p.z+p.h+.18],.12,p.c),box([r[0]+.14,r[1]+.14,r[2]-.14,r[3]-.14],[p.z+p.h-.01,p.z+p.h+.11],'#4e7a36',{m:'leaf'}));
+    if(p.roof!=='flat'&&p.rh>.05&&p.w>.5&&p.d>.5)Q.push({t:'roof',r,z:p.z+p.h,h:p.rh,type:p.roof,ridge:p.ridge,c:rm0==='sedum'?'#4e7a36':p.roofColour,m:roofCode(rm0,p.roof),wall:p.c,cover:CODE[d.cover],over:Math.min(.35,p.w*.12,p.d*.12)});
     if(rot)P.push({t:'turn',at:[p.u,p.v],a:p.a,parts:Q});continue}
   if(p.t==='chimney'){const r=[p.u-p.w/2,p.v-p.d/2,p.u+p.w/2,p.v+p.d/2],z0=Math.max(0,p.z-1.8),zt=p.z+p.h;
     P.push(box(r,[z0,zt-.14],p.c,{m:'brick'}),box([r[0]-.05,r[1]-.05,r[2]+.05,r[3]+.05],[zt-.22,zt-.14],p.c,{m:'brick'}),box([r[0]-.07,r[1]-.07,r[2]+.07,r[3]+.07],[zt-.14,zt],'#cfc9be',{m:'stone'}));
@@ -291,7 +301,7 @@ function fit(d,[W,D]){const c=(v,a,b)=>Math.min(Math.max(v,a),Math.max(a,b)),o={
   if(!has(RIDGE,o.ridge)||o.ridge==='auto')delete o.ridge;
   if(o.style==='custom'){o.h=c(num(o.h)?o.h:floorsHigh({...o,style:'plaster'}),2,MAX.h);o.rh=c(num(o.rh)?o.rh:3,0,MAX.rh);if(!has(CODE,o.cover))delete o.cover;if(!has(ROOF_MAT,o.roofMat)||o.roofMat==='auto')delete o.roofMat;if(!has(BASE_MAT,o.baseMat)||o.baseMat==='stone')delete o.baseMat;if(num(o.base)&&o.base>0)o.base=c(o.base,0,MAX.base);else delete o.base;
     if(o.poly!==undefined){const g=orientPoly(o.poly);if(g&&!polyProblem(g,[W,D])){o.poly=g;const[a,b,e,f]=polyBounds(g);o.w=r2(Math.max(MAX.min,e-a));o.d=r2(Math.max(MAX.min,f-b));o.u=r2((a+e)/2);o.v=r2((b+f)/2)}else delete o.poly}
-    let L=(Array.isArray(o.parts)?o.parts:[]).filter(p=>p&&typeof p==='object').slice(0,MAX.parts).map(p=>{if(p.t==='porch'&&num(p.columns))p={...p,columns:c(Math.round(p.columns),2,8)};if(p.t==='block'){p={...p};if(!num(p.a)||Math.abs(p.a)<1e-4)delete p.a;else p.a=r2(c(p.a,-3.2,3.2));if(!has(RIDGE,p.ridge)||p.ridge==='auto')delete p.ridge}return p});
+    let L=(Array.isArray(o.parts)?o.parts:[]).filter(p=>p&&typeof p==='object').slice(0,MAX.parts).map(p=>{if(p.t==='porch'&&num(p.columns))p={...p,columns:c(Math.round(p.columns),2,8)};if(p.t==='block'||p.t==='driveway'||p.t==='wall'){p={...p};if(!num(p.a)||Math.abs(p.a)<1e-4)delete p.a;else p.a=r2(c(p.a,-3.2,3.2));if(p.t==='block'&&(!has(RIDGE,p.ridge)||p.ridge==='auto'))delete p.ridge}return p});
     const ok=bodies({...o,parts:L});L=ok?L.filter(p=>!partProblem(p,o,[W,D],ok)):[];const B=bodies({...o,parts:L});o.parts=L.filter(p=>!partProblem(p,o,[W,D],B))}else{delete o.parts;delete o.h;delete o.rh;delete o.cover;delete o.roofMat;delete o.baseMat;delete o.base;delete o.poly}
   o.items=(Array.isArray(d.items)?d.items:[]).filter(q=>q&&has(ITEM,q.k)&&num(q.u)&&num(q.v)&&num(q.a)&&!itemProblem(q,o,[W,D])).slice(0,MAX.items);return o}
 // the villa: white boxes that slide over each other, gold pillars, and room for a party on the lower roof. The drawn one at John Colletts allé 3 is the model
@@ -301,21 +311,23 @@ function villa(d,r,H,tc,tm,on){
   if(n>1)for(let i=0;i<5;i++)P.push(col(c-.7-(.8*w-1.4)*i/4,b+.7,3.85));
   const l=F[Math.min(1,n-1)],z=Math.min(2,n)*4;if(n>2){const x0=F[2][2]+.7,x1=l[2]-.7,y0=l[1]+1,y1=l[3]-1;P.push(box([x0,y0,x1,y1],[z,z+.12],DARK),line([[(x0+x1)/2,y0+.3],[(x0+x1)/2,y1-.3]],x1-x0-.6,z+.19,'#ffffff','disco'))}
   return{P,t:F[n-1],z:n*4}}
-function parts(d,[W,D]){
-  const st=STYLE[d.style],H=floorsHigh(d),r=footprint(d),[u0,v0,u1,v1]=r,P=[],G=[],flat=d.roof==='flat'||d.style==='villa',neon=NEON[d.trim],tc=neon||(d.trim==='gold'?GOLD:WHITE),tm=neon?'neon':d.trim==='gold'?'gold':undefined,mid=d.u,poly=d.style==='custom'&&Array.isArray(d.poly)&&d.poly.length>=3?d.poly:null,bm=d.style==='custom'&&has(BASE_MAT,d.baseMat)?d.baseMat:'stone';
+function parts(d,[W,D],lotPoly){
+  const st=STYLE[d.style],H=floorsHigh(d),r=footprint(d),[u0,v0,u1,v1]=r,P=[],G=[],flat=d.roof==='flat'||d.style==='villa',neon=NEON[d.trim],tc=neon||(d.trim==='gold'?GOLD:WHITE),tm=neon?'neon':d.trim==='gold'?'gold':undefined,mid=d.u,poly=d.style==='custom'&&Array.isArray(d.poly)&&d.poly.length>=3?d.poly:null,bm=d.style==='custom'&&has(BASE_MAT,d.baseMat)?d.baseMat:'stone',sed=d.style==='custom'&&d.roofMat==='sedum';
   if(d.yard!=='keep')P.push({t:'paving',r:[-W/2,0,W/2,D],m:d.yard==='lawn'?1:3});
-  if(d.fence!=='none'){const e=.2,g=Math.min(3,W/5),c={hedge:['#466230','leaf',null],wood:['#8a6240','leaf',null],white:[WHITE,undefined,null],gold:[WHITE,undefined,GOLD]}[d.fence];P.push({t:'fence',path:[[mid-g>-W/2+1?mid-g:-W/2+1,e],[-W/2+e,e],[-W/2+e,D-e],[W/2-e,D-e],[W/2-e,e],[mid+g<W/2-1?mid+g:W/2-1,e]],c:c[0],m:c[1],cap:c[2],h:d.fence==='wood'?1.25:1.5,w:d.fence==='hedge'?.7:d.fence==='wood'?.16:.3})}
+  if(d.fence!=='none'){const e=.2,g=Math.min(3,W/5),c={hedge:['#466230','leaf',null],wood:['#8a6240','leaf',null],white:[WHITE,undefined,null],gold:[WHITE,undefined,GOLD]}[d.fence];
+    const fp=Array.isArray(lotPoly)&&lotPoly.length>=3?[...lotPoly.slice(1),lotPoly[0],lotPoly[1]].slice(0,-1):[[mid-g>-W/2+1?mid-g:-W/2+1,e],[-W/2+e,e],[-W/2+e,D-e],[W/2-e,D-e],[W/2-e,e],[mid+g<W/2-1?mid+g:W/2-1,e]];
+    P.push({t:'fence',path:fp,c:c[0],m:c[1],cap:c[2],h:d.fence==='wood'?1.25:1.5,w:d.fence==='hedge'?.7:d.fence==='wood'?.16:.3})}
   // the house: a plinth down into the ground, the storeys, a door towards the street
   const vi=d.style==='villa'?villa(d,r,H,tc,tm):null,cov=d.style==='custom'&&CODE[d.cover];
-  if(poly){P.push({t:'block',rings:[poly],z:[-3,0],c:'#b9b3a8',m:bm},{t:'polyStorey',ring:poly,z:[0,H],wall:d.wall,style:cov||0,seed:st.seed,roof:'#d9d2c6'})}
-  else{P.push(box([u0-.15,v0-.15,u1+.15,v1+.15],[-3,0],'#b9b3a8',{m:bm,hard:vi?1:undefined}));if(vi)P.push(...vi.P);else P.push({t:'storey',r,z:[0,H],wall:d.wall,style:cov||st.s,seed:st.seed,bay:st.bay,roof:'#d9d2c6'})}
+  if(poly){P.push({t:'block',rings:[poly],z:[-3,0],c:'#b9b3a8',m:bm},{t:'polyStorey',ring:poly,z:[0,H],wall:d.wall,style:cov||0,seed:st.seed,roof:sed?'#4e7a36':'#d9d2c6'})}
+  else{P.push(box([u0-.15,v0-.15,u1+.15,v1+.15],[-3,0],'#b9b3a8',{m:bm,hard:vi?1:undefined}));if(vi)P.push(...vi.P);else P.push({t:'storey',r,z:[0,H],wall:d.wall,style:cov||st.s,seed:st.seed,bay:st.bay,roof:sed?'#4e7a36':'#d9d2c6'})}
   const dv=vi?v0+.18*d.d:v0;if(d.style==='custom')P.push(...own(d));else{P.push(box([mid-1.1,dv-.12,mid+1.1,dv],[0,2.7],tm==='gold'?GOLD:WHITE,{m:tm==='gold'?'gold':undefined}),box([mid-.8,dv-.18,mid+.8,dv],[0,2.4],'#3a2a22'));for(let i=0;i<3;i++)P.push(box([mid-1.6,v0-.15-.4*(i+1),mid+1.6,v0-.15-.4*i],[-3,-.16*(i+1)],'#cfc8bd',{m:'stone'}))}
   if(d.style==='castle')for(const[u,v]of[[u0,v0],[u1,v0],[u1,v1],[u0,v1]])P.push(round([u,v],[[1.6,-3],[1.6,H+2.2],[1.9,H+2.3],[1.9,H+2.8]],d.wall,'stone'),round([u,v],[[2.05,H+2.8],[0,H+6.2]],d.roofColour,'slate'));
   if(d.trim!=='none'&&!poly){if(!vi)P.push(frame(r,[H-.35,H-.12],.12,tc,tm));if(neon)P.push(frame([u0-.15,v0-.15,u1+.15,v1+.15],[-.22,-.08],.07,tc,tm));if(neon){const c=[1,3,5].map(i=>+(1.6*(parseInt(neon.slice(i,i+2),16)/255)**2).toFixed(2)+.08);G.push([d.u,v0-1,Math.max(8,d.w*.7),...c],[d.u,v1+1,Math.max(8,d.w*.7),...c])}}
-  if(!flat&&!vi){const rh=d.style==='custom'?d.rh:defaultRh(d),rm=roofCode(d.style==='custom'?d.roofMat:undefined,d.roof),verge=d.style==='wood'?WHITE:undefined;
-    if(poly){if(rh>.05)P.push({t:'polyRoof',ring:poly,z:H,h:rh,type:d.roof,ridge:d.ridge,c:d.roofColour,m:rm,wall:d.wall,cover:cov||undefined})}
-    else P.push({t:'roof',r,z:H,h:rh,type:d.roof,ridge:d.ridge,c:d.roofColour,m:rm,wall:d.wall,cover:cov||undefined,verge})}
-  else{if(!vi&&!poly)P.push(frame([u0+.3,v0+.3,u1-.3,v1-.3],[H-.1,H+.6],.3,d.wall));
+  if(!flat&&!vi){const rh=d.style==='custom'?d.rh:defaultRh(d),rm=roofCode(d.style==='custom'?d.roofMat:undefined,d.roof),rc=sed?'#4e7a36':d.roofColour,verge=d.style==='wood'?WHITE:undefined;
+    if(poly){if(rh>.05)P.push({t:'polyRoof',ring:poly,z:H,h:rh,type:d.roof,ridge:d.ridge,c:rc,m:rm,wall:d.wall,cover:cov||undefined})}
+    else P.push({t:'roof',r,z:H,h:rh,type:d.roof,ridge:d.ridge,c:rc,m:rm,wall:d.wall,cover:cov||undefined,verge})}
+  else{if(!vi&&!poly){P.push(frame([u0+.3,v0+.3,u1-.3,v1-.3],[H-.1,H+.6],.3,d.wall));if(sed)P.push(box([u0+.32,v0+.32,u1-.32,v1-.32],[H-.02,H+.16],'#4e7a36',{m:'leaf'}))}
     // the roof that things stand on: the whole house, or the top box of a villa
     if(vi){const t=vi.t;d={...d,w:t[2]-t[0],d:t[3]-t[1],u:(t[0]+t[2])/2,v:(t[1]+t[3])/2,top:d.floors>2&&d.top==='disco'?'none':d.top}}
     const R=Math.min(d.w,d.d)/2-.9,on=(L,z=vi?vi.z:H)=>P.push(...L.map(q=>lift(q,d.u,d.v,z)));
@@ -328,9 +340,9 @@ function parts(d,[W,D]){
 // the same part, moved
 function lift(p,u,v,z){const q={...p},mv=([a,b])=>[a+u,b+v];if(q.r&&q.t!=='ball')q.r=[q.r[0]+u,q.r[1]+v,q.r[2]+u,q.r[3]+v];if(q.at)q.at=mv(q.at);if(Array.isArray(q.z))q.z=q.z.map(a=>a+z);else if(q.z!==undefined)q.z+=z;if(q.rings)q.rings=q.rings.map(([r,h])=>[r,h+z]);if(q.path)q.path=q.path.map(a=>a.arc?{arc:[a.arc[0]+u,a.arc[1]+v,...a.arc.slice(2)]}:mv(a));return q}
 // the form extra.js and the workers read
-function build(h){const[W,D]=h.size,poly=h.design.style==='custom'&&Array.isArray(h.design.poly)&&h.design.poly.length>=3?h.design.poly:null,[a,b,c,d]=footprint(h.design);return{id:h.id,foot:poly?poly.slice(0,24):[a,(a+c)/2,c].flatMap(u=>[b,(b+d)/2,d].map(v=>[u,v])),...(h.design.base?{base:h.design.base}:{}),origin:h.origin,u:h.u,level:h.level,hide:h.hide,lot:[[-W/2,0],[W/2,0],[W/2,D],[-W/2,D]],...parts(h.design,h.size)}}
+function build(h){const[W,D]=h.size,poly=h.design.style==='custom'&&Array.isArray(h.design.poly)&&h.design.poly.length>=3?h.design.poly:null,lp=Array.isArray(h.lotPoly)&&h.lotPoly.length>=3?h.lotPoly:null,[a,b,c,d]=footprint(h.design);return{id:h.id,foot:poly?poly.slice(0,24):[a,(a+c)/2,c].flatMap(u=>[b,(b+d)/2,d].map(v=>[u,v])),...(h.design.base?{base:h.design.base}:{}),origin:h.origin,u:h.u,level:h.level,hide:h.hide,lot:lp||[[-W/2,0],[W/2,0],[W/2,D],[-W/2,D]],...parts(h.design,h.size,lp)}}
 // a saved house, from this browser or anywhere else: is every part of it sound?
-function valid(h){const p=a=>Array.isArray(a)&&a.length===2&&a.every(num);if(!h||h.v!==1||typeof h.id!=='string'||!p(h.origin)||!p(h.u)||Math.hypot(...h.u)<.01||!num(h.level)||!p(h.size)||!h.size.every(v=>v>=MAX.min&&v<=80)||!Array.isArray(h.hide)||!h.hide.length||h.hide.length>4||!h.hide.every(p)||h.map!==undefined&&!(h.map&&num(h.map.h)&&h.map.h>0&&h.map.h<200&&Array.isArray(h.map.outline)&&h.map.outline.length<61&&h.map.outline.every(p))||h.near!==undefined&&!(Array.isArray(h.near)&&h.near.length<5&&h.near.every(p)))return['The house file is damaged'];return problems(h.design,h.size)}
+function valid(h){const p=a=>Array.isArray(a)&&a.length===2&&a.every(num);if(!h||h.v!==1||typeof h.id!=='string'||!p(h.origin)||!p(h.u)||Math.hypot(...h.u)<.01||!num(h.level)||!p(h.size)||!h.size.every(v=>v>=MAX.min&&v<=80)||!Array.isArray(h.hide)||!h.hide.length||h.hide.length>4||!h.hide.every(p)||h.map!==undefined&&!(h.map&&num(h.map.h)&&h.map.h>0&&h.map.h<200&&Array.isArray(h.map.outline)&&h.map.outline.length<61&&h.map.outline.every(p))||h.near!==undefined&&!(Array.isArray(h.near)&&h.near.length<5&&h.near.every(p))||h.lotPoly!==undefined&&!(Array.isArray(h.lotPoly)&&h.lotPoly.length>=3&&h.lotPoly.length<=24&&h.lotPoly.every(p)))return['The house file is damaged'];return problems(h.design,h.size)}
 return{bodies,wallFrame,orientPoly,seedCustom,PART,OPT,COVER,ROOF_MAT,BASE_MAT,RIDGE,STYLE,ROOF,TOP,TRIM,FENCE,YARD,WALL,TILE,ITEM,MAX,CHOICE,problems,itemProblem,fit,build,valid,footprint,reach,height:floorsHigh};
 })();
 if(typeof module!=='undefined')module.exports=House;
