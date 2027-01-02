@@ -240,18 +240,19 @@ function makePov(mode,keepYaw,keepTilt){
     [px,py]=X.out(W/2+3.8,(b0+b1)/2);
     pz=O.world.hg(px,py)+1.65;yaw=angL;
   }
-  return{mode,px,py,pz,yaw:keepYaw!==undefined?keepYaw:yaw,tilt:keepTilt!==undefined?keepTilt:1.43};
+  return{mode,px,py,pz,yaw:keepYaw!==undefined?keepYaw:yaw,tilt:keepTilt!==undefined?keepTilt:1.38};
 }
 function povCam(){
   if(!pov)return null;
-  const h=20,st=Math.sin(pov.tilt),ct=Math.cos(pov.tilt);
-  return{x:pov.px+Math.cos(pov.yaw)*st*h,y:pov.py+Math.sin(pov.yaw)*st*h,zc:pov.pz-ct*h,h,tilt:pov.tilt,yaw:pov.yaw,low:140,solid:true};
+  const h=12,st=Math.sin(pov.tilt),ct=Math.cos(pov.tilt);
+  return{x:pov.px+Math.cos(pov.yaw)*st*h,y:pov.py+Math.sin(pov.yaw)*st*h,zc:pov.pz-ct*h,h,reach:220,tilt:pov.tilt,yaw:pov.yaw,low:180,solid:true};
 }
 function setPov(mode){
   if(!cur)return;
   if(!mode||pov?.mode===mode){exitPov();panel();return}
   lotEdit=false;tool=null;ghost=null;
   pov=makePov(mode);
+  if(O?.st)O.st.air=povCam();
   self.Sound?.tap?.();
   O.say?.('Drag the 3D view or use arrow keys to look around (Esc to exit)',2800);
   draw();panel();
@@ -580,8 +581,8 @@ const ph=()=>typeof Photo!=='undefined'?Photo:null;
 function open(){if(ph()?.on)ph().close();hideGuest();if(on||!O.st.ready||O.pl.ride||O.st.air)return;setReal(false);on=true;cur=null;other=null;tool=null;ghost=null;drag=null;lotEdit=false;pov=null;sel=-1;pSel=-1;O.st.hold=true;O.pl.vx=O.pl.vy=0;O.st.zoom=.9;$('toast').style.opacity=0;document.body.classList.add('building');$('build').classList.toggle('kid',kid);$('build').style.display='block';O.st.free=aside(O.pl.x,O.pl.y);$('lot').style.display='block';panel()}
 function close(){if(!on)return;if(typeof Trace!=='undefined')Trace?.close?.();exitPov(true);clearLiveSun();lotEdit=false;on=false;drag=null;ghost=null;const h=cur;cur=null;document.body.classList.remove('building');$('build').classList.remove('kid');$('build').style.display=$('lot').style.display='none';O.st.hold=false;O.st.free=null;O.st.zoom=1;door();if(h){O.pl.place(...axes(h).out(0,-3));O.city.clear();O.save()}}
 // ---------- outlines on top of the picture
-const poly=(pts,c)=>{const q=pts.map(([x,y])=>O.Gfx.project(x,y,O.world.hg(x,y)+.3));if(q.some(p=>!p))return'';return`<polygon class="${c}" points="${q.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`};
-const line3=(a,b,z)=>{const p=O.Gfx.project(a[0],a[1],z),q=O.Gfx.project(b[0],b[1],z);return p&&q?`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`:''};
+const poly=(pts,c)=>{const q=pts.map(([x,y])=>O.Gfx.project(x,y,O.world.hg(x,y)+.3));if(q.some(p=>!p||!Number.isFinite(p[0])||!Number.isFinite(p[1])))return'';return`<polygon class="${c}" points="${q.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`};
+const line3=(a,b,z)=>{const p=O.Gfx.project(a[0],a[1],z),q=O.Gfx.project(b[0],b[1],z);return p&&q&&Number.isFinite(p[0])&&Number.isFinite(q[0])?`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}"/>`:''};
 const itemBox=(X,q,cls)=>{const[a,b]=House.ITEM[q.k].pad,c=Math.cos(q.a),e=Math.sin(q.a);return poly([[-a,-b],[a,-b],[a,b],[-a,b]].map(([i,j])=>X.out(q.u+i*c-j*e,q.v+i*e+j*c)),cls)};
 function draw(){if(ph()?.on)return ph().draw();if(!on)return;if(pov){$('lot').innerHTML='';return}let s='';if(cur){const X=axes(cur),[W,D]=cur.size;
     const lp=Array.isArray(cur.lotPoly)&&cur.lotPoly.length>=3?cur.lotPoly:[[-W/2,0],[W/2,0],[W/2,D],[-W/2,D]];

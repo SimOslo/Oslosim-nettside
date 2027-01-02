@@ -169,19 +169,22 @@ function designSolids(design,H){
   if(design.style==='custom'){
     const bs=H.bodies(design),out=[];
     for(const b of bs){
+      const bu=Number.isFinite(b.u)?b.u:((b.r?.[0]||0)+(b.r?.[2]||0))/2;
+      const bv=Number.isFinite(b.v)?b.v:((b.r?.[1]||0)+(b.r?.[3]||0))/2;
       const eave=Math.max(.5,(b.z||0)+(b.h||3)),rh=b.roof==='flat'?0:(b.rh||0),ridge=eave+rh;
-      const basePts=b.poly?b.poly.map(p=>[p[0],p[1]]):[[b.u-b.w/2,b.v-b.d/2],[b.u+b.w/2,b.v-b.d/2],[b.u+b.w/2,b.v+b.d/2],[b.u-b.w/2,b.v+b.d/2]];
+      const ca=Math.cos(b.a||0),sa=Math.sin(b.a||0),rot=(du,dv)=>[r2(bu+du*ca-dv*sa),r2(bv+du*sa+dv*ca)];
+      const basePts=b.poly?b.poly.map(p=>[p[0],p[1]]):[rot(-b.w/2,-b.d/2),rot(b.w/2,-b.d/2),rot(b.w/2,b.d/2),rot(-b.w/2,b.d/2)];
       let ridgePts=[];
       if(rh>.15&&!b.poly){
         if(b.roof==='shed'){
           const dir=b.ridge||'back';
-          ridgePts=dir==='front'?[[b.u-b.w/2,b.v-b.d/2],[b.u+b.w/2,b.v-b.d/2]]:dir==='left'?[[b.u-b.w/2,b.v-b.d/2],[b.u-b.w/2,b.v+b.d/2]]:dir==='right'?[[b.u+b.w/2,b.v-b.d/2],[b.u+b.w/2,b.v+b.d/2]]:[[b.u-b.w/2,b.v+b.d/2],[b.u+b.w/2,b.v+b.d/2]];
+          ridgePts=dir==='front'?[rot(-b.w/2,-b.d/2),rot(b.w/2,-b.d/2)]:dir==='left'?[rot(-b.w/2,-b.d/2),rot(-b.w/2,b.d/2)]:dir==='right'?[rot(b.w/2,-b.d/2),rot(b.w/2,b.d/2)]:[rot(-b.w/2,b.d/2),rot(b.w/2,b.d/2)];
         }else{
           const across=b.ridge==='across'||(!b.ridge&&b.w>=b.d);
-          ridgePts=across?[[b.u-b.w*.35,b.v],[b.u+b.w*.35,b.v]]:[[b.u,b.v-b.d*.35],[b.u,b.v+b.d*.35]];
+          ridgePts=across?[rot(-b.w*.35,0),rot(b.w*.35,0)]:[rot(0,-b.d*.35),rot(0,b.d*.35)];
         }
       }else if(rh>.15&&b.poly){
-        ridgePts=[[b.u,b.v]];
+        ridgePts=[[bu,bv]];
       }
       out.push({basePts,ridgePts,eave,ridge});
     }
@@ -821,9 +824,14 @@ function generate(opts={}){
 }
 
 // ---------- 2D SITE PLAN (1:500), 4 ORTHOGRAPHIC FACADES & S-5190 ARCHITECT SHEET (Pure SVG)
+function normSvgBody(b,d){
+  const u=Number.isFinite(b.u)?b.u:((b.r?.[0]||0)+(b.r?.[2]||0))/2;
+  const v=Number.isFinite(b.v)?b.v:((b.r?.[1]||0)+(b.r?.[3]||0))/2;
+  return{...b,u,v,c:b.c||d.wall||'#eae3d2',roofColour:b.roofColour||d.roofColour||'#6a3b2e'};
+}
 function buildElevationSvg(d,H,side,x0,y0,pw,ph,res,slopeSide,slopeDiffM){
   const fb=side==='front'||side==='back';
-  const bodies=d.style==='custom'?H.bodies(d):[{u:d.u||0,v:d.v||10,w:d.w,d:d.d,z:0,h:d.style==='villa'?d.floors*4:H.height(d),roof:d.roof,rh:d.roof==='flat'||d.style==='villa'?0:Math.min(6,Math.min(d.w,d.d)/2*.75),c:d.wall||'#e5ddc8',roofColour:d.roofColour||'#7f3327'}];
+  const bodies=(d.style==='custom'?H.bodies(d):[{u:d.u||0,v:d.v||10,w:d.w,d:d.d,z:0,h:d.style==='villa'?d.floors*4:H.height(d),roof:d.roof,rh:d.roof==='flat'||d.style==='villa'?0:Math.min(6,Math.min(d.w,d.d)/2*.75),c:d.wall||'#e5ddc8',roofColour:d.roofColour||'#7f3327'}]).map(b=>normSvgBody(b,d));
   const baseH=d.style==='custom'?(+d.base||0):.35;
   let cMin=-6,cMax=6,hMax=10;
   const projCoord=b=>side==='front'?[-b.u,b.w]:side==='back'?[b.u,b.w]:side==='right'?[b.v,b.d]:[-b.v,b.d];
@@ -997,7 +1005,7 @@ function buildSheetSvg(opts={}){
   }
 
   // Building bodies (main house + blocks) with roof ridge lines & w×d labels + boundary setback dimensions
-  const bodies=d.style==='custom'?H.bodies(d):[{u:d.u||0,v:d.v||10,w:d.w,d:d.d,roof:d.roof}];
+  const bodies=(d.style==='custom'?H.bodies(d):[{u:d.u||0,v:d.v||10,w:d.w,d:d.d,roof:d.roof}]).map(b=>normSvgBody(b,d));
   bodies.forEach((b,idx)=>{
     const fill=d.roofMat==='sedum'?'#cce3c4':idx===0?'#f2d8b3':'#dce8f5';
     if(b.poly){

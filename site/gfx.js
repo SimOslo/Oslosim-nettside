@@ -25,6 +25,9 @@ vec3 lit(vec3 a,vec3 n,vec3 p,float ao){
 vec3 mist(vec3 c,vec3 p){if(uFog<.01)return c;float d=length(uEye-p),h=smoothstep(220.,-20.,p.z);return mix(c,(uSky*.86+uSunC*.16)*(.76+.24*h),clamp((1.-exp(-d*.0024*(.6+.75*h)))*uFog,0.,.86));}
 // open a soft hole where something stands between the camera and the player
 uniform vec4 uMe;
+// nothing is drawn in front of one wall, so that it can be seen: xy the way out from it, z how far out the first thing may stand, w 1 when it is used
+uniform vec4 uOpen;
+void clear(vec3 p,float k){if(uOpen.w>.5&&dot(p.xy,uOpen.xy)>uOpen.z-k)discard;}
 void peek(vec3 p,float r){vec3 d=normalize(uEye-uMe.xyz),q=p-uMe.xyz;float t=dot(q,d);if(t<2.2||uMe.w<.5)return;float k=length(q-d*t)/r;if(k<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(.45,1.,k)*.9+.06)discard;}
 vec3 lin(vec3 c){return c*c*(c*.305+.695);}
 vec4 tx(vec2 w,int l){return texture(uT,vec3(w,float(l)));}
@@ -143,7 +146,7 @@ vec3 office(vec3 D,vec2 P,float rw,float rh,float on){
   vec3 wall=t==d?vec3(.34,.33,.31):t==a?mix(vec3(.36,.35,.33),vec3(.24,.23,.21),clamp(-D.y/D.z,0.,1.)):D.y>0.?vec3(.42):vec3(.20,.185,.165);float tube=D.y>0.&&t==b?step(abs(fract(q.x/2.6)-.5),.10)*step(abs(fract(q.z/2.4)-.5),.34):0.;
   return wall*(uSky*.66*deep+uSunC*.10*deep+.012)+on*(wall*vec3(1.,.72,.38)*(.10+.75*uNight)+tube*vec3(1.,.84,.56)*(.32+1.6*uNight));}
 void main(){
-  peek(vP,6.);int m=int(vC.a*255.+.5),dc=m>>6;m&=63;vec3 n=normalize(vN),c=lin(vC.rgb),em=vec3(0);vec2 w=vP.xy+uCm;float ao=1.,sp=0.;
+  clear(vP,0.);peek(vP,6.);int m=int(vC.a*255.+.5),dc=m>>6;m&=63;vec3 n=normalize(vN),c=lin(vC.rgb),em=vec3(0);vec2 w=vP.xy+uCm;float ao=1.,sp=0.;
   float u=vU.x,v=vU.y,sd=vU.z;float sn=uSnow*smoothstep(.35,.7,n.z);
   if(m==46){ // a glass front: u counts the panes and v the floors. What is seen is the rooms behind, a faint sheen and thin posts
     const vec2 S=vec2(2.6,3.6);bool hall=vU.w>.5&&vU.w<1.5,lib=vU.w>1.5,milk=vU.w<-.5;vec2 g=vec2(u,v),id=floor(g),f=g-id,px=max(fwidth(g),vec2(.0005));float near=smoothstep(.55,.15,max(px.x,px.y)),h=mix(.5,h1(id+7.),near),h2=mix(.5,h1(id.yx+31.),near);
@@ -286,7 +289,7 @@ void main(){vec2 rd=(uEye.xy-uMe.xy)/max(uEye.z-uMe.z,1.);vF=uMe.w<.5?1.:smooths
   vP=vec3(iA.xy+uOff+p.xy,p.z+hgt(iA.xy+uOff));vN=vec3(R*aN.xy,aN.z);vU=aU;vS=vec2(k,s);gl_Position=uVP*vec4(vP,1.);}`;
 const tree=prog(TREEV,LIGHT+`
 in vec3 vP,vN,vU;flat in vec2 vS;flat in float vF;out vec4 o;uniform sampler2D uLf;
-void main(){peek(vP,8.5);if(vF<1.&&vU.x>-1.5){vec2 g=mod(floor(gl_FragCoord.xy),4.);if(fract(dot(g,vec2(.0625*5.,.0625*7.))+.03)>vF)discard;}vec3 n=normalize(vN);float s=vS.y,al=1.,lu=.62;bool con=vS.x==1.;vec3 c;
+void main(){clear(vP,2.6);peek(vP,8.5);if(vF<1.&&vU.x>-1.5){vec2 g=mod(floor(gl_FragCoord.xy),4.);if(fract(dot(g,vec2(.0625*5.,.0625*7.))+.03)>vF)discard;}vec3 n=normalize(vN);float s=vS.y,al=1.,lu=.62;bool con=vS.x==1.;vec3 c;
   if(vU.x<-1.5){c=mix(vec3(.085,.068,.05),vec3(.16,.14,.12),fract(s*5.))*vU.z;}
   else{vec4 q=vec4(0.,0.,0.,1.);if(vU.x>-.5){q=texture(uLf,vU.xy);float a=con?q.a:mix(q.a,min(1.,q.g*2.4),step(.5,uSnow));al=clamp((a-.42)/max(fwidth(a),.004)+.5,0.,1.);if(al<.06)discard;lu=con?q.r:mix(q.r,.5,step(.5,uSnow));}
     float h=fract(s*17.);c=con?mix(vec3(.020,.045,.020),vec3(.040,.070,.028),s):mix(vec3(.036,.070,.018),vec3(.078,.104,.026),h);
@@ -724,7 +727,7 @@ gl.bindVertexArray(null);const dyn=gl.createBuffer();
 
 // ---------- tiles
 function upload(o){
-  const W={wait:0},T={W,ti:o.ti,tj:o.tj,x:o.ox,y:o.oy,g:vaoL(W,o.gv,o.gi),go:o.go,bo:o.bo,b:vaoL(W,o.bv,o.bi),t:slow(W,o.tf),to:o.to,co:o.co,l:slow(W,o.lf),lo:o.lo,hz:o.hz+6,bb:o.bb,cars:o.cf,trees:o.tf,heli:o.heli,lamps:o.lf,seg:o.seg,sc:o.sc,sl:o.sl,ras:o.ras,rf:o.rf,top:o.top,wp:o.wp,decks:o.decks.map(d=>{const p=d.p;let a=1e9,b=1e9,c=-1e9,e=-1e9;for(let i=0;i<p.length;i+=3){p[i]+=o.ox;p[i+1]+=o.oy;a=Math.min(a,p[i]);b=Math.min(b,p[i+1]);c=Math.max(c,p[i]);e=Math.max(e,p[i+1])}return{w:d.w,p,bb:[a-3,b-3,c+3,e+3]}})};return T}
+  const W={wait:0},T={W,fv:o.fv,ti:o.ti,tj:o.tj,x:o.ox,y:o.oy,g:vaoL(W,o.gv,o.gi),go:o.go,bo:o.bo,b:vaoL(W,o.bv,o.bi),t:slow(W,o.tf),to:o.to,co:o.co,l:slow(W,o.lf),lo:o.lo,hz:o.hz+6,bb:o.bb,cars:o.cf,trees:o.tf,heli:o.heli,lamps:o.lf,seg:o.seg,sc:o.sc,sl:o.sl,ras:o.ras,rf:o.rf,top:o.top,wp:o.wp,decks:o.decks.map(d=>{const p=d.p;let a=1e9,b=1e9,c=-1e9,e=-1e9;for(let i=0;i<p.length;i+=3){p[i]+=o.ox;p[i+1]+=o.oy;a=Math.min(a,p[i]);b=Math.min(b,p[i+1]);c=Math.max(c,p[i]);e=Math.max(e,p[i+1])}return{w:d.w,p,bb:[a-3,b-3,c+3,e+3]}})};return T}
 function drop(T){T.W.dead=true;for(const m of[T.g,T.b]){gl.deleteVertexArray(m.a);gl.deleteBuffer(m.vb);gl.deleteBuffer(m.ib)}for(const b of[T.t,T.l])gl.deleteBuffer(b)}
 // ---------- terrain heights (metres) and how much sky each place sees
 // one square of 4 x 4 km that wraps round and follows the camera; each slot holds one tile
@@ -740,7 +743,7 @@ function land(i,j,t,all){const k=(j&3)*4+(i&3),n=i+','+j;if(slot[k]===n)return f
 // ---------- matrices (column major)
 let last=null;
 // world position to CSS pixels, for name tags and signs
-const project=(x,y,z=0)=>{if(!last)return null;const m=last.VP,a=x-last.cx,b=y-last.cy,w=m[3]*a+m[7]*b+m[11]*z+m[15];if(w<=0)return null;return[((m[0]*a+m[4]*b+m[8]*z+m[12])/w*.5+.5)*innerWidth,(.5-(m[1]*a+m[5]*b+m[9]*z+m[13])/w*.5)*innerHeight]};
+const project=(x,y,z=0)=>{if(!last)return null;const m=last.VP,a=x-last.cx,b=y-last.cy,w=m[3]*a+m[7]*b+m[11]*z+m[15];if(!(w>0))return null;return[((m[0]*a+m[4]*b+m[8]*z+m[12])/w*.5+.5)*innerWidth,(.5-(m[1]*a+m[5]*b+m[9]*z+m[13])/w*.5)*innerHeight]};
 const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o};
 const persp=(f,a,n,z)=>{const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0])};
 const look=(e,c,u)=>{let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]],l=Math.hypot(...z);z=z.map(v=>v/l);let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(...x);x=x.map(v=>v/l);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],d=v=>-(v[0]*e[0]+v[1]*e[1]+v[2]*e[2]);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,d(x),d(y),d(z),1])};
@@ -755,7 +758,7 @@ function render(V){frameN++;
   const{cx,cy,h,tilt,L}=V,w=S.w,H=S.h,asp=w/H,fov=V.fov;stats.tri=stats.draw=0;
   const zc=V.zc||0,down=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,-zc,1]),yaw=V.yaw??Math.PI/2,fx=V.yaw===undefined?0:Math.cos(yaw),fy=V.yaw===undefined?1:Math.sin(yaw),eye=[-fx*Math.sin(tilt)*h,-fy*Math.sin(tilt)*h,Math.cos(tilt)*h],P=persp(fov,asp,Math.max(1,h*.12),h*3+900),VP=mul(mul(P,look(eye,[0,0,0],[fx*Math.cos(tilt),fy*Math.cos(tilt),Math.sin(tilt)||0])),down);eye[2]+=zc;const wrapN=v=>((v*SPN)%2048+2048)%2048,ho=[wrapN(cx-HG0[0]),wrapN(cy-HG0[1]),SPN,0];
   last={VP,cx,cy};
-  const hh=Math.tan(fov/2)*h,far=tilt>.05?1.9:1.06;let hx=hh*asp*(tilt>.05?1.5:1.04),hy=hh*far;let ax0=0,ay=tilt>.05?hh*.55:0;if(V.yaw!==undefined){const a=Math.abs(fx),b=Math.abs(fy),X=b*hx+a*hy,Y=a*hx+b*hy;ax0=fx*ay;ay*=fy;hx=X;hy=Y}
+  const hh=Math.tan(fov/2)*Math.max(h,V.reach||0),far=tilt>.05?1.9:1.06;let hx=hh*asp*(tilt>.05?1.5:1.04),hy=hh*far;let ax0=0,ay=tilt>.05?hh*.55:0;if(V.yaw!==undefined){const a=Math.abs(fx),b=Math.abs(fy),X=b*hx+a*hy,Y=a*hx+b*hy;ax0=fx*ay;ay*=fy;hx=X;hy=Y}
   const half=Math.max(hx,hy)+4,area=[ax0,ay,1/half,half];
   const cm=[((cx%1024)+1024)%1024,((cy%1024)+1024)%1024];
   // visibility
@@ -816,7 +819,7 @@ function render(V){frameN++;
   // 4 the city
   gl.bindFramebuffer(gl.FRAMEBUFFER,S.ms);gl.viewport(0,0,w,H);const bg=V.tunnel?[.012,.012,.014]:L.sky.map((v,i)=>v*[.35,.42,.32][i]);gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   [[0,gl.TEXTURE_2D,shT],[1,gl.TEXTURE_2D,ao[0].t],[2,gl.TEXTURE_2D,lm.t],[3,gl.TEXTURE_2D_ARRAY,arr]].forEach(([i,t,x])=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(t,x)});
-  const U={uVP:VP,uShM:SM,uSun:L.sun,uSunC:L.sunC,uSky:L.sky,uGnd:L.gnd,uEye:eye,uArea:area,uNight:L.night,uSnow:V.snow,uRain:V.rain||0,uFog:V.fog||0,uTime:V.time,uCm:cm,uIce:[-716.6-cx,427.8-cy],uMe:V.me,uHo:ho};
+  const U={uVP:VP,uShM:SM,uSun:L.sun,uSunC:L.sunC,uSky:L.sky,uGnd:L.gnd,uEye:eye,uArea:area,uNight:L.night,uSnow:V.snow,uRain:V.rain||0,uFog:V.fog||0,uTime:V.time,uCm:cm,uIce:[-716.6-cx,427.8-cy],uMe:V.me,uOpen:V.open?[V.open[0],V.open[1],V.open[2]-cx*V.open[0]-cy*V.open[1],1]:[0,0,0,0],uHo:ho};
   gl.enable(gl.DEPTH_TEST);
   if(V.tunnel){
     const tm=tunnelMesh[V.tunnel];use(tun,{...U,uDim:0});if(tm){gl.depthFunc(gl.ALWAYS);gl.uniform2fv(tun.u.uOff,[-cx,-cy]);gl.bindVertexArray(tm.a);if(tm.dim){gl.uniform1f(tun.u.uDim,1);gl.drawElements(gl.TRIANGLES,tm.dim,gl.UNSIGNED_INT,0);gl.uniform1f(tun.u.uDim,0)}gl.drawElements(gl.TRIANGLES,tm.n-(tm.dim||0),gl.UNSIGNED_INT,(tm.dim||0)*4);gl.depthFunc(gl.LEQUAL)}

@@ -88,8 +88,8 @@ function orientPoly(g){if(!Array.isArray(g)||g.length<3)return null;const pts=g.
 function rotSides(p){const ca=Math.cos(p.a),sa=Math.sin(p.a),U=[ca,sa],V=[-sa,ca],hw=p.w/2,hd=p.d/2,C=(su,sv)=>[p.u+U[0]*su+V[0]*sv,p.v+U[1]*su+V[1]*sv],c0=C(-hw,-hd),c1=C(hw,-hd),c2=C(hw,hd),c3=C(-hw,hd);
   return{front:{A:c0,T:U,N:[-V[0],-V[1]],len:p.w,ang:true},right:{A:c1,T:V,N:U,len:p.d,ang:true},back:{A:c2,T:[-U[0],-U[1]],N:V,len:p.w,ang:true},left:{A:c3,T:[-V[0],-V[1]],N:[-U[0],-U[1]],len:p.d,ang:true}}}
 const bodies=d=>{const g=d.style==='custom'&&Array.isArray(d.poly)&&d.poly.length>=3?d.poly:null,r0=g?polyBounds(g):footprint(d);
-  return[{r:r0,w:r0[2]-r0[0],d:r0[3]-r0[1],...(g?{poly:g,walls:polyWalls(g)}:{}),z:0,h:d.h,rh:d.rh||0,roof:d.roof,ridge:d.ridge,g:d.roof==='gable'||d.roof==='shed'?d.rh:0},
-    ...(d.parts||[]).filter(p=>p&&p.t==='block').map(p=>({r:[p.u-p.w/2,p.v-p.d/2,p.u+p.w/2,p.v+p.d/2],w:p.w,d:p.d,a:p.a||0,...(p.a&&Math.abs(p.a)>1e-4?{rot:rotSides(p)}:{}),z:p.z,h:p.h,rh:p.rh||0,roof:p.roof,ridge:p.ridge,g:p.roof==='gable'||p.roof==='shed'?p.rh:0}))]};
+  return[{r:r0,u:(r0[0]+r0[2])/2,v:(r0[1]+r0[3])/2,w:r0[2]-r0[0],d:r0[3]-r0[1],...(g?{poly:g,walls:polyWalls(g)}:{}),z:0,h:d.h,rh:d.rh||0,c:d.wall,roof:d.roof,ridge:d.ridge,roofColour:d.roofColour,g:d.roof==='gable'||d.roof==='shed'?d.rh:0},
+    ...(d.parts||[]).filter(p=>p&&p.t==='block').map(p=>({r:[p.u-p.w/2,p.v-p.d/2,p.u+p.w/2,p.v+p.d/2],u:p.u,v:p.v,w:p.w,d:p.d,a:p.a||0,...(p.a&&Math.abs(p.a)>1e-4?{rot:rotSides(p)}:{}),z:p.z,h:p.h,rh:p.rh||0,c:p.c||d.wall,roof:p.roof,ridge:p.ridge,roofColour:p.roofColour||d.roofColour,g:p.roof==='gable'||p.roof==='shed'?p.rh:0}))]};
 function wallFrame(b,side){
   if(b.walls&&/^w\d+$/.test(side)){const w=b.walls[+side.slice(1)];if(w)return w}
   if(b.rot&&b.rot[side])return b.rot[side];

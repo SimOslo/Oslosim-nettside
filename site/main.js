@@ -76,7 +76,8 @@ let glows=[];const lightOf=L=>L.flatMap(h=>{const l=Math.hypot(...h.u),a=h.u[0]/
 // new hand-drawn buildings: the tiles they stand on are built again, one at a time, and the old picture stays until the new one is ready
 const redo=new Set();let redoing=null;
 function setExtra(L,keys){glows=lightOf(L);for(const w of workers)w.postMessage({extra:L});for(const k of keys)redo.add(k)}
-function setFronts(L,keys){for(const w of workers)w.postMessage({fronts:L});for(const k of keys)redo.add(k)}
+// gives the number of this change: a tile whose fv is at least that, was built with it
+let fv=0;function setFronts(L,keys){fv++;for(const w of workers)w.postMessage({fronts:L,fv});for(const k of keys)redo.add(k);return fv}
 function again(){if(redoing)return;for(const k of redo){if(pending.has(k))continue;redo.delete(k);if(!tiles.get(k))continue;redoing=k;const[i,j]=k.split(',').map(Number);bundle(i,j).then(text=>{const w=workers.reduce((a,b)=>b.busy<a.busy?b:a);w.busy++;w.postMessage({ti:i,tj:j,text})}).catch(e=>{console.warn(k,e.message);redoing=null});return}}
 let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog*100+'%';if(t)go.firstChild.textContent=t};
 (async()=>{
@@ -269,7 +270,7 @@ function tick(dt){
   if(!pl.ride)pl.sub='';{const u=!!pl.sub&&!st.free;if(st.sub!==u){if(st.sub!==undefined)st.dim=.96;st.sub=u;st.zc=undefined}else if(st.dim)st.dim=st.dim>.02?st.dim*Math.exp(-dt*5):0}
   {const t=pl.tun?0:Math.max(hgt(cam.x,cam.y),hgt(pl.x,pl.y)*.5+hgt(cam.x,cam.y)*.5)+(st.free?0:clamp(pl.z,0,8));st.zc=st.zc===undefined||far?t:st.zc+(t-st.zc)*(1-Math.exp(-dt*4))}
   const av=st.air=hooks.air?.(dt)||null;if(av){cam.x=av.x;cam.y=av.y;cam.h=av.h;st.zc=av.zc;st.free=null}
-  const hh=Math.tan(cam.fov/2)*cam.h,asp=innerWidth/innerHeight;cam.hx=hh*asp;cam.hy=hh;cam.r=Math.hypot(hh,hh*asp);
+  const hh=Math.tan(cam.fov/2)*Math.max(cam.h,av?.reach||0),asp=innerWidth/innerHeight;cam.hx=hh*asp;cam.hy=hh;cam.r=Math.hypot(hh,hh*asp);
   st.gapNow=!here;intake();
   const need=st.need=av?stream(cam.x+Math.cos(av.yaw)*hh*.5,cam.y+Math.sin(av.yaw)*hh*.5,Math.max(cam.hx,cam.hy)*1.35+220):stream(cam.x,cam.y,Math.max(cam.hx,cam.hy)*(leans()?1.7:1.05)+260);
   if(!st.ready){const L=[...tiles.values()].filter(Boolean).length;bar(.72+.28*Math.min(1,L/Math.max(1,L+need)));if(need===0||L>=4){st.ready=true;go.disabled=false;go.firstChild.textContent=self.OSLO_NOIR?'Enter the night':'Explore freely';go.lastChild.style.width='0';hooks.ready?.();loadBg()}}
@@ -317,7 +318,7 @@ function frame(dt=.016){
   let n=0;const groups=[];B.push(P);const tot=B.reduce((a,b)=>a+b.length,0);if(tot>obj.length)obj=new Float32Array(tot*2);B.forEach((b,i)=>{obj.set(b,n);groups.push([b===P?'ped':i,n/12,b.length/12]);n+=b.length});
   // skid marks are kept relative to a fixed corner so they stay precise
   let sk=[];if(pl.skids.length){sk=new Float32Array(pl.skids);const ox=world.sx=Math.round(cx/500)*500,oy=world.sy=Math.round(cy/500)*500;for(let i=0;i<sk.length;i+=3){sk[i]=pl.skids[i]-ox;sk[i+1]=pl.skids[i+1]-oy}}
-  const[gx,gy,gw,gh,gt]=meta.grid;Gfx.render({gap:st.need>0,box:[gx,gy,gx+gw*gt,gy+gh*gt],cx,cy,h:cam.h,fov:cam.fov,tilt:st.air?(st.air.tilt??.62):lean(),yaw:st.air?st.air.yaw:cam.yaw!==Math.PI/2?cam.yaw:undefined,low:st.air?st.air.low:undefined,tiles:[...tiles.values()].filter(Boolean),L:st.sn>0?{...st.L,exp:st.L.exp*(1-.10*st.sn),sunC:st.L.sunC.map(v=>v*(1-.38*st.sn*st.L.night)),sky:st.L.sky.map(v=>v*(1-.42*st.sn*st.L.night))}:st.L,obj:obj.subarray(0,Math.max(12,n)),groups,lights:new Float32Array(li),waves:new Float32Array(world.waves.flatMap(w=>[w[0]-cx,w[1]-cy,w[2],w[3],w[4],w[5],0,0])),snow:st.sn,rain:st.rn,fog:st.fg,time:st.t,tunnel:tn&&(pl.tun||pl.sub==='b'?'road':pl.sub),skids:sk,sx:world.sx||0,sy:world.sy||0,zc:st.zc||0,me:[pl.x-cx,pl.y-cy,pl.z+1+hgt(pl.x,pl.y),st.playing&&!(st.air&&(pl.z>90||st.air.solid))&&!pl.ride&&!st.free?1:0],dark:Math.max(pl.busy>0?.5:0,st.dim||0),eco:st.eco,still:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  const[gx,gy,gw,gh,gt]=meta.grid;Gfx.render({gap:st.need>0,box:[gx,gy,gx+gw*gt,gy+gh*gt],cx,cy,h:cam.h,fov:cam.fov,tilt:st.air?(st.air.tilt??.62):lean(),yaw:st.air?st.air.yaw:cam.yaw!==Math.PI/2?cam.yaw:undefined,low:st.air?st.air.low:undefined,open:st.air?.open,reach:st.air?.reach,tiles:[...tiles.values()].filter(Boolean),L:st.sn>0?{...st.L,exp:st.L.exp*(1-.10*st.sn),sunC:st.L.sunC.map(v=>v*(1-.38*st.sn*st.L.night)),sky:st.L.sky.map(v=>v*(1-.42*st.sn*st.L.night))}:st.L,obj:obj.subarray(0,Math.max(12,n)),groups,lights:new Float32Array(li),waves:new Float32Array(world.waves.flatMap(w=>[w[0]-cx,w[1]-cy,w[2],w[3],w[4],w[5],0,0])),snow:st.sn,rain:st.rn,fog:st.fg,time:st.t,tunnel:tn&&(pl.tun||pl.sub==='b'?'road':pl.sub),skids:sk,sx:world.sx||0,sy:world.sy||0,zc:st.zc||0,me:[pl.x-cx,pl.y-cy,pl.z+1+hgt(pl.x,pl.y),st.playing&&!(st.air&&(pl.z>90||st.air.solid))&&!pl.ride&&!st.free?1:0],dark:Math.max(pl.busy>0?.5:0,st.dim||0),eco:st.eco,still:matchMedia('(prefers-reduced-motion:reduce)').matches});
 }
 // ---------- street name, speed, minimap
 const mc=$('mini').firstChild,mx=mc.getContext('2d');let hudT=0,lastName='';
@@ -365,7 +366,7 @@ let last=0,slow=0,fast=0,ups=0,avg=16,Q0=st.q,mapT=0;
 function loop(t){
   requestAnimationFrame(loop);if(document.hidden||st.away)return;const idle=!st.playing||document.body.classList.contains('carded'),cap=st.eco?(idle?95:31):0;if(cap&&last&&t-last<cap)return;const ms=last?t-last:16;last=t;const dt=Math.min(.05,ms/1000);
   // behind a game that covers the screen the city stands still and is not drawn, to spare the battery
-  if(hooks.covered?.()){hooks.tick?.(0,dt);if(typeof Sound!=='undefined')Sound.tick(dt,window.OSLO);return}
+  if(hooks.covered?.()||typeof Film!=='undefined'&&Film.on){hooks.tick?.(0,dt);if(typeof Sound!=='undefined')Sound.tick(dt,window.OSLO);return}
   tick(dt);if(typeof Sound!=='undefined')Sound.tick(dt,window.OSLO);if(st.map){if(mapDirty||(mapT-=dt)<=0){mapDirty=false;mapT=.2;mapDraw()}return}frame(dt);
   Homes.draw();hudT-=dt;if(hudT<=0){hudT=.1;hud();Homes.tick()}
   if(st.eco)return;avg+=(Math.min(ms,100)-avg)*.05;const lim=st.air?20.5:24;if(avg>lim){fast=0;if((slow+=dt)>(st.air?.8:1.5)&&st.q>.6){if(st.air)st.q=Math.min(st.q,Math.sqrt(2.1e6/(innerWidth*innerHeight)));st.q=Math.max(.6,st.q*.85);slow=0;avg=17}}else{slow=Math.max(0,slow-dt*.5);if(avg<17.6&&st.q<Q0&&ups<3&&(fast+=dt)>9){st.q=Math.min(Q0,st.q*1.15);fast=0;ups++}}

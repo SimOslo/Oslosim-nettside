@@ -124,7 +124,7 @@ function box(M,I,cx,cy,ux,uy,hl,hw,z0,z1,c,ct){
   quad(I,...p.map(q=>M.v(q[0],q[1],z1,q[0],q[1],0,1,UP,ct??c)));
 }
 // Houses that people have described themselves. The parts are given in the house's own axes and take the place of the measured shape
-let HOMES=[],FRONTS=[],SEEN=[],TYPES={}; // fronts read from players' photos: [x, y, kind, [r, g, b]]
+let FV=0,HOMES=[],FRONTS=[],SEEN=[],TYPES={}; // fronts read from players' photos: [x, y, kind, [r, g, b]]
 // Trees keep off streets, rails and paths. A trunk in the way moves to the kerb, or goes when there is no room for it there.
 // Under a raised road it stays lower than the road, and a crown reaches only a little way out over the lanes.
 let EB=null; // the area each street covers
@@ -202,15 +202,18 @@ function ruler(B,n0,st,seed,see){const f=B.f,u=B.u,H=[];if(!bays(st)&&st!==3)ret
   // no storey gets lower than 2.45 m: on a slope the wall may be much higher on one side
   // the height of the eaves. Every wall that begins at the ground counts as much as it is long, and a little below the middle is taken, so that gables, towers and dormers do not push the upper row of windows out over the top
   // when a wall was seen in a photo, only that one counts: the storeys were counted there
-  const on=(x,y)=>see.w.some(({e})=>{if(!e)return false;const X=x-e.x,Y=y-e.y,t=X*e.dx+Y*e.dy;return t>-.3&&t<e.l+.3&&Math.abs(X*e.dy-Y*e.dx)<.5}),F=[];
-  let sum=0;for(let i=n0;i+3<B.n;i++){const k=i*9;if((u[k+8]>>>24&63)!==st||u[k+35]!==u[k+8]||u[k+34]!==u[k+7]||f[k]!==f[k+27]||f[k+1]!==f[k+28]||f[k+2]>=f[k+29])continue;i+=3;if(f[k+4]>1.5)continue;const h=Math.min(f[k+6],f[k+33]),l=Math.hypot(f[k+9]-f[k],f[k+10]-f[k+1]);if(h>1.5){H.push([h,l]);if(on((f[k]+f[k+9])/2,(f[k+1]+f[k+10])/2))F.push([h,l])}}if(!H.length)return 0;
-  if(F.reduce((a,q)=>a+q[1],0)>=3){H.length=0;H.push(...F)}sum=H.reduce((a,q)=>a+q[1],0);
-  H.sort((a,b)=>a[0]-b[0]);let w=0,h=0;for(const[a,l]of H){h=a;if((w+=l)>=sum*.4)break}
+  const on=(x,y)=>see.w.find(({e})=>{if(!e)return false;const X=x-e.x,Y=y-e.y,t=X*e.dx+Y*e.dy;return t>-.3&&t<e.l+.3&&Math.abs(X*e.dy-Y*e.dx)<.5}),F=[];
+  for(let i=n0;i+3<B.n;i++){const k=i*9;if((u[k+8]>>>24&63)!==st||u[k+35]!==u[k+8]||u[k+34]!==u[k+7]||f[k]!==f[k+27]||f[k+1]!==f[k+28]||f[k+2]>=f[k+29])continue;i+=3;if(f[k+4]>1.5)continue;const h=Math.min(f[k+6],f[k+33]),l=Math.hypot(f[k+9]-f[k],f[k+10]-f[k+1]);if(h>1.5){H.push([h,l]);const w=on((f[k]+f[k+9])/2,(f[k+1]+f[k+10])/2);if(w){F.push([h,l]);(w.H||(w.H=[])).push([h,l])}}}if(!H.length)return 0;
+  const long=H=>H.reduce((a,q)=>a+q[1],0),eaves=H=>{const s=long(H);H.sort((a,b)=>a[0]-b[0]);let w=0,h=0;for(const[a,l]of H){h=a;if((w+=l)>=s*.4)break}return h};
+  if(long(F)>=3){H.length=0;H.push(...F)}const h=eaves(H);
   // nobody has counted the storeys of a building that only has a kind: then the height says how many there are room for
   if(!see.f)see.f=Math.max(1,Math.round((h-.45)/see.fh));
-  const kv=Math.max(.55,Math.min((st===3?3.7:st===1?2.8:3.15+.55*(seed*7%1))/2.45,highFor(st,seed,see.f)/h));
+  const fit=(n,h)=>Math.max(.55,Math.min((st===3?3.7:st===1?2.8:3.15+.55*(seed*7%1))/2.45,highFor(st,seed,n)/h)),kv=fit(see.f,h);
+  // one wall may be higher than another, on a slope or under another part of the roof. Each that was seen gets the number of storeys that was counted on it
+  for(const w of see.w)if(w.H&&long(w.H)>=3)w.kv=fit(w.f||see.f,eaves(w.H));
   // h: 1 when the openings on the ground floor are round at the top, 2 when the windows are wide, 3 for both. gfx.js is told by a thousand more bays for each
-  for(let i=n0;i<B.n;i++){const k=i*9;if((u[k+8]>>>24&63)!==st)continue;f[k+4]*=kv;f[k+6]*=kv;if(see.h&&f[k+5]>=0)f[k+5]+=see.h*1000}return kv}
+  for(let i=n0;i<B.n;i++){const k=i*9;if((u[k+8]>>>24&63)!==st)continue;const four=i+3<B.n&&u[k+35]===u[k+8]&&u[k+34]===u[k+7]&&f[k]===f[k+27]&&f[k+1]===f[k+28],q=four&&on((f[k]+f[k+9])/2,(f[k+1]+f[k+10])/2)?.kv||kv;
+    for(let j=0;j<(four?4:1);j++){const a=k+j*9;f[a+4]*=q;f[a+6]*=q;if(see.h&&f[a+5]>=0)f[a+5]+=see.h*1000}if(four)i+=3}return kv}
 // ---------- kinds of buildings
 // Nine kinds that Oslo has many of. A kind never changes the outline, the height or the roof from the map: it says how the pattern of the front is drawn (the same rulers as for photos, above), and what is built on the walls.
 // Which kind a building is comes from data/buildtypes.json, one character for each building in the order of the tile (tools/city/buildtypes.py). 0: not known, and the building looks as it always did
@@ -297,13 +300,13 @@ function kit(B,K,t,EG,GA,see,st,seed,kv,bw0,g,HG,wc,ar,near,busy){
     const d=t===7&&e===back?main:t===7?back||main:main,wd=told(d);if(st!==6&&d&&d.l>=8&&!(wd&&wd.d>=0)){const n=Math.max(1,Math.min(6,Math.round(d.l/19))),q=bays(d);if(!q.n)return;for(let i=0;i<n;i++){const x=q.at(Math.min(q.n-1,Math.floor(q.n*(i+.5)/n)));const G=foot(d,x);sheet(d,x,1.9,.05,G-.2,G+2.5,white);sheet(d,x,1.6,.07,G-.2,G+2.35,t===8?dark:rgbm(...woodDoor,23));canopy(d,x,2.6,1.2,G+2.55,slab)}}}
 }
 // What stands out from the walls that were seen: doors and balconies. d and b are places from 0 to 100 along the wall; b may also be just how many there are
-function dress(B,K,see,st,seed,kv,bw0,g,HG){if(!kv)return;for(const{e,d,b}of see.w){if(!e||e.n<1)continue;const bw=e.bw||bw0,nx=e.dy,ny=-e.dx,at=k=>(e.l-e.n*bw)/2+(k+.5)*bw,bay=v=>Math.max(0,Math.min(e.n-1,Math.round(v/100*e.n-.5)));
+function dress(B,K,see,st,seed,kv0,bw0,g,HG){if(!kv0)return;for(const{e,d,b,kv:own,f:count}of see.w){if(!e||e.n<1)continue;const kv=own||kv0,high=count||see.f,bw=e.bw||bw0,nx=e.dy,ny=-e.dx,at=k=>(e.l-e.n*bw)/2+(k+.5)*bw,bay=v=>Math.max(0,Math.min(e.n-1,Math.round(v/100*e.n-.5)));
   const put=(s,w,o0,o1,z0,z1,c)=>box(B,K,e.x+e.dx*s+nx*(o0+o1)/2,e.y+e.dy*s+ny*(o0+o1)/2,e.dx,e.dy,w/2,(o1-o0)/2,z0,z1,c);
   if(d>=0){const s=at(bay(d)),G=HG(e.x+e.dx*s+nx*.8,e.y+e.dy*s+ny*.8),w=Math.min(bw*.8,st===1?1.25:1.7),h=Math.min(st===1?2.35:3,((st===1?2.9:3.3)/kv)*.93);
     put(s,w,-.05,.07,G-.3,G+h,rgbm(206,200,188,31));put(s,w-.34,-.05,.11,G-.3,G+h-.2,rgbm(...[[62,44,34],[44,52,48],[38,38,42],[92,58,38]][seed*97%4|0],23));put(s,w+.3,0,.5,G-.5,G+.14,rgbm(150,146,138,30))}
   const n=Array.isArray(b)?0:Math.min(b||0,e.n),at_=Array.isArray(b)?[...new Set(b.map(bay))]:Array.from({length:n},(_,q)=>n===1?e.n>>1:n===2&&e.n>4?[1,e.n-2][q]:Math.round((q+.5)*e.n/n-.5));
-  if(at_.length&&see.f>1){const g0=st===6?4.3:st===1?2.9:seed*5%1<.45?3.3:4.1,fh=st===1?2.8:3.15+.55*(seed*7%1),w=Math.min(bw*1.05,2.6),iron=rgbm(34,36,40,31),slab=rgbm(198,194,186,30);
-    for(const k of at_){const s=at(k);for(let f=1;f<see.f;f++){const z=g+(g0+(f-1)*fh+.12)/kv;put(s,w,0,1.05,z-.16,z,slab);put(s,w,1.01,1.05,z+.92,z+.97,iron);for(const a of[-1,1])put(s+a*(w/2-.02),.04,0,1.05,z+.92,z+.97,iron);for(let i=0;i<=8;i++)put(s-w/2+.02+i*(w-.04)/8,.03,1.015,1.045,z,z+.92,iron)}}}}}
+  if(at_.length&&high>1){const g0=st===6?4.3:st===1?2.9:seed*5%1<.45?3.3:4.1,fh=st===1?2.8:3.15+.55*(seed*7%1),w=Math.min(bw*1.05,2.6),iron=rgbm(34,36,40,31),slab=rgbm(198,194,186,30);
+    for(const k of at_){const s=at(k);for(let f=1;f<high;f++){const z=g+(g0+(f-1)*fh+.12)/kv;put(s,w,0,1.05,z-.16,z,slab);put(s,w,1.01,1.05,z+.92,z+.97,iron);for(const a of[-1,1])put(s+a*(w/2-.02),.04,0,1.05,z+.92,z+.97,iron);for(let i=0;i<=8;i++)put(s-w/2+.02+i*(w-.04)/8,.03,1.015,1.045,z,z+.92,iron)}}}}}
 // a measured building that keeps its roof: new colours, and the walls along the lines in `cut` make way for a front made from photos
 function adapt(B,K,h,n0,k0,ox,oy){const u=B.u,f=B.f,hx=c=>{const v=parseInt(c.slice(1),16);return(v>>16|(v>>8&255)<<8|(v&255)<<16)>>>0},w=hx(h.keep[0]),r=hx(h.keep[1]);
   const near=i=>h.cut.some(([a,b,c,d])=>{const x=f[i*9]+ox-a,y=f[i*9+1]+oy-b,X=c-a,Y=d-b,l=Math.hypot(X,Y),t=(x*X+y*Y)/l;return t>-.4&&t<l+.4&&Math.abs(x*Y-y*X)/l<.4});
@@ -714,7 +717,7 @@ function build(ti,tj,text){
   const rb=new Uint8Array(N2*N2+7>>3);for(let i=0;i<rf.length;i++)if(rf[i])rb[i>>3]|=1<<(i&7);
   // how high the roofs are, in tenths of a metre above -20, for whoever comes from the air
   const top=roofs(bi,bf);
-  const o={top,rf:rb,ti,tj,gv:gf,gi,go,bv:bf,bi,bo,tf,to,cf,co,lf,lo,seg:new Float32Array(seg),sc:cnt,sl:li,ras,hz,bb,wp,decks,heli};
+  const o={fv:FV,top,rf:rb,ti,tj,gv:gf,gi,go,bv:bf,bi,bo,tf,to,cf,co,lf,lo,seg:new Float32Array(seg),sc:cnt,sl:li,ras,hz,bb,wp,decks,heli};
   postMessage(o,[o.gv.buffer,gi.buffer,o.bv.buffer,o.bi.buffer,tf.buffer,cf.buffer,lf.buffer,o.seg.buffer,cnt.buffer,li.buffer,ras.buffer,rb.buffer,top.buffer]);
 }
 async function decode(d){try{
@@ -727,7 +730,7 @@ onmessage=({data:d})=>{
   if(d.land){const k=d.land.j*32+d.land.i;if(d.land.h)HM.set(k,d.land);else HM.delete(k);blocks.delete(d.land.i+','+d.land.j);lk='';return}
   if(d.dec){decode(d);return} // pictures of heights and sky are unpacked here, away from the page
   if(d.extra){EXTRA=d.extra;return}
-  if(d.fronts){FRONTS=d.fronts;return}
+  if(d.fronts){FRONTS=d.fronts;FV=d.fv||0;return}
   if(d.seen){SEEN=d.seen;return}
   if(d.types){TYPES=d.types;return}
   if(d.roads){R=parseRoads(d.roads,d.cyc);EB=null;NE.clear();for(const e of R.E)if(e.k<7)for(const n of[e.a,e.b]){let a=NE.get(n);if(!a)NE.set(n,a=[]);a.push(e)}

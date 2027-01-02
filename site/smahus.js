@@ -730,10 +730,11 @@ function stateFor(h,scan){
 
 function syncLotPoly(h){
   if(!h)return;
-  const s=stateFor(h,cache.get(cacheKey(h)));
-  const polyM2=polyLotArea(h.lotPoly);
-  if(polyM2>=50)s.lotM2=Math.round(polyM2);
-  else{const eb=optsEntry(h);s.lotM2=eb?.lotM2>0?Math.round(eb.lotM2):Math.round(h.size[0]*h.size[1])}
+  const s=stateFor(h,cache.get(cacheKey(h))),eb=optsEntry(h),[W,D]=h.size;
+  const lp=h.lotPoly,isDefaultRect=Array.isArray(lp)&&lp.length===4&&Math.abs(lp[0][0]+W/2)<.06&&Math.abs(lp[0][1])<.06&&Math.abs(lp[1][0]-W/2)<.06&&Math.abs(lp[1][1])<.06&&Math.abs(lp[2][0]-W/2)<.06&&Math.abs(lp[2][1]-D)<.06&&Math.abs(lp[3][0]+W/2)<.06&&Math.abs(lp[3][1]-D)<.06;
+  const polyM2=polyLotArea(lp);
+  if(polyM2>=50&&!(eb?.lotM2>0&&isDefaultRect))s.lotM2=Math.round(polyM2);
+  else s.lotM2=eb?.lotM2>0?Math.round(eb.lotM2):Math.round(W*D);
 }
 
 // Builds a complete AI / MCP architectural brief combining EXIF-sorted house photos, S-5190 BYA/height/green caps, and [u, v, rad] protected tree root zones
