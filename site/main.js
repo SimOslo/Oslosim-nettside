@@ -1,5 +1,17 @@
 {
 const $=i=>document.getElementById(i),go=$('go'),fail=m=>{$('start').classList.remove('in');go.disabled=true;go.firstChild.textContent=m};
+// A phone may take the graphics from a page, most often while another app is in front, and then nothing more can be drawn. The page loads again by itself when the player looks,
+// at most once a minute and then with a button, and a player who was out in the city comes back to the same place (hooks.back). A round that was going on is over
+let gone=0;$('view').addEventListener('webglcontextlost',()=>{gone=gone||1});
+const anew=m=>{
+  gone=2;try{if(st.playing&&pl)sessionStorage.setItem('oslo-back',JSON.stringify({x:pl.x,y:pl.y,a:pl.a,car:pl.car&&!pl.ride?{ty:pl.car.ty,c:pl.car.c}:null}));
+    const t=Date.now();if(t-(+sessionStorage.getItem('oslo-again')||0)>6e4){sessionStorage.setItem('oslo-again',t);location.reload();return}}catch(x){}
+  if(typeof Sound!=='undefined')Sound.hush(true);document.body.classList.remove('play');$('start').classList.remove('off');
+  // only the button, the name and the credit are left: every other button would start something that cannot be seen
+  for(const e of[...document.body.children,...$('start').querySelectorAll('button')])if(e!==go&&!/^(start|credit)$/.test(e.id)&&!e.contains(go)&&!/^(SCRIPT|STYLE)$/.test(e.tagName))e.style.display='none';
+  // in the apps there is no other way to reload. Before the menu's own listeners, which ask for a name and the rules first
+  fail(m);go.disabled=false;addEventListener('click',e=>{if(go.contains(e.target)){e.stopImmediatePropagation();location.reload()}},true);
+};
 if($('bCreate'))$('bCreate').onclick=()=>{const s=$('start');s.classList.remove('gp');s.classList.add('cp');s.scrollTop=0};
 if($('bBack'))$('bBack').onclick=()=>{const s=$('start'),c=s.classList.contains('cp');s.classList.remove('gp','cp');s.scrollTop=0;$(c?'bCreate':'bGames')?.focus({preventScroll:true})};
 const MARK=[['Opera House',150,-279],['Royal Palace',-1264,796],['City Hall',-915,225],['Stortinget',-554,335],['Munch Museum',293,-476],['Akershus Fortress',-772,-370],['Oslo Cathedral',-173,282],['Oslo Central Station',168,109],['National Theatre',-880,488],['National Museum',-1185,189],['Aker Brygge',-1230,103],['Astrup Fearnley Museum',-1570,-342],['Tjuvholmen sjøbad',-1662,-412],['Sørenga sjøbad',166,-778],['Frogner Park, Monolith',-2858,1970],['Holmenkollen ski jump',-4691,6076],['Ullevaal Stadion',-878,4360],['Bislett Stadion',-929,1672],['Olaf Ryes plass',462,1435],['St. Hanshaugen',-486,1911],['Youngstorget',-56,544],['Botanical Garden',1143,911],['Fram Museum',-2825,-740],['Ekebergparken',540,-1270],['Intility Arena',3167,888],['Nydalen',1172,4670],['Majorstuen',-1944,2235],['Lambertseter',3377,-4088],['Grorud',7404,5428]];
@@ -111,9 +123,9 @@ let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog
     bar(.72,'Building the streets');window.OSLO={seen:SE_,hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:self.OSLO_TOMT&&typeof Tomt==='function'?Tomt:Race)(window.OSLO);Homes.start(window.OSLO);Gfx.finish();requestAnimationFrame(loop);
   }catch(e){
     console.error(e);
-    // window.OSLO is there, so everything was fetched and it is the graphics that gave way: a phone may take them from a page while it loads. Once more by itself, and then a button
-    if(window.OSLO)try{const t=Date.now();if(t-(+sessionStorage.getItem('oslo-again')||0)>6e4){sessionStorage.setItem('oslo-again',t);location.reload();return}}catch(x){}
-    fail('The city did not load. Tap to try again.');go.disabled=false;go.onclick=()=>location.reload(); // in the apps there is no other way to reload
+    // window.OSLO is there, so everything was fetched and it is the graphics that gave way
+    if(window.OSLO){anew('The city did not load. Tap to try again.');return}
+    fail('The city did not load. Tap to try again.');go.disabled=false;go.onclick=()=>location.reload();
   }
 })();
 // a coarse index of every tram and bus path
@@ -278,7 +290,7 @@ function tick(dt){
   const hh=Math.tan(cam.fov/2)*Math.max(cam.h,av?.reach||0),asp=innerWidth/innerHeight;cam.hx=hh*asp;cam.hy=hh;cam.r=Math.hypot(hh,hh*asp);
   st.gapNow=!here;intake();
   const need=st.need=av?stream(cam.x+Math.cos(av.yaw)*hh*.5,cam.y+Math.sin(av.yaw)*hh*.5,Math.max(cam.hx,cam.hy)*1.35+220):stream(cam.x,cam.y,Math.max(cam.hx,cam.hy)*(leans()?1.7:1.05)+260);
-  if(!st.ready){const L=[...tiles.values()].filter(Boolean).length;bar(.72+.28*Math.min(1,L/Math.max(1,L+need)));if(need===0||L>=4){st.ready=true;go.disabled=false;go.firstChild.textContent=self.OSLO_NOIR?'Enter the night':'Explore freely';go.lastChild.style.width='0';hooks.ready?.();loadBg()}}
+  if(!st.ready){const L=[...tiles.values()].filter(Boolean).length;bar(.72+.28*Math.min(1,L/Math.max(1,L+need)));if(need===0||L>=4){st.ready=true;go.disabled=false;go.firstChild.textContent=self.OSLO_NOIR?'Enter the night':'Explore freely';go.lastChild.style.width='0';hooks.ready?.();loadBg();try{const b=JSON.parse(sessionStorage.getItem('oslo-back'));sessionStorage.removeItem('oslo-back');if(b&&Number.isFinite(b.x+b.y+b.a))hooks.back?.(b)}catch(e){console.warn('back',e.message)}}}
   if((!st.map||hooks.racing?.())&&here)city.step(dt,pl,cam,[...tiles.values()].filter(Boolean));
 }
 const dock=new Map(),kicks=[];let dockT=0;
@@ -369,7 +381,7 @@ function travel(x,y,n){pl.place(x,y);city.clear();st.free=null;if(n)say(n);act.m
 // ---------- loop with adaptive resolution
 let last=0,slow=0,fast=0,ups=0,avg=16,Q0=st.q,mapT=0;
 function loop(t){
-  requestAnimationFrame(loop);if(document.hidden||st.away)return;const idle=!st.playing||document.body.classList.contains('carded'),cap=st.eco?(idle?95:31):0;if(cap&&last&&t-last<cap)return;const ms=last?t-last:16;last=t;const dt=Math.min(.05,ms/1000);
+  requestAnimationFrame(loop);if(document.hidden||st.away)return;if(gone&&!hooks.covered?.()&&!(typeof Film!=='undefined'&&Film.on)){if(gone<2)anew('The graphics stopped. Tap to carry on.');return}const idle=!st.playing||document.body.classList.contains('carded'),cap=st.eco?(idle?95:31):0;if(cap&&last&&t-last<cap)return;const ms=last?t-last:16;last=t;const dt=Math.min(.05,ms/1000);
   // behind a game that covers the screen the city stands still and is not drawn, to spare the battery
   if(hooks.covered?.()||typeof Film!=='undefined'&&Film.on){hooks.tick?.(0,dt);if(typeof Sound!=='undefined')Sound.tick(dt,window.OSLO);return}
   tick(dt);if(typeof Sound!=='undefined')Sound.tick(dt,window.OSLO);if(st.map){if(mapDirty||(mapT-=dt)<=0){mapDirty=false;mapT=.2;mapDraw()}return}frame(dt);

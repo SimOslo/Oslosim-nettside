@@ -228,7 +228,8 @@ const KIND=[null,
   {n:'slab',wood:3,wall:1,fh:2.8,sp:3.3,h:2},          // long blocks from 1946-1985: rows of balconies on one side, a door for each stair on the other
   {n:'newflats',wood:2,wall:1,fh:3,sp:3.2,h:2},        // flats from after 1985: glass balconies that change side from storey to storey
   {n:'garage',wood:2,wall:0,fh:0,sp:0,h:0},            // garages and sheds: no windows, but a door for each car
-  {n:'oldtimber',wood:1,wall:1,fh:2.75,sp:2.5,h:3}];   // plain timber houses from 1880-1930: casements with small panes, boards at the corners, no carving. ':' in the file
+  {n:'oldtimber',wood:1,wall:1,fh:2.75,sp:2.5,h:3},   // plain timber houses from 1880-1930: casements with small panes, boards at the corners, no carving. ':' in the file
+  {n:'modern',wood:0,wall:1,fh:2.9,sp:3.6,h:2}];       // houses for one or two families from after 2000: high glass, uneven windows, a field in another material, glass railings. ';' in the file
 // how the building is drawn when it is of a kind: [style, mouldings]. What a photo or a player has said about the front goes first
 const dressed=(t,st,deco,seen)=>{const k=KIND[t];if(t===9)return[0,st===1?2:0];if(st!==1&&st!==2&&st!==6)st=t===1||t===3||t===10?1:2;return[st,st===1?k.wood:deco||(t===5&&seen?.m)||k.wall]};
 // near: how far a point is from the closest street. busy: is there another roof at the point?
@@ -292,6 +293,18 @@ function kit(B,K,t,EG,GA,see,st,seed,kv,bw0,g,HG,wc,ar,near,busy){
         for(const s of[-1,1])for(let i=0;i<2;i++){const u=x+s*(W/2+.02),a=pt(e,u,.16+i*.8),q=pt(e,u,.8+i*.8);s>0?face(a,q,G+1,G+2.26,nrm(e.dx,e.dy,0),dark):face(q,a,G+1,G+2.26,nrm(-e.dx,-e.dy,0),dark)}}
       else{const G=door(e,x,1,2.15);put(e,x,1.5,0,.9,G-.4,G+.16,grey);canopy(e,x,1.6,.8,G+2.45,white)}}
     if(R(9)<.22&&b.bw>=2.15&&!w?.b?.length){const c=rgbm(...[[62,84,70],[112,58,46],[66,78,92]][R(10)*3|0],31);for(let k=0;k<Math.min(F,2);k++){const m=Z(k)+((k?FH:G0)*.5+.1)/(kv||1),h=.7/(kv||1);if(m+h>e.top-.1||Z(k+1)>e.top+.28/(kv||1))break;for(let i=0;i<b.n;i++){const q=b.at(i);if(m-h<foot(e,q)+.3||!k&&Math.abs(q-x)<2)continue;for(const s of[-1,1])sheet(e,q+s*.87,.34,.05,m-h,m+h,c)}}}
+    return}
+  // houses from after 2000: a high field of glass, a narrow window up the stairs, a field of wood or dark boards beside them, and a terrace with glass in front
+  if(t===11){const e=main,F2=Math.min(F,3),top=Z(F2-1)+(F2>1?FH-.35:G0-.35)/(kv||1),glass=rgbm(44,58,70,31),rail=rgbm(150,172,178,31),field=R(12)<.5?rgbm(150,112,78,23):rgbm(58,56,54,31),frame=rgbm(34,36,40,31);
+    // a pane with thin dark frames, divided into parts side by side and at every storey
+    const pane=(v,s,w,z0,z1,o=.07)=>{if(z1-z0<1)return;sheet(v,s,w+.12,o-.015,z0-.06,z1+.06,frame);const p=Math.max(1,Math.round(w/1.1));for(let i=0;i<p;i++)sheet(v,s-w/2+w*(i+.5)/p,w/p-.07,o,z0,z1,glass);for(let k=1;k<F2;k++){const z=Z(k);if(z>z0+.5&&z<z1-.5)sheet(v,s,w,o+.01,z-.14,z+.14,frame)}};
+    if(e.l>=5&&mayDoor(e)){const left=R(13)<.5,at_=f=>left?e.l*f:e.l*(1-f),w=Math.min(3.4,e.l*.36),s=at_(.68),G=foot(e,s),h=Math.min(e.top-.25,R(14)<.5?top:G+2.5);
+      sheet(e,at_(.42),Math.min(2,e.l*.2),.05,G-.2,e.top-.08,field);pane(e,s,w,G+.15,h);
+      const x=at_(.2),Gx=foot(e,x);sheet(e,x,1.2,.07,Gx-.2,Gx+2.3,frame);sheet(e,x,1,.08,Gx-.2,Gx+2.2,R(15)<.5?rgbm(150,112,78,23):rgbm(86,90,94,23));put(e,x,1.7,0,.8,Gx+2.42,Gx+2.52,frame,15)}
+    const side=L.filter(v=>v!==e&&v.l>=3.5).sort((a,b)=>b.l-a.l);
+    if(side[0]&&may(side[0])&&R(16)<.7){const v=side[0],s=v.l*(R(17)<.5?.22:.78),G=foot(v,s);pane(v,s,.7,G+.5,Math.min(v.top-.35,top))}
+    // the terrace: on the storey above the ground, away from the street when there is such a wall
+    const v=back&&may(back)?back:side[0];if(v&&F>1&&v.l>=4){const w=Math.min(v.l-.4,5.5),z=Z(1)+.02;if(z+1.1<v.top+.3&&open(v,v.l/2,1.8)){balcony(v,v.l/2,w,1.5,z,rail,1);pane(v,v.l/2,w*.7,z+.05,Math.min(v.top-.2,z+2.3))}}
     return}
   if(t===4){const S=L.filter(e=>e.l>=long*.7).sort((a,b)=>street(a)-street(b)),e=S[0],n=Math.max(1,Math.round(e.l/6.2)),c=rgbm(...woodDoor,23);
     for(let i=0;i<n;i++){const s=e.l*(i+(i&1?.78:.22))/n,G=foot(e,s);sheet(e,s,1.24,.05,G-.2,G+2.3,white);sheet(e,s,1,.07,G-.2,G+2.12,c);canopy(e,s,1.7,1,G+2.42,white);put(e,s,1.5,0,1,G-.3,G+.14,grey);if(i){const q=bays(e),m=(e.l-q.n*q.bw)/2,x=q.n>1?m+Math.round((e.l*i/n-m)/q.bw)*q.bw:e.l*i/n;sheet(e,x,.14,.04,foot(e,x)-.2,e.top-.05,white)}}

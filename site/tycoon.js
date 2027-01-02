@@ -539,7 +539,7 @@ function upgradeStation(s){
   self.Sound?.safe?.();popup(s.x,s.y,tr(s.tier===2?'Station!':'Major Hub!'),'#ffd23c');
   renderHud();
   // the station is built before the eyes, as it looks now, however late in the game. Never one that shows it pulled down
-  const S=self.OSLO_STATION?.STATIONS,k=S&&looks(s).map(l=>l[1]).filter(k=>S[k]&&!S[k].down).pop();if(k)showStation(s,false,k)}
+  const S=self.OSLO_STATION?.STATIONS,k=S&&(looks(s).map(l=>l[1]).filter(k=>S[k]&&!S[k].down).pop()||'gen');if(k)showStation(s,false,k)}
 
 function buildFacility(s,fk){
   const f=FACILITIES[fk];if(!f||!s.owned)return;
@@ -548,7 +548,8 @@ function buildFacility(s,fk){
   if(G.cash<f.cost){say(tr('Not enough cash'),1600);self.Sound?.buzz?.();return}
   G.cash-=f.cost;G.expYr+=f.cost;G.yrLog.build+=f.cost;s.fac[fk]=true;
   self.Sound?.safe?.();popup(s.x,s.y,tr(f.n)+'!','#37d67a');
-  renderHud()}
+  renderHud();
+  if(fk==='depot'&&s.gen?.includes('timber')&&!G.eventsSeen.timberway){G.eventsSeen.timberway=true;timberWay(0)}}
 
 const availableTrains=()=>TRAINS.filter(t=>t.year<=G.year);
 function mkTrain(spec,routeArr,cars){
@@ -590,7 +591,8 @@ function loadCargo(tr_,s){
   for(const k of order){
     if(room<=0)break;
     const take=Math.min(room,Math.floor(s.cargo[k]||0));
-    if(take>0){s.cargo[k]-=take;tr_.load[k]=(tr_.load[k]||0)+take;tr_.totalLoad+=take;room-=take}}}
+    if(take>0){s.cargo[k]-=take;tr_.load[k]=(tr_.load[k]||0)+take;tr_.totalLoad+=take;room-=take;
+      if(k==='timber'&&!G.eventsSeen.timber&&!G.news&&!G.modal&&!G.scene){G.eventsSeen.timber=true;showNews(String(G.year),'The first timber is on board','Your train takes on timber. It has come a long way before it reaches the track.','tim1',['See the way of the timber',()=>timberWay(0)])}}}}
 
 function unloadCargo(tr_,s,distKm){
   let pay=0,n=0;
@@ -622,6 +624,11 @@ function popup(x,y,text,col){
 
 // Old photos in the paper: file, what it shows, and who must be named. THIRD_PARTY.md has the sources and licences
 const PHOTOS={
+  // the way of the timber, before it comes to the train
+  tim1:{f:'old_tim1.webp',w:960,h:706,t:'Hauling timber in Nordmarka, 1925.',by:'Anders Beer Wilse / Nasjonalbiblioteket'},
+  tim2:{f:'old_tim2.webp',w:960,h:683,t:'Timber held by a boom in Sørkedalen.',from:'Nasjonalbiblioteket'},
+  tim3:{f:'old_tim3.webp',w:960,h:718,t:'The saw at Movatn, 1925.',by:'Anders Beer Wilse / Nasjonalbiblioteket'},
+  tim4:{f:'old_tim4.webp',w:960,h:722,t:'A timber yard by the harbour, 1904.',by:'Anders Beer Wilse / Nasjonalbiblioteket'},
   1884:{f:'plan1884.webp',w:960,h:726,t:'The plan for a ring railway, about 1884.',from:'Supplement to Dagbladet / Nasjonalbiblioteket'},
   1896:{f:'old1896.webp',w:800,h:600,t:'Horse trams in Karl Johans gate, about 1898.',from:'Oslo Museum'},
   1898:{f:'old1898.webp',w:960,h:658,t:'Slemdal station in the first years of the line.',from:'Wikimedia Commons, CC BY-SA 4.0'},
@@ -639,6 +646,9 @@ const PHOTOS={
   1977:{f:'old1977.webp',w:800,h:651,t:'Sentrum station, 3 October 1977.',by:'Leif Ørnelund / Oslo Museum, CC BY-SA 3.0'},
   2006:{f:'old2006.webp',w:708,h:531,t:'MX3000 at Blindern, 18 November 2007.',by:'Hans Petter Lyshaug / Oslo byarkiv, CC BY-SA 3.0'}};
 // written in English, and translated when shown. act: one more button, [text, what it does]
+// where the timber comes from, four pictures one after the other: at the first load of timber, and when a goods shed is built where timber is cut
+const TIMBER=['In winter the logs are hauled out of the woods by horse, over the snow, to the water.','When the ice goes, the logs are floated and held by a boom until they can be taken out.','At the saw the logs become planks. Small saws stood out in the woods, close to the timber.','The planks and poles are stacked by the harbour in town, and go on by ship.'];
+function timberWay(i=0){showNews(String(G.year),'The way of the timber',TIMBER[i],'tim'+(i+1),i<3?['Next picture',()=>timberWay(i+1)]:null)}
 function showNews(date,title,body,photo,act){
   if(!G.news&&!G.modal&&!G.scene)G.modalSpeed=G.speed;G.speed=0;
   G.news={date,title,body,photo:PHOTOS[photo],act};
@@ -646,21 +656,23 @@ function showNews(date,title,body,photo,act){
   renderModal()}
 
 // Stations with a model in stasjon.js: built up in 3D the first time a line reaches them, and faded into a real photo. The file is fetched when the game starts. Without it, or without 3D, the game goes on as before
-const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad',vin:'vinderen',skg:'skogen',vok:'voksenkollen',vet:'vettakollen',lia:'voksenlia',lil:'lillevann',gul:'gulleraasen',gau:'gaustad',kje:'kjelsas',sag:'sagene',val:'valkyrie',lja:'ljan'};let modelLoad=null;
+const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad',vin:'vinderen',skg:'skogen',vok:'voksenkollen',vet:'vettakollen',lia:'voksenlia',lil:'lillevann',gul:'gulleraasen',gau:'gaustad',kje:'kjelsas',sag:'sagene',val:'valkyrie',lja:'ljan',sko:'skoyen',ull:'ullevaalstadion',nor:'nordstrand',gro:'grorud',aln:'alnabru',bry:'bryn',lys:'lysaker',hol:'holtet'};let modelLoad=null;
 // Some are not stops in the game. They are shown the first time a line is built past them. by: the links that pass, at: the station with the button in its panel
 // Some of them change. LATER has the first year of each new look and its model. A stop that is only there had no model before that. from: there was no house before that year, only a platform
 const LATER={maj:[[1930,'majorstuen30']],nat:[[1956,'nationaltheatret56']],sto:[[1977,'stortinget75'],[1987,'stortinget87']],hko:[[1978,'holmenkollen78']],fro:[[1934,'froen35']],vin:[[1971,'vinderen71']]};
-const PASSED=[{id:'vin',name:'Vinderen',from:1912,at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vet',name:'Vettakollen',from:1907,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'lja',name:'Ljan',from:1923,at:'eke',by:['eke-jbt','eke-rye']},{id:'val',name:'Valkyrie plass',from:1928,at:'maj',by:['maj-nat']},{id:'gau',name:'Gaustad',at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'gul',name:'Gulleråsen',from:1978,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'lil',name:'Lillevann',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'lia',name:'Voksenlia',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
+const PASSED=[{id:'vin',name:'Vinderen',from:1912,at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vet',name:'Vettakollen',from:1907,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'nor',name:'Nordstrand',from:1920,at:'eke',by:['eke-rye','ber-eke']},{id:'hol',name:'Holtet',from:1920,at:'eke',by:['eke-jbt']},{id:'bry',name:'Bryn',from:1920,at:'hel',by:['hel-jbt','hel-toy','eke-hel']},{id:'aln',name:'Alnabru',from:1920,at:'cbp',by:['cbp-hel']},{id:'gro',name:'Grorud',from:1920,at:'cbp',by:['cbp-nyd','cbp-toy']},{id:'lys',name:'Lysaker',from:1920,at:'sko',by:['akb-sko','jbt-sko','roa-sko','sko-sme','maj-sko']},{id:'lja',name:'Ljan',from:1923,at:'eke',by:['eke-jbt','eke-rye']},{id:'val',name:'Valkyrie plass',from:1928,at:'maj',by:['maj-nat']},{id:'gau',name:'Gaustad',at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'gul',name:'Gulleråsen',from:1978,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'lil',name:'Lillevann',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'lia',name:'Voksenlia',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
 const loadModels=()=>{if(self.OSLO_STATION||modelLoad)return;modelLoad=document.createElement('script');modelLoad.src=self.osloUrl?self.osloUrl('stasjon.js'):'stasjon.js';modelLoad.onerror=()=>{modelLoad=null};document.head.append(modelLoad)};
 const nextWord=()=>{const b=$('tycNext');if(b)b.textContent=tr(G.news||G.queue?.length?'Next':'OK')};
-const looks=s=>[[s.from||0,MODELS[s.id]],...(LATER[s.id]||[])].filter(l=>l[1]&&l[0]<=G.year),look=s=>looks(s).pop()?.[1];
-function showStation(s,next=false,key=look(s)){const def=self.OSLO_STATION?.STATIONS[key];if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.modalSpeed=G.speed;G.speed=0}G.scene={s,def,view:null};renderModal()}
+// A stop with no model of its own gets one made from its name, its kind and the year ('gen')
+const sceneOf=(s,k)=>k==='gen'?self.OSLO_STATION?.generic({id:s.id,name:stName(s),type:s.type,year:G.year,tier:s.tier}):self.OSLO_STATION?.STATIONS[k];
+const looks=s=>[[s.from||0,MODELS[s.id]],...(LATER[s.id]||[])].filter(l=>l[1]&&l[0]<=G.year),look=s=>looks(s).pop()?.[1]||'gen';
+function showStation(s,next=false,key=look(s)){const def=sceneOf(s,key);if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.modalSpeed=G.speed;G.speed=0}G.scene={s,def,view:null};renderModal()}
 // a kind of train in the depot: when it is bought, and from the list of trains
 const carScene=id=>self.OSLO_STATION?.STATIONS['v_'+id];
 function showCar(id){const def=carScene(id);if(!def||G.scene)return;if(!G.news&&!G.modal){G.modalSpeed=G.speed;G.speed=0}G.scene={s:null,def,view:null};renderModal()}
 // when they are long out of date, after 1930 or the year in until, the old stations are only shown from their panels
 // L: stations as they look this year, or [station, model] for a change that is always shown
-const showStations=L=>{const S=self.OSLO_STATION?.STATIONS||{},q=L.map(s=>Array.isArray(s)?s:[s,look(s),1]).filter(([,k,now])=>S[k]&&(!now||!S[k].down&&G.year<=(S[k].until||1930))),f=q.shift();if(!f)return;showStation(f[0],false,f[1]);if(G.scene){G.queue=q;nextWord()}};
+const showStations=L=>{const S=self.OSLO_STATION?.STATIONS||{},q=L.map(s=>Array.isArray(s)?s:[s,look(s),1]).filter(([,k,now])=>k==='gen'||S[k]&&(!now||!S[k].down&&G.year<=(S[k].until||1930))),f=q.shift();if(!f)return;showStation(f[0],false,f[1]);if(G.scene){G.queue=q;nextWord()}};
 // a new year: what is built, rebuilt or pulled down along the lines
 const onLine=p=>G.tracks.some(t=>p.by.includes(t.key));
 function newLooks(){const L=[],seen=G.eventsSeen;for(const p of PASSED)if(p.from===G.year&&onLine(p)&&!seen[p.id]){seen[p.id]=true;L.push(p)}
@@ -1447,6 +1459,7 @@ function renderModal(){
     const cg=Object.entries(s.cargo).filter(([,v])=>v>0).map(([k,v])=>`${tr(CARGO[k].n)}: ${v}`).join(' · ')||tr('None waiting');
     m.append(el('p','',tr('Waiting cargo')+': '+cg));
     if(self.OSLO_STATION)for(const p of[s.owned?s:0,...PASSED.filter(p=>p.at===s.id&&onLine(p))])if(p)for(const[,k]of looks(p)){const b=smBtn(tr(self.OSLO_STATION.STATIONS[k].btn||'See the station being built')+(p===s||k!==MODELS[p.id]?'':': '+p.name),()=>showStation(p,false,k));b.style.cssText+=';padding:7px 12px;margin-bottom:10px;display:block';m.append(b)}
+    if(self.OSLO_STATION&&s.owned&&look(s)==='gen'){const b=smBtn(tr('See the station'),()=>showStation(s,false,'gen'));b.style.cssText+=';padding:7px 12px;margin-bottom:10px;display:block';m.append(b)}
     if(s.owned){
       if(s.tier<3){
         const cost=s.tier===1?35000:75000;
