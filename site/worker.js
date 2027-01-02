@@ -311,11 +311,12 @@ function adapt(B,K,h,n0,k0,ox,oy){const u=B.u,f=B.f,hx=c=>{const v=parseInt(c.sl
   for(let i=n0;i<B.n;i++){const k=i*9+8,m=u[k]>>>24;if((m&63)<9)u[k]=(m<<24|w)>>>0;else if(m>=20&&m<=22||m===30)u[k]=(m<<24|r)>>>0}}
 function custom(M,I,h,ox,oy,G){
   let a=h.a*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x0=h.o[0]-ox,y0=h.o[1]-oy;const X=(u,v)=>x0+u*c-v*s,Y=(u,v)=>y0+u*s+v*c,col=h.pal.map(p=>[1,3,5].map(i=>parseInt(p.slice(i,i+2),16)));
-  const face=(q,k,m)=>{const e=[1,2].map(i=>q[i].map((v,j)=>v-q[0][j]));let n=[e[0][1]*e[1][2]-e[0][2]*e[1][1],e[0][2]*e[1][0]-e[0][0]*e[1][2],e[0][0]*e[1][1]-e[0][1]*e[1][0]];const l=Math.hypot(...n)||1;n=n.map(v=>v/l);
+  const face=(q,k,m,pane)=>{const e=[1,2].map(i=>q[i].map((v,j)=>v-q[0][j]));let n=[e[0][1]*e[1][2]-e[0][2]*e[1][1],e[0][2]*e[1][0]-e[0][0]*e[1][2],e[0][0]*e[1][1]-e[0][1]*e[1][0]];const l=Math.hypot(...n)||1;n=n.map(v=>v/l);
     // texture runs along the level line of the face and up its slope
     const g=Math.hypot(n[0],n[1]),t=g>.05?[-n[1]/g,n[0]/g]:[1,0],up=Math.max(.2,g),z0=q[0][2],N=nrm(n[0]*c-n[1]*s,n[0]*s+n[1]*c,n[2]),C=rgbm(...col[k],m),b=M.n;
-    for(const p of q){const u=p[0]*t[0]+p[1]*t[1],v=g>.05?(p[2]-z0)/up:-p[0]*t[1]+p[1]*t[0];M.v(X(p[0],p[1]),Y(p[0],p[1]),p[2],m===24?.8:u,m===24?.8:v+(m===21?.4:0),.5,0,N,C)}
+    q.forEach((p,i)=>{const u=p[0]*t[0]+p[1]*t[1],v=g>.05?(p[2]-z0)/up:-p[0]*t[1]+p[1]*t[0];M.v(X(p[0],p[1]),Y(p[0],p[1]),p[2],pane?pane[i][0]+slide:m===24?.8:u,pane?pane[i][1]:m===24?.8:v+(m===21?.4:0),.5,pane&&pane[i][2]||0,N,C)}); // pane: a glass front (46) says itself which pane and floor each corner is at, and then 1 for one high hall behind it, the height of the storey in metres for panes in a long room without posts, or -1 for milky glass
     for(let i=2;i<q.length;i++)I.push(b,b+i-1,b+i)};
+  let slide=0; // how far along its wall a repeated group stands, in panes: then what is behind the glass runs on from one to the next
   const low=h.low??51.5;
   // a cone or tube between two points, with n sides and, for a fluted column, every other corner drawn in by `g`
   const tube=(k,m,a,b,ra,rb,n,g=0,sq=1)=>{const d=b.map((v,i)=>v-a[i]),l=Math.hypot(...d)||1,w=d.map(v=>v/l),e=Math.abs(w[2])>.9?[1,0,0]:[0,0,1];let x=[e[1]*w[2]-e[2]*w[1],e[2]*w[0]-e[0]*w[2],e[0]*w[1]-e[1]*w[0]];const q=Math.hypot(...x);x=x.map(v=>v/q);const y=[w[1]*x[2]-w[2]*x[1],w[2]*x[0]-w[0]*x[2],w[0]*x[1]-w[1]*x[0]];
@@ -323,12 +324,12 @@ function custom(M,I,h,ox,oy,G){
     for(let i=0;i<n;i++)rb<.004?face([P(a,ra,i),P(a,ra,i+1),P(b,rb,i)],k,m):ra<.004?face([P(a,ra,i),P(b,rb,i+1),P(b,rb,i)],k,m):face([P(a,ra,i),P(a,ra,i+1),P(b,rb,i+1),P(b,rb,i)],k,m)};
   const run=L=>{for(const p of L){const[k,m]=p;
     // the same group of parts in several places: [u,v,turn] for each
-    if(k==='I'){for(const[u,v,t]of p[1]){const S=[a,c,s,x0,y0],x=X(u,v),y=Y(u,v);x0=x;y0=y;a+=t*Math.PI/180;c=Math.cos(a);s=Math.sin(a);run(p[2]);[a,c,s,x0,y0]=S}continue}
+    if(k==='I'){for(const[u,v,t]of p[1]){slide=(u*Math.cos(t*Math.PI/180)+v*Math.sin(t*Math.PI/180))/2.6;const S=[a,c,s,x0,y0],x=X(u,v),y=Y(u,v);x0=x;y0=y;a+=t*Math.PI/180;c=Math.cos(a);s=Math.sin(a);run(p[2]);[a,c,s,x0,y0]=S}slide=0;continue}
     if(k==='G'){const[,mt,c,q]=p,b=G.M.n,C=rgbm(...col[c],mt);for(const[u,v]of q)G.M.v(X(u,v),Y(u,v),0,u,v,0,0,UP,C);for(let i=2;i<q.length;i++)G.I[2].push(b,b+i-1,b+i);continue}
     if(k==='S'){const q=p[1];q.forEach((a,i)=>{const b=q[(i+1)%q.length];G.seg.push(X(...a),Y(...a),X(...b),Y(...b))});continue}
     if(k==='C'){tube(p[1],p[2],...p.slice(3));continue}
     if(k==='L'){const[,c,mt,u,v,R,n,sq]=p;for(let i=1;i<R.length;i++)tube(c,mt,[u,v,R[i-1][1]],[u,v,R[i][1]+(R[i][1]===R[i-1][1]?.001:0)],R[i-1][0],R[i][0],n,0,sq);continue}
-    if(Array.isArray(p[2])){face(p[2],k,m);continue}
+    if(Array.isArray(p[2])){face(p[2],k,m,p[3]);continue}
     const[,,u0,u1,v0,v1,z0,z1]=p;
     face([[u0,v0,z0],[u1,v0,z0],[u1,v0,z1],[u0,v0,z1]],k,m);face([[u1,v0,z0],[u1,v1,z0],[u1,v1,z1],[u1,v0,z1]],k,m);face([[u1,v1,z0],[u0,v1,z0],[u0,v1,z1],[u1,v1,z1]],k,m);face([[u0,v1,z0],[u0,v0,z0],[u0,v0,z1],[u0,v1,z1]],k,m);face([[u0,v0,z1],[u1,v0,z1],[u1,v1,z1],[u0,v1,z1]],k,m);if(z0>low)face([[u0,v1,z0],[u1,v1,z0],[u1,v0,z0],[u0,v0,z0]],k,m)}};
   run(h.parts);
@@ -361,12 +362,14 @@ function build(ti,tj,text){
     if(m===9){water.push(rings);if(rings.lv===0)sea.push(rings)}if(m===16)parks.push(rings[0]);
   }
   const inSea=(x,y)=>sea.some(R=>inRing(R[0],x,y)&&!R.slice(1).some(h=>inRing(h,x,y)));
+  // a measured building with a quay of its own covers the mapped one: raised as a pier, that would come up through its floor
+  const ownQ=HOMES.flatMap(h=>h.t===ti+'_'+tj&&h.quay||[]),covered=o=>{let n=0;for(let i=0;i<o.length;i+=2)if(ownQ.some(([a,b,r])=>Math.hypot(a-ox-o[i],b-oy-o[i+1])<r))n++;return n*4>=o.length};
   for(const g of gpolys){
     const{m,rings,fl,t,col,z}=g;let deck=0;
     if(m===20||m===3){const o=rings[0];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,lo=1e9;
       for(let i=0;i<o.length;i+=2){const x=o[i],y=o[i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;const h=HG(x,y);if(h<lo)lo=h}
       if(m===20&&lo<1.8&&sea.length)deck=0.55;
-      else if(m===3&&sea.length&&x1-x0<160&&y1-y0<160&&lo<1.2){let wet=false;for(let i=0;i<o.length&&!wet;i+=2)if(inSea(o[i],o[i+1])||inSea(o[i]+2,o[i+1])||inSea(o[i]-2,o[i+1])||inSea(o[i],o[i+1]+2)||inSea(o[i],o[i+1]-2))wet=true;if(wet)deck=0.65}}
+      else if(m===3&&sea.length&&x1-x0<160&&y1-y0<160&&lo<1.2){let wet=false;for(let i=0;i<o.length&&!wet;i+=2)if(inSea(o[i],o[i+1])||inSea(o[i]+2,o[i+1])||inSea(o[i]-2,o[i+1])||inSea(o[i],o[i+1]+2)||inSea(o[i],o[i+1]-2))wet=true;if(wet&&!covered(o))deck=0.65}}
     if(deck){piers.push({m,rings,deck});continue}
     const b=M.n;
     if(m===9){const fx=rings.lv!==null;for(let i=0;i<fl.length;i+=2)M.v(fl[i],fl[i+1],fx?rings.lv:.26,0,0,0,0,UP,col);for(const i of t)(fx?WI:I[0]).push(b+i)}

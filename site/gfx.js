@@ -137,9 +137,39 @@ void main(){
 const bld=prog(VS,LIGHT+`
 in vec3 vP,vN;in vec4 vU;flat in vec4 vC;out vec4 o;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*97.);}
+// An office behind glass, looked into from where the eye is: D into the room, P where the eye's line meets the pane, in metres from the corner of a room rw wide and rh high. It is 7 m deep. on: how much of its light is on
+vec3 office(vec3 D,vec2 P,float rw,float rh,float on){
+  float a=(D.x>0.?rw-P.x:P.x)/max(abs(D.x),.001),b=max((D.y>0.?rh-P.y:P.y-.3)/max(abs(D.y),.001),0.),d=7./D.z,t=min(a,min(b,d));vec3 q=vec3(P,0.)+D*t;float deep=exp(-q.z*.17);
+  vec3 wall=t==d?vec3(.34,.33,.31):t==a?mix(vec3(.36,.35,.33),vec3(.24,.23,.21),clamp(-D.y/D.z,0.,1.)):D.y>0.?vec3(.42):vec3(.20,.185,.165);float tube=D.y>0.&&t==b?step(abs(fract(q.x/2.6)-.5),.10)*step(abs(fract(q.z/2.4)-.5),.34):0.;
+  return wall*(uSky*.66*deep+uSunC*.10*deep+.012)+on*(wall*vec3(1.,.72,.38)*(.10+.75*uNight)+tube*vec3(1.,.84,.56)*(.32+1.6*uNight));}
 void main(){
   peek(vP,6.);int m=int(vC.a*255.+.5),dc=m>>6;m&=63;vec3 n=normalize(vN),c=lin(vC.rgb),em=vec3(0);vec2 w=vP.xy+uCm;float ao=1.,sp=0.;
   float u=vU.x,v=vU.y,sd=vU.z;float sn=uSnow*smoothstep(.35,.7,n.z);
+  if(m==46){ // a glass front: u counts the panes and v the floors. What is seen is the rooms behind, a faint sheen and thin posts
+    const vec2 S=vec2(2.6,3.6);bool hall=vU.w>.5&&vU.w<1.5,lib=vU.w>1.5,milk=vU.w<-.5;vec2 g=vec2(u,v),id=floor(g),f=g-id,px=max(fwidth(g),vec2(.0005));float near=smoothstep(.55,.15,max(px.x,px.y)),h=mix(.5,h1(id+7.),near),h2=mix(.5,h1(id.yx+31.),near);
+    vec3 V=normalize(uEye-vP),T=normalize(vec3(-n.y,n.x,0.)),B=cross(n,T);
+    vec3 room=vec3(0.);float on=0.;if(!milk){
+    // the room: two panes wide, a floor high and 7 m deep, looked into from where the eye is
+    vec3 D=vec3(-dot(V,T),-dot(V,B),max(dot(V,n),.06));float rw=S.x*2.,ri=floor(g.x*.5),rh=S.y-.5,rd=7.;vec2 P=vec2((g.x*.5-ri)*rw,f.y*S.y);if(hall){P=vec2(g.x*2.7+500.,(g.y-4.)*3.27);rw=1000.;rh=13.1;rd=9.;}if(lib){P=vec2(g.x*2.6+500.,g.y*vU.w);rw=1000.;rh=vU.w-.5;rd=14.;} // or one hall, 13 m high, with a wall of oak and lit balconies at the back
+    float hr=mix(.5,h1(vec2(ri,id.y)+3.),near);on=hall?1.:lib?.6+.4*h1(vec2(floor(g.x/3.),9.)):mix(step(.52,hr),.48,1.-near);
+    if(!hall&&!lib){room=office(D,P,rw,rh,on);float bl=step(.74,h2)*step(1.-.25-.6*fract(h2*57.),f.y)*near;room=mix(room,vec3(.50,.50,.47)*(uSky*.55+uSunC*.10+on*uNight*vec3(.5,.38,.22)),bl*.85);}
+    else{
+    float ty=(D.y>0.?rh-P.y:P.y-(hall?0.:.3))/max(abs(D.y),.001),tz=rd/D.z,tr=min(max(ty,0.),tz);vec3 q=vec3(P,0.)+D*tr;
+    float deep=exp(-q.z*(lib?.07:.17));vec3 wall=D.y>0.?vec3(.42):vec3(.11,.10,.09);if(hall&&tr==tz)wall=mix(vec3(.34,.17,.075)*(.82+.30*mix(.5,step(.5,fract(q.x*.9)),near)),vec3(.80,.50,.24),step(abs(fract(q.y/3.4)-.5),.06));
+    if(lib&&tr==tz){float bo=h1(vec2(floor(q.x*7.),floor(q.y/.38)));wall=q.y<2.5?mix(vec3(.16,.11,.07),mix(vec3(.10+.30*bo),.08+.34*vec3(bo,fract(bo*7.),fract(bo*19.)),.38),.7*near):vec3(.44,.37,.29);} // shelves with books, and concrete above
+    float tube=(D.y>0.&&tr==ty)?step(abs(fract(q.x/2.6)-.5),.10)*step(abs(fract(q.z/2.4)-.5),hall?.06:.34):0.;
+    room=wall*(uSky*.95*deep+uSunC*.10*deep+.012)+on*(wall*vec3(1.,.72,.38)*(.10+(lib?1.25:.75)*uNight)+tube*vec3(1.,.84,.56)*(.32+1.6*uNight));}
+    }
+    // the sheen. No two panes hang quite alike, and each is a little bent
+    vec3 nj=normalize(n+T*((h-.5)*.030+(f.x-.5)*.010)+B*((h2-.5)*.022+(f.y-.5)*.008)),W=reflect(-V,nj);float el=W.z;
+    vec3 mir=mix(uGnd*.45+uSky*.35,uSky*.8,smoothstep(-.4,.6,el)); // only an even sheen. Never a picture of a town or of clouds: the glass is there to be looked through
+    if(milk){float gl=.5+.25*sin(g.x*.9+1.7*sin(g.y*1.3))+.25*sin(g.x*.37+g.y*.8);o=vec4(mist(mix(lit(c*.95,n,vP,1.),mir,.08+.42*pow(1.-max(dot(n,V),0.),4.))+uNight*vec3(1.,.62,.28)*(.07+.13*gl),vP),1.);return;}
+    float fr=.07+.48*pow(1.-max(dot(n,V),0.),4.);vec3 r=room*mix(vec3(1.),c*2.6,(hall?.28:.55)*(1.-.45*on*uNight))*(1.-fr)+mir*mix(c*2.6,vec3(1.),.5)*fr+uSunC*pow(max(dot(W,uSun),0.),900.)*5.;
+    // posts, and a band in front of each floor
+    float po=lib?0.:clamp((.045/S.x-min(f.x,1.-f.x))/px.x+.5,0.,1.),bd=hall||lib?0.:clamp((.13-f.y)/px.y+.5,0.,1.),ra=lib?0.:max(hall?0.:clamp((.016-abs(f.y-.13))/px.y+.5,0.,1.),clamp((.016-min(f.y,1.-f.y))/px.y+.5,0.,1.));
+    vec3 ba=mix(lit(mix(c*1.1,vec3(.18,.22,.21),.35),n,vP,1.),mir,.22+.5*fr),me=lit(vec3(.22,.25,.25),n,vP,1.)+uSky*.05;
+    r=mix(r,ba,bd);r=mix(r,me,max(po*.9,ra));o=vec4(mist(r,vP),1.);return;
+  }
   if(m<9){ // facades: openings with real depth, seen from the eye and from the sun
     float H=vU.w,seed=sd<0.?-sd-1.:fract(sd),nb=sd<0.?-1.:floor(sd);float how=nb>999.?floor(nb/1000.):0.;nb-=how*1000.;bool round_=mod(how,2.)>.5,wide=how>1.5;vec2 px=max(fwidth(vec2(u,v)),vec2(.002));vec3 V=normalize(uEye-vP),T=vec3(-n.y,n.x,0.);
     vec3 Vw=vec3(dot(V,T),V.z,max(dot(V,n),.12)),Sw=vec3(dot(uSun,T),uSun.z,dot(uSun,n));float sun=Sw.z>.0?Sw.z*shadow(vP,n):0.,lt=1.;
@@ -157,16 +187,19 @@ void main(){
     if(m==3||(m==4&&seed<.5)){ // office fronts: curtain wall, ribbon windows or deep grid
       float fl=m==4?5.2:3.7,mw=seed<.45?1.5:seed<.75?1.8:2.7;vec2 g=vec2(u/mw,(v-.2)/fl),id=floor(g),q=(g-id)*vec2(mw,fl);float D=seed<.45?.05:seed<.75?.14:.34;
       vec2 hf=seed<.45?vec2(mw*.5-.035,fl*.5-.06):seed<.75?vec2(mw*.5-.03,1.02):vec2(mw*.5-.30,fl*.5-.42),ct=vec2(mw*.5,seed<.45?fl*.5:seed<.75?fl*.5+.15:fl*.5+.1);
-      vec2 p=q-ct,e=p-Vw.xy/Vw.z*D,z2=e+Sw.xy/max(Sw.z,.05)*D;float ok=step(v,H-.35)*step(.25,v);
+      vec2 p=q-ct,e=p-Vw.xy/Vw.z*D,z2=e+Sw.xy/max(Sw.z,.05)*D;float ok=step(v,H-.35)*step(.25,v),pane=1.;
       vec2 bp=clamp((hf-abs(p))/px+.5,0.,1.),be=clamp((hf-abs(e))/px+.5,0.,1.),bs=clamp((hf-abs(z2))/(px+.03)+.5,0.,1.);
       float fz=smoothstep(.35,1.1,max(px.x,px.y*.6)),o_=mix(bp.x*bp.y,4.*hf.x*hf.y/(mw*fl),fz)*ok,gi=mix(be.x*be.y,1.,fz);
-      if(seed<.45){float sp_=1.-smoothstep(-px.y,px.y,e.y+hf.y-.95);c=mix(vec3(.30,.32,.34)*(.55+.5*body),c,.35);wc=mix(body*.14+vec3(.010,.014,.017),body*.32+.012,sp_*(1.-fz*.5));gls=o_*(1.-.55*sp_);}
+      if(seed<.45){float sp_=1.-smoothstep(-px.y,px.y,e.y+hf.y-.95);c=mix(vec3(.30,.32,.34)*(.55+.5*body),c,.35);wc=mix(body*.14+vec3(.010,.014,.017),body*.32+.012,sp_*(1.-fz*.5));gls=o_*(1.-.55*sp_);pane=1.-sp_;}
       else{wc=body*.05+vec3(.012,.017,.021);gls=o_*gi;}
       float k=h1(id+floor(seed*977.));gn=normalize(n+(vec3(k,fract(k*17.),fract(k*31.))-.5)*.035);wc*=.75+.5*k;
       float cur=step(.72,fract(k*7.3))*step(seed,.75)*.0+step(.8,fract(k*7.3));wc=mix(wc,vec3(.30,.30,.28),cur*.35*(1.-fz));
+      // near by, the rooms behind: two or three panes wide. Far away they are too small to see, and the plain dark pane does
+      float rw=mw*(seed<.45?6.:seed<.75?5.:3.),ri=floor(u/rw),kr=h1(vec2(ri,id.y)+floor(seed*977.)),see=(1.-fz)*smoothstep(170.,110.,length(uEye-vP))*pane;vec3 room=vec3(0.);
+      float lit_=step(kr,.20+.22*seed);if(see*gls>.01){room=office(vec3(-Vw.xy,Vw.z),vec2(u-ri*rw,q.y),rw,fl-.35,max(lit_,step(.45,kr)*(1.-uNight)))*vec3(.80,.90,.88);room=mix(room,vec3(.50,.50,.47)*(uSky*.45+uSunC*.08+lit_*uNight*vec3(.5,.38,.22)),cur*.8*step(-.15-.9*fract(k*57.),e.y));wc*=1.-see;}
       lt=mix(1.,mix(bs.x*bs.y,.8,fz),o_);vec3 rv=body*.8;c=mix(c,mix(rv,wc,gi),o_);
       if(o_>.0&&gi<.5&&e.y<-hf.y)nn=normalize(mix(n,vec3(0,0,1),.8));
-      float on=step(k,.20+.22*seed)*uNight;em=gls*on*mix(vec3(1.,.66,.30),vec3(1.,.86,.64),fract(k*37.))*.55*(.3+.7*fract(k*91.));
+      float on=lit_*uNight;em=gls*mix(on*mix(vec3(1.,.66,.30),vec3(1.,.86,.64),fract(k*37.))*.55*(.3+.7*fract(k*91.)),room,see);
       c*=mix(1.,.8,step(H-.45,v)*step(v,H-.38));
     }else if(m!=8&&m!=7&&m!=0){
       float bw=m==1?2.4:m==4?4.2:m==5?4.6:2.05+.75*fract(seed*13.),g0=m==6?4.3:m==5?0.:m==4?5.:m==1?2.9:mix(3.3,4.1,step(.45,fract(seed*5.))),fh=m==4?5.:m==1?2.8:m==5?H:mix(3.15,3.7,fract(seed*7.));
