@@ -646,15 +646,18 @@ function showNews(date,title,body,photo,act){
   renderModal()}
 
 // Stations with a model in stasjon.js: built up in 3D the first time a line reaches them, and faded into a real photo. The file is fetched when the game starts. Without it, or without 3D, the game goes on as before
-const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad',vin:'vinderen',skg:'skogen',vok:'voksenkollen',vet:'vettakollen',lia:'voksenlia',lil:'lillevann',gul:'gulleraasen',gau:'gaustad',kje:'kjelsas',sag:'sagene'};let modelLoad=null;
+const MODELS={jbt:'ostbanen',akb:'vestbanen',maj:'majorstuen',sle:'slemdal',bes:'besserud',hko:'holmenkollen',gre:'grefsen',nat:'nationaltheatret',frs:'frognerseteren',sme:'smestad',vin:'vinderen',skg:'skogen',vok:'voksenkollen',vet:'vettakollen',lia:'voksenlia',lil:'lillevann',gul:'gulleraasen',gau:'gaustad',kje:'kjelsas',sag:'sagene',val:'valkyrie',lja:'ljan'};let modelLoad=null;
 // Some are not stops in the game. They are shown the first time a line is built past them. by: the links that pass, at: the station with the button in its panel
 // Some of them change. LATER has the first year of each new look and its model. A stop that is only there had no model before that. from: there was no house before that year, only a platform
 const LATER={maj:[[1930,'majorstuen30']],nat:[[1956,'nationaltheatret56']],sto:[[1977,'stortinget75'],[1987,'stortinget87']],hko:[[1978,'holmenkollen78']],fro:[[1934,'froen35']],vin:[[1971,'vinderen71']]};
-const PASSED=[{id:'vin',name:'Vinderen',from:1912,at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vet',name:'Vettakollen',from:1907,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'gau',name:'Gaustad',at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'gul',name:'Gulleråsen',from:1978,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'lil',name:'Lillevann',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'lia',name:'Voksenlia',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
+const PASSED=[{id:'vin',name:'Vinderen',from:1912,at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'skg',name:'Skogen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vok',name:'Voksenkollen',at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'vet',name:'Vettakollen',from:1907,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'lja',name:'Ljan',from:1923,at:'eke',by:['eke-jbt','eke-rye']},{id:'val',name:'Valkyrie plass',from:1928,at:'maj',by:['maj-nat']},{id:'gau',name:'Gaustad',at:'sle',by:['maj-sle','fro-sle','bes-maj','bes-fro','fro-hko']},{id:'gul',name:'Gulleråsen',from:1978,at:'sle',by:['bes-sle','hko-sle','bes-maj','bes-fro','fro-hko','frs-sle']},{id:'lil',name:'Lillevann',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']},{id:'lia',name:'Voksenlia',from:1916,at:'frs',by:['frs-hko','bes-frs','frs-sle']}];
 const loadModels=()=>{if(self.OSLO_STATION||modelLoad)return;modelLoad=document.createElement('script');modelLoad.src=self.osloUrl?self.osloUrl('stasjon.js'):'stasjon.js';modelLoad.onerror=()=>{modelLoad=null};document.head.append(modelLoad)};
 const nextWord=()=>{const b=$('tycNext');if(b)b.textContent=tr(G.news||G.queue?.length?'Next':'OK')};
 const looks=s=>[[s.from||0,MODELS[s.id]],...(LATER[s.id]||[])].filter(l=>l[1]&&l[0]<=G.year),look=s=>looks(s).pop()?.[1];
 function showStation(s,next=false,key=look(s)){const def=self.OSLO_STATION?.STATIONS[key];if(!def||G.scene)return;if(!next&&!G.news&&!G.modal){G.modalSpeed=G.speed;G.speed=0}G.scene={s,def,view:null};renderModal()}
+// a kind of train in the depot: when it is bought, and from the list of trains
+const carScene=id=>self.OSLO_STATION?.STATIONS['v_'+id];
+function showCar(id){const def=carScene(id);if(!def||G.scene)return;if(!G.news&&!G.modal){G.modalSpeed=G.speed;G.speed=0}G.scene={s:null,def,view:null};renderModal()}
 // when they are long out of date, after 1930 or the year in until, the old stations are only shown from their panels
 // L: stations as they look this year, or [station, model] for a change that is always shown
 const showStations=L=>{const S=self.OSLO_STATION?.STATIONS||{},q=L.map(s=>Array.isArray(s)?s:[s,look(s),1]).filter(([,k,now])=>S[k]&&(!now||!S[k].down&&G.year<=(S[k].until||1930))),f=q.shift();if(!f)return;showStation(f[0],false,f[1]);if(G.scene){G.queue=q;nextWord()}};
@@ -1269,11 +1272,11 @@ function renderModal(){
   const smBtn=(lbl,fn,pri=false)=>{const b=el('button',pri?'pri':'sec',lbl);b.style.cssText='padding:2px 9px;font-size:12px'+(pri?'':';color:#211a11;border-color:#5a4222;background:transparent');b.onclick=fn;return b};
   if(G.scene){
     const{s,def}=G.scene,box=el('div','scene'),hd=el('div','hd'),host=el('div','host'),row=el('div','acts');m.style.display='block';m.scrollTop=0;
-    hd.append(el('small','',tr(def.head||'New station')+' · '+(def.year||G.year)),el('h3','',stName(s)));
-    box.append(hd,host,el('p','',tr(def.text)),el('small','src',`${tr(def.photo.t)} ${tr('Source:')} ${tr(def.photo.from)}. ${tr(def.note)}`),row);m.append(box);
+    hd.append(el('small','',tr(def.head||'New station')+' · '+(def.year||G.year)),el('h3','',def.title?tr(def.title):stName(s)));
+    box.append(hd,host,el('p','',tr(def.text)),el('small','src',(def.photo?`${tr(def.photo.t)} ${tr('Source:')} ${tr(def.photo.from)}. `:'')+tr(def.note)),row);m.append(box);
     const v=G.scene.view=self.OSLO_STATION.show(host,def,{tr,still:matchMedia('(prefers-reduced-motion:reduce)').matches,knock:()=>self.Sound?.tap?.(),bell:()=>self.Sound?.bell?.()}),btn=(t,fn,pri)=>{const b=el('button',pri?'pri':'sec',tr(t));b.type='button';if(!pri)b.style.cssText='color:#211a11;border-color:#5a4222;background:transparent';b.onclick=fn;row.append(b);return b},
       ways={},mark=()=>{for(const k in ways){const on=v.mode===k;ways[k].setAttribute('aria-pressed',on);ways[k].style.background=on?'#d9c79a':'transparent'}},way=(k,t)=>ways[k]=btn(t,()=>{v.set(v.mode===k?'build':k);mark()});
-    if(v.works){way('compare','Compare');way('turn','Turn the model');btn(def.down?'See it again':'Build again',()=>{v.again();mark()})}
+    if(v.works){if(def.photo)way('compare','Compare');way('turn','Turn the model');btn(def.down||def.depot?'See it again':'Build again',()=>{v.again();mark()})}
     btn('OK',closeScene,true).id='tycNext';nextWord();return}
   if(G.news){
     m.style.display='block';
@@ -1313,7 +1316,7 @@ function renderModal(){
           const val=Math.round((t.cost+(t.cars||[]).reduce((a,k)=>a+(CAR_TYPES[k]?.cost||0),0))*0.6);
           G.cash+=val;G.trains=G.trains.filter(q=>q.id!==t.id);if(G.selTrainId===t.id)G.selTrainId=null;
           self.Sound?.safe?.();renderModal();renderHud()});
-        acts.append(sell);top.append(inf,acts);box.append(top);
+        if(carScene(t.spec))acts.append(smBtn(tr('See the car'),()=>showCar(t.spec)));acts.append(sell);top.append(inf,acts);box.append(top);
         // Inline train editor (multi-stop route, consist carriages, locomotive upgrade)
         if(G.selTrainId===t.id){
           const ed=el('div','');ed.style.cssText='margin-top:8px;padding-top:8px;border-top:1px dashed rgba(90,66,34,.35)';
@@ -1349,7 +1352,7 @@ function renderModal(){
               if(G.cash<upCost){say(tr('Not enough cash'),1500);return}
               G.cash-=upCost;G.expYr+=upCost;G.yrLog.build+=upCost;
               t.spec=best.id;t.name=best.name;t.spd=best.spd;t.hill=best.hill;t.baseCap=best.cap;t.cap=best.cap;t.maint=best.maint;t.cost=best.cost;t.col=best.col;t.elec=!!best.elec;
-              self.Sound?.whistle?.();renderModal();renderHud()},true))}
+              self.Sound?.whistle?.();renderHud();showCar(best.id);renderModal()},true))}
           box.append(ed)}
         m.append(box)}}
     // 2. Buy new train
@@ -1367,8 +1370,8 @@ function renderModal(){
         if(G.cash<sp.cost){say(tr('Not enough cash'),1600);self.Sound?.buzz?.();return}
         if(sA.value===sB.value||!findPath(sA.value,sB.value)){say(tr('Pick two connected stations'),1800);return}
         G.cash-=sp.cost;G.expYr+=sp.cost;G.yrLog.build+=sp.cost;G.trains.push(mkTrain(sp,[sA.value,sB.value]));
-        self.Sound?.whistle?.();closeModal()},true);
-      d.append(info,b);m.append(d)}}
+        self.Sound?.whistle?.();closeModal();showCar(sp.id)},true);
+      d.append(info);if(carScene(sp.id))d.append(smBtn(tr('See the car'),()=>showCar(sp.id)));d.append(b);m.append(d)}}
 
   else if(G.modal==='bank'){
     hdr(tr('Stock market & Bank'));

@@ -1348,7 +1348,7 @@ function kjelsasLand(M,T,m){
   for(const[u,v,D]of[[493,432,190],[590,370,230],[535,465,160]]){const[x,y,z]=kP(u,v,D);hut(M,x-3,x+3,y-3,y+3,z-4,z,z+2.6,T.raft,{c:'#d9d3c3',tile:'#6b5a4c'})}
   set({c:hex('#a39a88'),m:PLASTER,t:-9,d:.01});{const P=[[590,535],[605,505],[622,500]].map(([u,v])=>kP(u,v,130));for(let i=0;i<2;i++)bar(P[i],P[i+1],2.4,.2)}}
 // a steam engine with its tender towards us, and two carriages behind it. x runs from the buffers of the tender
-function engine(M){const{set,box,bar,tube,poly}=M,K=hex('#2b2c30'),K2=hex('#4c4f55'),W=hex('#4a3a2c'),wheel2=(x,r)=>{for(const s of[-1,1]){set({c:K});tube([x,s*.72,r],[x,s*.86,r],r,r,16);set({c:hex('#b8b4aa')});tube([x,s*.72,r],[x,s*.9,r],r*.16,r*.16,8)}};
+function engine(M,n=2){const{set,box,bar,tube,poly}=M,K=hex('#2b2c30'),K2=hex('#4c4f55'),W=hex('#4a3a2c'),wheel2=(x,r)=>{for(const s of[-1,1]){set({c:K});tube([x,s*.72,r],[x,s*.86,r],r,r,16);set({c:hex('#b8b4aa')});tube([x,s*.72,r],[x,s*.9,r],r*.16,r*.16,8)}};
   set({c:K2});box([.25,-1.55,.95],[5.4,1.55,2.5]);box([.2,-1.62,2.45],[5.45,1.62,2.56]);box([.22,-1.62,1.55],[.27,1.62,1.62]);set({c:W,m:PLANK});box([.4,-1.15,2.55],[4.6,1.15,3.55]);set({c:K});box([.12,-1.6,.85],[.32,1.6,1.25]);
   for(const s of[-1,1]){set({c:K});tube([.25,s*.95,1.05],[-.18,s*.95,1.05],.09,.09,8);tube([-.18,s*.95,1.05],[-.26,s*.95,1.05],.25,.25,14);bar([.1,s*.45,1.0],[-.05,s*.5,.45],.07)}bar([.05,0,1.0],[-.15,0,.6],.1);
   set({c:hex('#c9c6bd')});tube([.2,0,2.78],[.02,0,2.78],.19,.21,14);set({c:hex('#fff6d8')});tube([.02,0,2.78],[0,0,2.78],.15,.15,14);set({c:K});tube([.2,-.9,1.55],[.05,-.9,1.55],.17,.17,10);
@@ -1357,7 +1357,7 @@ function engine(M){const{set,box,bar,tube,poly}=M,K=hex('#2b2c30'),K2=hex('#4c4f
   // the cab, the boiler and the chimney
   set({c:K2});box([5.6,-1.5,1.2],[7.4,1.5,3.5]);box([5.5,-1.62,3.5],[7.55,1.62,3.65]);set({c:C.glass,m:GLASS});for(const s of[-1,1])box([5.58,s*1.05-.22,2.75],[5.62,s*1.05+.22,3.25]);
   set({c:K});tube([7.4,0,2.35],[13.2,0,2.35],.78,.78,18);box([7.4,-1.2,1.25],[13.6,1.2,1.55]);tube([12.6,0,3.05],[12.6,0,4.15],.25,.3,12);tube([9.8,0,3.05],[9.8,0,3.6],.35,.3,12);for(const x of[8.2,9.8,11.4])wheel2(x,.82);wheel2(12.9,.42);
-  for(const x0 of[14.4,28]){set({c:hex('#43291c'),m:PLANK});box([x0,-1.5,1.1],[x0+12.6,1.5,3.3]);set({c:hex('#77756f')});box([x0-.1,-1.6,3.3],[x0+12.7,1.6,3.48]);box([x0+.4,-.8,3.48],[x0+12.2,.8,3.72]);for(let i=0;i<10;i++){set({c:C.glass,m:GLASS});for(const s of[-1,1])box([x0+.6+i*1.17,s*1.5-.012,2.1],[x0+1.4+i*1.17,s*1.5+.012,2.95])}for(const x of[x0+1.6,x0+3,x0+9.6,x0+11])wheel2(x,.46);set({c:K});box([x0+.6,-1,.6],[x0+12,1,1.1])}}
+  for(const x0 of[14.4,28].slice(0,n)){set({c:hex('#43291c'),m:PLANK});box([x0,-1.5,1.1],[x0+12.6,1.5,3.3]);set({c:hex('#77756f')});box([x0-.1,-1.6,3.3],[x0+12.7,1.6,3.48]);box([x0+.4,-.8,3.48],[x0+12.2,.8,3.72]);for(let i=0;i<10;i++){set({c:C.glass,m:GLASS});for(const s of[-1,1])box([x0+.6+i*1.17,s*1.5-.012,2.1],[x0+1.4+i*1.17,s*1.5+.012,2.95])}for(const x of[x0+1.6,x0+3,x0+9.6,x0+11])wheel2(x,.46);set({c:K});box([x0+.6,-1,.6],[x0+12,1,1.1])}}
 
 // ---------- Sagene: the tram depot, 1927. The wall of the hall is seen straight on, so all on it is placed by where it is in the photo, as 1600 wide
 const SF1=1800,SH=4.9,SD=33,sX=(u,D=SD)=>(u-800)*D/SF1,sZ=(v,D=SD)=>SH-(v-420)*D/SF1,
@@ -1407,6 +1407,116 @@ function ssCar(M){const{set,box,bar,tube,poly}=M,P=hex('#cbc5b3'),D=hex('#6f6a60
   set({c:hex('#efe6c4')});tube([0,0,1.35],[-.1,0,1.35],.14,.16,12);set({c:K});tube([-.02,0,1.35],[-.12,0,1.35],.06,.06,8);box([-.16,-B*.9,.55],[.2,B*.9,.72]);box([.5,-B+.12,.4],[L-.5,B-.12,.75]);for(const x of[2.1,6.9])for(const s of[-1,1])tube([x,s*.72,.38],[x,s*.84,.38],.38,.38,14);
   set({c:K});for(const y of[-.62,.62])for(const q of[-1,1]){bar([3+q*1.1,y,3.4],[3-q*.35,y*.9,4.25],.05);bar([3-q*.35,y*.9,4.25],[3+q*.55,y*.8,5.15],.04)}for(const z of[4.25,5.15])bar([3,-.6,z],[3,.6,z],.05);for(const q of[-1,1])bar([3+q*.55,-.8,5.18],[3+q*.55,.8,5.18],.055)}
 
+// ---------- Valkyrie plass, 1928: a stop under the square, on the first line under ground. We stand on the platform and look along the tracks. The camera is 1.2 m over the platform
+// 13: a colour that is not lit. 14: the same, but only seen from the inside, so that one can look into the vault from above
+const VLK={xl:-2.8,xr:12.7,xm:4.95,zs:2,zt:8,end:31,rail:-.77},vkV=(a,y)=>[VLK.xm-Math.cos(a)*(VLK.xr-VLK.xm),y,VLK.zs+Math.pow(Math.sin(a),.82)*(VLK.zt-VLK.zs)];
+function valkyrie(M,m,T){
+  const{set,box,bar,poly,tube}=M,{xl,xr,zs,end,rail}=VLK,q=(P,n)=>poly(P,null,n),glow=(x,y,z)=>{let g=0;for(let i=0;i<6;i++){const ly=[7,11.4,16,20,23.5,26.5][i];for(const[lx,lz]of[[.1,4.4],[11,4.2]])g+=Math.exp(-((y-ly+.4)**2)/2.2-((x-lx)**2+(z-lz)**2)/34)}return g};
+  // the vault, cast from the walls and up
+  const na=44,ny=120;for(let i=0;i<na;i++)for(let k=0;k<ny;k++){const a=Math.PI*i/na,b=Math.PI*(i+1)/na,y0=-4+36.1*k/ny,y1=-4+36.1*(k+1)/ny,c=vkV((a+b)/2,(y0+y1)/2),v=clamp(.29+.27*Math.min(1.5,glow(...c))+.05*Math.sin(c[0]*.7+c[1]*.23)-(c[1]<5?(5-c[1])*.03:0),.16,.93);
+    set({c:[v,v*.985,v*.95],m:14,t:T.frame+Math.sin((a+b)/2)*2+k*.002,d:.4,off:[0,0,-.8]});q([vkV(a,y0),vkV(b,y0),vkV(b,y1),vkV(a,y1)],[0,0,-1])}
+  // the walls under the vault, in panels with frames
+  const panel=(x,s,y0,y1,z0,z1,c,n,mm=PLAIN,t=T.board)=>{set({c:hex(c),m:mm,t:t+y0*.02,d:.35,off:[-s*1.5,0,0]});const X=x+s*n;q(s>0?[[X,y0,z0],[X,y1,z0],[X,y1,z1],[X,y0,z1]]:[[X,y1,z0],[X,y0,z0],[X,y0,z1],[X,y1,z1]],[s,0,0])};
+  for(const[x,s]of[[xl,1],[xr,-1]]){panel(x,s,-4,end,0,zs,'#b9b5aa',0);panel(x,s,-4,end,zs,zs+.16,'#4a4741',.05,PLAIN,T.trim);panel(x,s,-4,end,zs-.14,zs-.09,'#7d786e',.04,PLAIN,T.trim);panel(x,s,-4,end,0,.14,'#6d685f',.04);
+    for(let y=-3.6;y<end-2;y+=2.9){for(const[a,b,c,d]of[[y,y+.07,.14,zs-.2],[y+2.73,y+2.8,.14,zs-.2],[y,y+2.8,.2,.27],[y,y+2.8,zs-.33,zs-.26]])panel(x,s,a,b,c,d,'#7c776c',.03,PLAIN,T.trim+.2)}}
+  // the windows, the boards with advertisements, and the name
+  for(const[y0,y1]of[[4.4,5.35],[5.6,6.55],[6.8,7.75],[8.3,9.05],[9.25,10],[10.2,10.95]])panel(xl,1,y0,y1,.72,1.72,'#57534b',.06,GLASS,T.win);
+  for(const[y0,y1]of[[15.6,16.5],[16.65,17.35],[18.4,19.3],[19.45,20.2],[23,23.9]]){panel(xl,1,y0,y1,.9,1.7,'#2b2925',.07,PLAIN,T.win+.2);panel(xl,1,y0+.16,y1-.16,1.05,1.55,'#cfcabc',.08,PLAIN,T.win+.4)}
+  for(const[y0,y1]of[[15.6,17],[17.5,18.6],[21,22.2],[24,25]]){panel(xr,-1,y0,y1,.75,1.55,'#2b2925',.07,PLAIN,T.win+.2);panel(xr,-1,y0+.2,y1-.2,.9,1.4,'#c9c3b2',.08,PLAIN,T.win+.4)}
+  const name=(x,s,y0,y1,z0,z1)=>{panel(x,s,y0,y1,z0,z1,'#e6e2d5',.08,PLAIN,T.sign);const w=face(M,s>0?[x+.1,y0]:[x-.1,y1],[0,s,0]);words(M,w,.05,y1-y0-.05,z0+.04,z1-.04,0,0,T.sign+.2)};name(xl,1,1.25,4.1,1.22,1.75);name(xl,1,11.3,14.6,1.2,1.68);name(xr,-1,18.9,20.9,1.05,1.55);
+  // the benches
+  for(const[y0,y1]of[[4.3,6],[10.2,11.7]]){const wd=hex('#3a2c22');set({c:wd,m:GRAIN,t:T.bench+y0*.03,d:.4,off:[0,0,2]});for(let i=0;i<5;i++)box([-2.55+i*.11,y0,.44],[-2.47+i*.11,y1,.49]);for(let i=0;i<4;i++)box([-2.66,y0,.55+i*.11],[-2.62,y1,.63+i*.11]);for(const y of[y0+.05,y1-.11]){box([-2.68,y,0],[-2.6,y+.07,.96]);box([-2.09,y,0],[-2.02,y+.07,.64]);box([-2.68,y-.01,.62],[-2,y+.08,.67]);box([-2.64,y,.2],[-2.05,y+.06,.24])}}
+  // the platforms, and their edges
+  for(const[a,b,t]of[[xl,.52,T.plat],[8.2,xr,T.plat+.2]]){set({c:hex('#69645c'),m:GROUND,t,d:.6,off:[0,0,-1]});q([[a,-4,0],[b,-4,0],[b,27,0],[a,27,0]],[0,0,1]);set({c:hex('#b9b3a6'),m:PLASTER,t:t+.3,d:.4,off:[0,0,-1]});box(a<0?[b-.24,-4,-.14]:[a,-4,-.14],a<0?[b,27,.012]:[a+.24,27,.012]);set({c:hex('#6d685f'),m:PLASTER,t,d:.6});box(a<0?[b-.3,-4,rail-.1]:[a+.06,-4,rail-.1],a<0?[b-.08,27,-.14]:[a+.3,27,-.14])}
+  // the far end: the stairs, the gallery over the tracks, and the light from the street
+  const con=hex('#8f8b81'),dk=hex('#0d0c0b');
+  set({c:con,m:PLASTER,t:T.porch,d:.8,off:[0,0,4]});box([-1.1,end-.6,4.3],[10,end+1,4.75]);box([-1.1,end-.75,4.75],[10,end-.55,6.05]);box([-1.3,end-.8,6.0],[10.2,end-.5,6.16]);
+  for(const[x0,x1]of[[-1.1,-.25],[8.45,10]]){set({c:con,m:PLASTER,t:T.porch+.1,d:.8,off:[0,0,-3]});box([x0,end-.5,rail],[x1,end+.6,4.4])}box([4.27,end-1,rail],[4.57,end-.7,4.3]);
+  // stairs: x0, x1 at the foot, how far they move towards the middle on the way up
+  for(const[x0,x1,dx]of[[-2.75,-1.15,.35],[10.15,11.9,-.75]]){for(let i=0;i<20;i++){const y=26.2+i*.24,z=i*.19,o=dx*i/20;set({c:hex(i%2?'#5c574f':'#6b665d'),m:PLASTER,t:T.porch+.3+i*.04,d:.3,off:[0,0,1.5]});box([x0+o,y,z-.25],[x1+o,y+.26,z])}
+    set({c:hex('#b4afa3'),m:PLASTER,t:T.porch+1.1,d:.5,off:[0,0,1.5]});for(const x of[x0,x1]){bar([x,26.2,.9],[x+dx,31,4.55],.14,.3);box([x-.12,26,0],[x+.12,26.3,1.15])}
+    set({c:con,m:PLASTER,t:T.porch+.2,d:.6});poly([[x0-.1,31.2,rail],[x1+.1,31.2,rail],[x1+.1,31.2,6.2],[x0-.1,31.2,6.2]],null,[0,-1,0])}
+  // the wall round the end, up to the vault, with an opening high up where the daylight comes in
+  const prof=x=>{const c=clamp((VLK.xm-x)/(xr-VLK.xm),-1,1);return zs+Math.pow(Math.sin(Math.acos(c)),.82)*(VLK.zt-zs)};
+  set({c:hex('#8d897f'),m:PLASTER,t:T.frame+2.2,d:.6});for(let i=0;i<60;i++){const a=xl+(xr-xl)*i/60,b=xl+(xr-xl)*(i+1)/60,mid=(a+b)/2,lo=mid>-.3&&mid<8.5?4.75:mid>xl&&mid<xr?0:0,hi=[prof(a),prof(b)];const piece=(z0,z1a,z1b)=>poly([[a,end+1,z0],[b,end+1,z0],[b,end+1,z1b],[a,end+1,z1a]],null,[0,-1,0]);
+    if(mid>2.1&&mid<6.4){piece(lo,6.15,6.15);if(Math.min(...hi)>7.4){M.S.c=hex('#8d897f');poly([[a,end+1,7.4],[b,end+1,7.4],[b,end+1,hi[1]],[a,end+1,hi[0]]],null,[0,-1,0])}}else piece(lo,hi[0],hi[1])}
+  set({c:[1,.99,.93],m:13,t:T.mast+.5,d:.4});poly([[2.1,end+1.2,6.15],[6.4,end+1.2,6.15],[6.4,end+1.2,7.4],[2.1,end+1.2,7.4]],null,[0,-1,0]);set({c:hex('#6a665e'),t:T.mast+.7,d:.3});for(let x=2.4;x<6.3;x+=.36)box([x,end+1,6.15],[x+.05,end+1.1,7.4])}
+function valkyrieLand(M,T,m){
+  const R=rng(49),{set,box,bar,poly,tube}=M,{xl,xr,end,rail}=VLK;
+  // the bed of the tracks, the rails and the tunnel into the dark
+  set({c:hex('#3d3a34'),m:GROUND,t:-9,d:.01});poly([[.4,-4,rail-.18],[8.35,-4,rail-.18],[8.35,90,rail-.18],[.4,90,rail-.18]],null,[0,0,1]);
+  for(let i=0;i<900;i++){const x=.6+R()*7.5,y=-2+R()*R()*30,s=.025+R()*.045;set({c:hex(['#5b564e','#6e695f','#46423c'][i%3]),m:PLASTER,t:-9,d:.01});box([x-s,y-s,rail-.18],[x+s,y+s,rail-.18+s])}
+  for(const[x,t]of[[2.27,0],[6.2,.2]])rails(M,[[x,-4,rail],[x,14,rail],[x,31,rail],[x,90,rail]],T.track+t,{gauge:.72,c:hex('#a7a39b')});
+  set({c:hex('#0b0a09'),m:13,t:-9,d:.01});for(const x of[-.25,8.45])poly([[x,end+.6,rail],[x,90,rail],[x,90,4.3],[x,end+.6,4.3]],null,[x<0?1:-1,0,0]);poly([[-.25,end+.6,4.3],[8.45,end+.6,4.3],[8.45,90,4.3],[-.25,90,4.3]],null,[0,0,-1]);poly([[-.25,90,rail],[8.45,90,rail],[8.45,90,4.3],[-.25,90,4.3]],null,[0,-1,0]);
+  for(const[y,x]of[[37,3.4],[46,2.4],[56,2],[68,1.7],[31.5,4]]){const z=y<32?3.9:2.6;ball(M,[x,y,z],y<32?.14:.17,[1,.96,.82],T.mast+1.2,[0,0,0]);set({c:hex('#3a3630'),t:T.mast,d:.4});bar([x,y,z],[x,y,4.3],.03)}
+  // the globes on their rods, lit one after the other from the far end
+  const globe=(x,y,z,r,t)=>{set({c:hex('#2a2825'),t:T.lamp,d:.4,off:[0,0,3]});bar([x,y,z+r],[x,y,7.6],.025);tube([x,y,z+r*.9],[x,y,z+r*1.25],r*.3,r*.2,10);for(let i=0;i<14;i++)for(let k=0;k<10;k++){const P=(i,k)=>{const a=i/14*6.2832,b=k/10*Math.PI;return[x+Math.sin(b)*Math.cos(a)*r,y+Math.sin(b)*Math.sin(a)*r,z-Math.cos(b)*r*1.35]};set({c:k<5?[.55,.53,.47]:[1,.98,.9],m:13,t,d:.25});poly([P(i,k),P(i+1,k),P(i+1,k+1),P(i,k+1)])}};
+  [[6.9,4.05],[9.9,4.05],[12.9,4.05],[16.2,4.05],[19.6,4.1],[23,4.1]].forEach(([y,z],i)=>globe(.06,y,z-.06,.21,T.lit-i*.12));
+  [[12.4,4.25],[16,4.25],[19.6,4.2],[24,4.1]].forEach(([y,z],i)=>globe(9.6,y,z,.19,T.lit+.1-i*.12));
+  // the wires under the vault, hung in thin rods
+  set({c:hex('#26241f'),t:T.mast+.4,d:.4,off:[0,0,2]});for(const[x,z]of[[2.9,3.95],[6.9,3.95]]){bar([x,-3,z],[x,end+20,z],.04);for(let y=4.6;y<29;y+=3.4){for(const e of[-.22,.22])bar([x+e,y,z+.12],[x+e,y,vkV(Math.acos(clamp((VLK.xm-x-e)/(VLK.xr-VLK.xm),-1,1)),y)[2]],.012);box([x-.3,y-.04,z+.08],[x+.3,y+.04,z+.16])}}
+  for(const y of[8,14.4,22])bar([xl+1.2,y,5.4],[xr-1.2,y,5.4],.012)}
+
+// ---------- Ljan on the Østfold line: the station of 1923, with the island platform and the curving track. The camera stands 1.5 m over the platform. JF: the lens, 575: the horizon
+const JF=1700,JH=1.5,jP=(u,v,D)=>[(u-800)*D/JF,D,JH-(v-575)*D/JF],JG=-1.2,
+  // the two edges of the island platform, and the track to the left of it, as [y, x]
+  JL=[[-20,4],[4.3,1.62],[6.6,.39],[9.3,-1.09],[13.8,-3.8],[20.4,-7.2],[27,-10.3],[38.6,-14],[70,-24]],JR=[[-20,9],[10.9,5.1],[18.9,2.2],[28,-3.7],[38.6,-10.5],[70,-23]],
+  JT=[[-40,8],[-2,1.6],[6.7,-1.31],[14,-5.6],[28,-12.4],[49,-19.7],[90,-34]],JU=[[-40,13],[-2,9.6],[11,6.8],[19,3.9],[28,-2],[40,-9.6],[90,-33]],
+  jPath=(T,z,y0,y1,n=40)=>Array.from({length:n+1},(_,i)=>{const y=y0+(y1-y0)*i/n;return[tab(T,y),y,z]});
+// a house turned a little: o the front left corner, e along the front, f into the house. L long, W deep, g the ground, h the eaves, r the ridge
+function jHouse(M,T,t,o,L,W,h,r,{wall='#e6e2d6',tile='#8a6a58',trim='#6f6a62',e=.45}={}){const E=[.905,.426],F=[-.426,.905],P=(a,b,z)=>[o[0]+E[0]*a+F[0]*b,o[1]+E[1]*a+F[1]*b,z],{set,poly,bar}=M,mid=P(L/2,W/2,(JG+h)/2);
+  const C=[[0,0],[L,0],[L,W],[0,W]];for(let i=0;i<4;i++){const[a,b]=C[i],[c,d]=C[(i+1)%4],l=Math.abs(c-a)+Math.abs(d-b);for(let k=0;k<5;k++){const z0=JG+(h-JG)*k/5,z1=JG+(h-JG)*(k+1)/5;set({c:hex(wall),m:PLASTER,t:t+k*.14,d:.35,off:[0,0,-1]});out(M,[P(a,b,z0),P(c,d,z0),P(c,d,z1),P(a,b,z1)],mid)}}
+  const R=r>h?Math.min(W/2,L/2)*.85:0,A=P(-e,-e,h),B=P(L+e,-e,h),Cc=P(L+e,W+e,h),D=P(-e,W+e,h),r0=P(R,W/2,r),r1=P(L-R,W/2,r);
+  for(const Q of[[A,B,r1,r0],[B,Cc,r1],[Cc,D,r0,r1],[D,A,r0]])slope(M,Q,t+.9,.6,hex(tile),TILE,hex(trim));set({c:hex(trim),m:PLASTER,t:t+.8,d:.4,off:[0,0,1.5]});for(const[p,q]of[[A,B],[B,Cc],[Cc,D],[D,A]])bar([p[0],p[1],h-.12],[q[0],q[1],h-.12],.16,.22);
+  // windows: side 0 front, 1 right, 2 back, 3 left; a along it, w wide, from z0 to z1
+  const face4=[[P(0,0,0),E],[P(L,0,0),F],[P(L,W,0),[-E[0],-E[1]]],[P(0,W,0),[-F[0],-F[1]]]];
+  return{P,win(side,a,w,z0,z1,{frame='#f4f1e8',glass=C_GLASS,n=.06,arch=0}={}){const[p,A2]=face4[side],N=[A2[1],-A2[0]],at=(x,z,k)=>[p[0]+A2[0]*x+N[0]*k,p[1]+A2[1]*x+N[1]*k,z],quad=(x0,x1,y0,y1,k)=>out(M,[at(x0,y0,k),at(x1,y0,k),at(x1,y1,k),at(x0,y1,k)],mid);
+    set({c:hex(frame),t:t+1.4,d:.3,off:[N[0]*.8,N[1]*.8,0]});quad(a-w/2-.09,a+w/2+.09,z0-.09,z1+.09,n);set({c:glass,m:GLASS,t:t+1.5,d:.3,off:[N[0]*.8,N[1]*.8,0]});quad(a-w/2,a+w/2,z0,z1,n+.02);if(arch){M.poly(Array.from({length:9},(_,i)=>{const q=Math.PI*(1-i/8);return at(a+Math.cos(q)*w/2,z1+Math.sin(q)*w/2,n+.02)}),null,[N[0],N[1],0])}
+    set({c:hex(frame),t:t+1.6,d:.3,off:[N[0]*.8,N[1]*.8,0]});quad(a-.025,a+.025,z0,z1,n+.04);quad(a-w/2,a+w/2,z0+(z1-z0)*.62,z0+(z1-z0)*.62+.05,n+.04)}}}
+const C_GLASS=[.13,.16,.18];
+function ljan(M,m,T){
+  const{set,box,bar,poly,tube}=M,white=hex('#ece9df'),iron=hex('#3a3835');
+  // the station house, with the lower wing before it
+  const h=jHouse(M,T,T.frame,[8.2,37],10.5,8,5.2,8.3);for(const a of[2.6,7]){h.win(0,a,1.05,3.0,4.5)}h.win(0,8.7,.8,3.6,3.75,{arch:1});for(let i=0;i<5;i++)h.win(3,1+i*1.45,.6,3.0,4.5);for(let i=0;i<3;i++)h.win(3,2.4+i*1.5,.8,-.9,1.5,{arch:1,frame:'#5d5348'});h.win(3,.9,.7,-.3,1.5);h.win(3,6.9,.7,-.3,1.5);
+  for(const[a,b]of[[3,3.2],[6.5,4.6]]){const p=h.P(a,b,0);set({c:hex('#85756a'),m:BRICK,t:T.chim,d:.4,off:[0,0,3]});box([p[0]-.35,p[1]-.35,6.8],[p[0]+.35,p[1]+.35,9.2])}
+  const w=jHouse(M,T,T.frame2,[7.4,33.4],10,3.4,2.1,2.1,{e:.3});set({c:hex('#6f6a62'),m:PLASTER,t:T.roof,d:.5,off:[0,0,2]});{const A=w.P(-.3,-.3,2.1),B=w.P(10.3,-.3,2.1),ap=w.P(5,-.3,3.15),A2=w.P(-.3,3.6,2.1),B2=w.P(10.3,3.6,2.1),ap2=w.P(5,3.6,3.15);set({c:white,m:PLASTER,t:T.roof,d:.5,off:[0,0,2]});out(M,[A,B,ap],w.P(5,1.5,2.4));for(const Q of[[A,ap,ap2,A2],[ap,B,B2,ap2]])slope(M,Q,T.roof+.2,.5,hex('#6d625a'),TILE,hex('#6f6a62'))}
+  for(const a of[4,5.9,7.8])w.win(0,a,1.25,.3,1.35);w.win(3,1.6,.8,-1.1,1.1,{frame:'#6f6a62'});
+  // the little house with rooms above and a porch to wait in
+  const s=jHouse(M,T,T.porch,[-1.8,45.5],3.8,4.2,4.3,5.8,{e:.4});s.win(0,1.9,1.5,2.7,3.75);for(let i=0;i<3;i++)s.win(3,.9+i*1.2,.4,2.7,3.75);s.win(3,2.6,.75,-1.2,1.0,{frame:'#6f6a62'});set({c:hex('#1c1a17'),t:T.win,d:.3});{const q=(a,z)=>s.P(a,-.04,z);poly([q(.7,JG),q(3.1,JG),q(3.1,1.15),q(.7,1.15)],null,[.43,-.9,0])}
+  set({c:white,m:PLASTER,t:T.porch+1.2,d:.4,off:[0,0,2]});for(const a of[.35,1.3,2.6,3.5]){const p=s.P(a,-1.3,0);tube([p[0],p[1],JG],[p[0],p[1],1.35],.13,.11,12)}{const A=s.P(.1,-1.6,1.4),B=s.P(3.75,-1.6,1.4),ap=s.P(1.92,-1.6,2.1),A2=s.P(.1,0,1.4),B2=s.P(3.75,0,1.4),ap2=s.P(1.92,0,2.1);out(M,[A,B,ap],s.P(1.9,-.5,1.5));slope(M,[A,ap,ap2,A2],T.porch+1.4,.4,hex('#6d625a'),TILE,hex('#6f6a62'));slope(M,[ap,B,B2,ap2],T.porch+1.45,.4,hex('#6d625a'),TILE,hex('#6f6a62'))}
+  // the clock
+  {const[x,y,z]=jP(972,576,36);set({c:iron,t:T.sign,d:.4,off:[0,0,2]});bar([x,y,JG],[x,y,z-.35],.08);disc(M,face(M,[x-.5,y],X1),.5,z,.4,0,C.iron,T.sign+.1);disc(M,face(M,[x-.5,y-.02],X1),.5,z,.33,0,hex('#eeebe0'),T.sign+.2);set({c:iron,t:T.sign+.3,d:.3});bar([x,y-.06,z],[x,y-.06,z+.26],.04);bar([x,y-.06,z],[x-.18,y-.06,z+.02],.05)}
+  // the shelter out on the platform
+  {const[x0,x1,y]=[-11.5,-8.7,39];set({c:white,m:PLASTER,t:T.porch+.3,d:.5,off:[0,0,-2]});box([x0,y+1.6,0],[x1,y+1.8,1.85]);box([x0,y,0],[x0+.15,y+1.8,1.85]);box([x1-.15,y,0],[x1,y+1.8,1.85]);box([x0-.15,y-.25,1.8],[x1+.15,y+2,2]);const A=[x0-.2,y-.3,2],B=[x1+.2,y-.3,2],ap=[(x0+x1)/2,y-.3,2.55],A2=[x0-.2,y+2,2],B2=[x1+.2,y+2,2],ap2=[(x0+x1)/2,y+2,2.55];out(M,[A,B,ap],[(x0+x1)/2,y+1,2.1]);slope(M,[A,ap,ap2,A2],T.porch+.5,.4,hex('#6d625a'),TILE,hex('#6f6a62'));slope(M,[ap,B,B2,ap2],T.porch+.55,.4,hex('#6d625a'),TILE,hex('#6f6a62'));set({c:hex('#24211d'),t:T.porch+.8,d:.3});box([x0+.15,y+1.55,0],[x1-.15,y+1.6,1.8])}
+  // the white benches, and what someone has left on the near one
+  const bench=(x0,x1,y,t)=>{set({c:hex('#f1eee4'),m:GRAIN,t,d:.4,off:[0,0,2]});for(let i=0;i<4;i++)box([x0,y+i*.12,.42],[x1,y+.1+i*.12,.47]);for(const x of[x0+.04,x1-.11]){box([x,y,0],[x+.07,y+.07,.62]);box([x,y+.46,0],[x+.07,y+.53,.95]);box([x-.01,y-.03,.6],[x+.09,y+.53,.66])}box([x0,y+.48,.82],[x1,y+.52,.95]);box([x0,y+.48,.52],[x1,y+.52,.58]);const n=Math.round((x1-x0)/.09);for(let i=0;i<n;i++)box([x0+i*.09+.015,y+.49,.56],[x0+i*.09+.06,y+.51,.84])};
+  bench(1.95,3.3,7.75,T.bench);bench(-3.25,-2.35,18.1,T.bench+.2);set({c:hex('#23201c'),m:GRAIN,t:T.bench+.4,d:.35,off:[0,0,1.5]});box([2.45,7.9,.47],[2.78,8.05,.72]);box([2.8,7.92,.47],[3.0,8.04,.66]);
+  // the flagstaff, the telephone pole, the lamps on their wires
+  {const x=(300-800)*34/JF;set({c:hex('#e6e3da'),t:T.mast,d:.5,off:[0,0,-8]});tube([x,34,0],[x,34,12.2],.11,.06,8)}
+  set({c:hex('#3c352d'),m:GRAIN,t:T.mast+.1,d:.45,off:[0,0,-6]});tube([7.8,20,-1],[7.8,20,5.3],.1,.08,8);for(const z of[5.15,4.75,4.35]){bar([7.4,20,z],[8.2,20,z],.05);for(const e of[-.35,-.15,.15,.35])box([7.8+e-.03,19.97,z],[7.8+e+.03,20.03,z+.1])}
+  const lamp=(u,v,D,t)=>{const[x,y,z]=jP(u,v,D);set({c:iron,t,d:.4,off:[0,0,2]});bar([x,y,z+.2],[x,y,z+.5],.015);tube([x,y,z+.02],[x,y,z+.2],.17,.06,12);ball(M,[x,y,z-.06],.1,hex('#f4f0da'),t+.2,[0,0,1])};lamp(1085,66,12,T.lamp);lamp(393,362,24,T.lamp+.2);
+  set({c:hex('#4a453e'),t:T.mast+.3,d:.3,off:[0,0,3]});for(const[a,b,D]of[[[0,328],[640,350],24],[[640,350],[1600,262],24],[[0,442],[600,505],40],[[900,0],[1085,40],12]])bar(jP(...a,D),jP(...b,D),.012)}
+function ljanLand(M,T,m){
+  const R=rng(51),{set,box,bar,poly,tube}=M,rail=-.8,n1=(x,y)=>Math.sin(x*.7+y*.31)*.5+Math.sin(x*.23-y*.47+1)*.5,rise=(x,y)=>x>18?Math.min(16,(x-18)*.34):0,far=(x,y)=>y>80?-7-Math.min(9,(y-80)*.2)+Math.max(0,y-150)*.1:0,
+    h=(x,y)=>{const r=tab(JU,y),t=tab(JT,y);if(y>80)return far(x,y)+rise(x,y)*.7;if(x<t-2.6)return-1.1-Math.min(12,(t-2.6-x)*.55);if(x>r+1.6)return JG-.02+rise(x,y);return rail-.16};
+  const Xs=[-200,-110,-70,-48,-36,-28,-22,-17,-13,-9,-6,-3,0,3,6,9,12,15,18,22,28,36,48,64,90,130,200],Ys=[-30,-6,0,3,6,9,12,15,18,21,24,28,32,36,40,45,52,60,70,80,90,105,125,150,180,220,280,360];
+  net(M,Xs.length-1,Ys.length-1,(i,k)=>[Xs[i],Ys[k],h(Xs[i],Ys[k])],(x,y)=>{const t=tab(JT,y),r=tab(JU,y);return y<80&&x>t-2.6&&x<r+1.6?hex(n1(x*3,y*3)+R()*.6>.5?'#a39d92':'#8d877c'):x>r+1.6&&y<62&&x<20?hex(n1(x*2,y*2)>0?'#bdb6a7':'#b3ac9d'):hex(n1(x*.4,y*.4)>0?'#49553a':'#556042')});
+  // the island platform with its face of dark timber, and the gravel on it
+  const N=44,at=(T_,y,z)=>[tab(T_,y),y,z];for(let i=0;i<N;i++){const y0=-6+i*52/N,y1=-6+(i+1)*52/N;if(tab(JL,y1)>tab(JR,y1)-.6)continue;set({c:hex(i%2?'#cbc5b7':'#c6c0b2'),m:GROUND,t:T.plat+i*.015,d:.4,off:[0,0,-1]});poly([at(JL,y0,0),at(JR,y0,0),at(JR,y1,0),at(JL,y1,0)],null,[0,0,1]);
+    for(const[E,s]of[[JL,-1],[JR,1]]){set({c:hex('#524c44'),m:PLASTER,t:T.plat+i*.015,d:.4,off:[0,0,-1]});out(M,[at(E,y0,rail),at(E,y1,rail),at(E,y1,-.02),at(E,y0,-.02)],[tab(E,y0)-s,(y0+y1)/2,-.4]);set({c:hex('#a9a296'),m:PLASTER,t:T.plat+.3+i*.015,d:.3});bar([tab(E,y0),y0,-.03],[tab(E,y1),y1,-.03],.16,.09)}}
+  rails(M,jPath(JT,rail,-30,85,60),T.track,{gauge:.72,c:hex('#8a857c')});rails(M,jPath(JU,rail,-30,85,60),T.track+.15,{gauge:.72,c:hex('#8a857c')});
+  // the fences of iron along the far track, and before the wing
+  const fence2=(y0,y1,off,zb,t)=>{const n=Math.round(Math.abs(y1-y0)/1.4)||1;let prev;for(let i=0;i<=n;i++){const y=y0+(y1-y0)*i/n,x=tab(JU,y)+off;set({c:hex('#b8b5ac'),t:t+i*.02,d:.35,off:[0,0,1.5]});bar([x,y,zb],[x,y,zb+1.15],.06);if(prev)for(const z of[.55,1.12])bar([prev[0],prev[1],zb+z],[x,y,zb+z],.035);if(prev)for(let k=1;k<6;k++){const px=prev[0]+(x-prev[0])*k/6,py=prev[1]+(y-prev[1])*k/6;bar([px,py,zb+.1],[px,py,zb+1.1],.008)}prev=[x,y]}};fence2(21,40,1.7,rail,T.bench);
+  {const P=[jP(1215,700,31),jP(1600,700,31)];set({c:hex('#4a4640'),t:T.bench+.4,d:.35,off:[0,0,1.5]});for(let i=0;i<=8;i++){const x=P[0][0]+(P[1][0]-P[0][0])*i/8;bar([x,31,JG],[x,31,.28],.05)}for(const z of[-.3,.25])bar([P[0][0],31,z],[P[1][0],31,z],.04)}
+  // the big trees behind the houses, and the woods up the hill and across the valley
+  const S=[[300,470],[620,430],[680,340],[760,372],[830,300],[900,272],[950,312],[1000,222],[1070,192],[1150,232],[1200,282],[1270,272],[1340,232],[1450,208],[1600,165],[2000,150]].map(([u,v])=>[Math.atan((u-800)/JF),(575-v)/JF]);
+  for(let i=0;i<120;i++){const a=-.12+((i*.618)%1)*.62,d=52+((i*.387)%1)*26,x=Math.sin(a)*d,y=Math.cos(a)*d,z=h(x,y),H=Math.max(3,JH+d*(tab(S,a)-R()*.05)-z);if(i%3)bush(M,R,x,y,z+H*.12,H*.24,H*.86,hex(['#3f5230','#4b5e36','#354527'][i%3]),260,2.4);else spruce(M,R,x,y,z-.3,Math.min(20,H))}
+  {const[x,y]=jP(1070,575,50),z=h(x,y);for(let i=0;i<3;i++)bush(M,R,x+i-1,y+i,z+5+i*.6,2.8,7,hex('#52663a'),420,2.2)}
+  hut(M,...(()=>{const[x,y,z]=jP(745,372,92);return[x-4,x+4,y,y+7,z-5,z,z+3]})(),T.raft,{c:'#6f5c4a',tile:'#4d4540'});
+  for(const[u,D,W]of[[520,140,6],[300,160,7],[60,110,5],[150,190,6]]){const x=(u-800)*D/JF,z=h(x,D)+2;hut(M,x-W/2,x+W/2,D,D+4,z-3,z+2,z+3.8,-9,{c:'#cfc8b8',tile:'#5d5048',e:.4})}
+  wood(M,R,Array.from({length:1900},(_,i)=>{const a=-.75+((i*.618)%1)*.8,d=95+((i*.387)%1)*170,x=Math.sin(a)*d,y=Math.cos(a)*d;return[x,y,h(x,y)-1,6+R()*6]}),hex('#3b4a34'));
+  hills(M,0,0,JH,[[330,.066,'#4c5a46',5],[430,.085,'#8d98a0',5]],-1,1,-30)}
+
 // ---------- drawing
 const VS=`#version 300 es
 layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 c;layout(location=3)in float m;layout(location=4)in vec2 uv;layout(location=5)in vec2 td;layout(location=6)in vec3 off;layout(location=7)in float rev;
@@ -1415,10 +1525,10 @@ void main(){float k=clamp((T-td.x)/td.y,0.,1.),e=1.-k,b=1.-e*e*e*(1.-1.1*k*step(
 const CUT=`float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 void cut(){if(R>0.){float s=M==2.?.2:.165,r=floor(U.y/s),f=K*(ceil(R/s)+.5),g=clamp(f-r,0.,1.);if(g<=0.||fract(U.x*.11+h1(r)*.3)>g*1.02&&g<1.)discard;}}`;
 const FS=`#version 300 es
-precision highp float;precision highp sampler2DShadow;in vec3 P,N,Co,S;in vec2 U;flat in float M,K,R;uniform vec3 eye,sun;uniform float old,far,snow;uniform sampler2DShadow sh;uniform sampler2D tx;out vec4 o;${CUT}
+precision highp float;precision highp sampler2DShadow;in vec3 P,N,Co,S;in vec2 U;flat in float M,K,R;uniform vec3 eye,sun;uniform float old,far,snow,ind;uniform sampler2DShadow sh;uniform sampler2D tx;out vec4 o;${CUT}
 float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 vec3 sky(vec3 d){float z=clamp(d.z,0.,1.);return mix(vec3(.93,.92,.87),vec3(.55,.70,.86),pow(z,.6));}
-void main(){cut();vec3 n=normalize(N),c=Co,v=normalize(eye-P);if(!gl_FrontFacing)n=-n;float sp=0.;
+void main(){cut();if(M==14.&&gl_FrontFacing)discard;vec3 n=normalize(N),c=Co,v=normalize(eye-P);if(!gl_FrontFacing)n=-n;float sp=0.;
  if(M==1.){float y=U.y/.165,r=floor(y),f=fract(y);c*=.8+.38*h1(r*3.1+floor(U.x*.21+h1(r)*4.));c*=mix(.38,1.,smoothstep(0.,.13,f));c*=1.+.14*smoothstep(.75,1.,f);c*=.93+.14*ns(vec2(U.x*2.2,U.y*46.));n=normalize(n+vec3(0,0,.22*(f-.6)));}
  else if(M==2.){float y=U.y/.2,r=floor(y),f=fract(y),x=U.x/.24+mod(r,2.)*.5,i=floor(x),g=fract(x)-.5;float a=length(vec2(g*1.05,(1.-f)*.62-.12));c*=.74+.5*h2(vec2(i,r));c*=mix(1.,.5,smoothstep(.42,.52,length(vec2(g,max(0.,.42-f)*1.1))));c*=mix(.62,1.,smoothstep(0.,.1,abs(f-.02)));c*=mix(.7,1.,smoothstep(.0,.07,.5-abs(g)));sp=.12;}
  else if(M==3.){float f=pow(1.-max(dot(n,v),0.),3.);vec3 r=reflect(-v,n);c=mix(c*(.7+.5*U.y),sky(r),.16+.6*f);sp=.5;}
@@ -1432,8 +1542,8 @@ void main(){cut();vec3 n=normalize(N),c=Co,v=normalize(eye-P);if(!gl_FrontFacing
  else if(M==12.){float x=U.x/.2,i=floor(x),f=fract(x);c*=.78+.4*h1(i*1.7);c*=mix(.42,1.,smoothstep(0.,.14,f))*(1.+.1*step(.6,f));c*=.92+.16*ns(vec2(U.x*40.,U.y*1.6));}
  else if(M==8.){c*=.6+.75*ns(P.xz*3.3+P.y*2.);}
  if(snow>0.&&M!=9.){float z=smoothstep(.45,.62,n.z)*smoothstep(-.15,.15,snow*1.3-.15-ns(P.xy*1.1)*(.3+1.7*(1.-n.z)));c=mix(c,vec3(.93,.95,.98)*(.94+.08*ns(P.xy*2.)),z);}
- float d=max(dot(n,sun),0.),q=0.;vec2 e=vec2(1./2048.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)q+=texture(sh,vec3(S.xy+vec2(i,j)*e,S.z-.0012-.0016*(1.-d)));q/=9.;if(S.x<0.||S.x>1.||S.y<0.||S.y>1.)q=1.;
- float ao=mix(.62,1.,clamp((P.z+.5)/1.6,0.,1.));vec3 amb=mix(vec3(.30,.27,.23),vec3(.50,.55,.62),n.z*.5+.5)*ao;c=c*c*(amb*1.05+vec3(1.55,1.42,1.2)*d*q);c+=sp*q*pow(max(dot(reflect(-sun,n),v),0.),24.);c=sqrt(c/(1.+c*.35));
+ float d=max(dot(n,sun),0.),q=0.;vec2 e=vec2(1./2048.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)q+=texture(sh,vec3(S.xy+vec2(i,j)*e,S.z-.0012-.0016*(1.-d)));q/=9.;if(S.x<0.||S.x>1.||S.y<0.||S.y>1.)q=1.;if(ind>0.)q=.35;
+ float ao=mix(.62,1.,clamp((P.z+.5)/1.6,0.,1.));vec3 amb=mix(vec3(.30,.27,.23),vec3(.50,.55,.62),n.z*.5+.5)*ao;c=c*c*(amb*1.05+vec3(1.55,1.42,1.2)*d*q);c+=sp*q*pow(max(dot(reflect(-sun,n),v),0.),24.);c=sqrt(c/(1.+c*.35));if(ind>0.)c*=1.18;if(M>12.5)c=Co;
  float D=length(eye-P);c=mix(c,vec3(.86,.86,.83),1.-exp(-pow(D/far,2.4)));
  float g=dot(c,vec3(.36,.52,.12));g=mix(g,smoothstep(.02,.92,g),.6);c=mix(c,vec3(g*1.0,g*.965,g*.965),old);o=vec4(c,1.);}`;
 const DS=`#version 300 es
@@ -1468,7 +1578,7 @@ function make(canvas,def){
         const P=r.P,l=P.slice(1).map((q,i)=>Math.hypot(...sub(q,P[i])));let s=l.reduce((a,b)=>a+b,0)*(1-Math.pow(1-k,2.2)),i=0;while(i<l.length-1&&s>l[i])s-=l[i++];const A=P[i],B=P[i+1],q=s/l[i],d=[A[0]-B[0],A[1]-B[1]],n=Math.hypot(...d)*(r.back?-1:1);return[add(A,sub(B,A),q),[d[0]/n,d[1]/n]]}).filter(Boolean);
       const both=P=>{gl.uniform1f(P.u.T,t);gl.uniformMatrix4fv(P.u.L,false,Lm);gl.uniform3f(P.u.mv,0,0,0);gl.uniform2f(P.u.ro,1,0);gl.bindVertexArray(house.a);gl.drawArrays(gl.TRIANGLES,0,house.n);gl.bindVertexArray(tram.a);for(const[q,z]of cars){gl.uniform3f(P.u.mv,...q);gl.uniform2f(P.u.ro,...z);gl.drawArrays(gl.TRIANGLES,0,tram.n)}};
       gl.enable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,Z,Z);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(B.p);gl.uniformMatrix4fv(B.u.V,false,Lm);both(B);
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(A.p);gl.uniformMatrix4fv(A.u.V,false,Vm);gl.uniform3f(A.u.eye,c[0],c[1],c[2]);gl.uniform3f(A.u.sun,...sun);gl.uniform1f(A.u.old,o.old||0);gl.uniform1f(A.u.far,def.far||78);gl.uniform1f(A.u.snow,T.snow?clamp((t-T.snow)/1.6,0,1):0);gl.bindTexture(gl.TEXTURE_2D,tx);gl.uniform1i(A.u.sh,0);gl.uniform1i(A.u.tx,1);both(A);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(A.p);gl.uniformMatrix4fv(A.u.V,false,Vm);gl.uniform3f(A.u.eye,c[0],c[1],c[2]);gl.uniform3f(A.u.sun,...sun);gl.uniform1f(A.u.old,o.old||0);gl.uniform1f(A.u.far,def.far||78);gl.uniform1f(A.u.ind,def.indoor||0);gl.uniform1f(A.u.snow,T.snow?clamp((t-T.snow)/1.6,0,1):0);gl.bindTexture(gl.TEXTURE_2D,tx);gl.uniform1i(A.u.sh,0);gl.uniform1i(A.u.tx,1);both(A);
       gl.depthFunc(gl.LEQUAL);gl.useProgram(Sk.p);gl.uniform1f(Sk.u.pit,c[4]*.6);gl.uniform1f(Sk.u.old,o.old||0);gl.bindVertexArray(none);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)},
     free(){gl.getExtension('WEBGL_lose_context')?.loseContext()}};
   return S}
@@ -1480,15 +1590,15 @@ function show(host,def,o={}){
   const tr=o.tr||(s=>s),mk=(k,css,s)=>{const e=document.createElement(k);e.style.cssText=css;if(s)e.textContent=s;host.append(e);return e},full='position:absolute;inset:0;width:100%;height:100%;display:block;',pill='position:absolute;background:#211a11cc;color:#f7efdc;border:0;border-radius:99px;font:inherit;line-height:1.3;';
   host.textContent='';host.style.cssText+=';position:relative;aspect-ratio:1600/1185;overflow:hidden;border-radius:4px;background:#c9d6df;cursor:pointer;user-select:none;-webkit-user-select:none';
   const c=mk('canvas',full),pic=mk('img',full+'opacity:0;pointer-events:none'),line=mk('div','position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 6px #000a;pointer-events:none;display:none'),
-    grip=document.createElement('span'),a=mk('span',pill+'left:8px;top:8px;font-size:12px;padding:3px 9px;pointer-events:none;display:none',tr('The model')),b=mk('span',pill+'right:8px;top:8px;font-size:12px;padding:3px 9px;pointer-events:none;display:none',tr(def.photo.date)),
+    grip=document.createElement('span'),a=mk('span',pill+'left:8px;top:8px;font-size:12px;padding:3px 9px;pointer-events:none;display:none',tr('The model')),b=mk('span',pill+'right:8px;top:8px;font-size:12px;padding:3px 9px;pointer-events:none;display:none',def.photo?tr(def.photo.date):''),
     say=mk('span',pill+'left:8px;bottom:8px;font-size:13px;padding:4px 11px;pointer-events:none;transition:opacity .4s'),skip=mk('button',pill+'right:8px;top:8px;font-size:13px;padding:9px 14px;cursor:pointer',tr('Skip the building'));
   grip.textContent='◀ ▶';grip.style.cssText='position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#211a11;border-radius:99px;padding:8px 10px;font-size:11px;white-space:nowrap';line.append(grip);skip.type='button';say.setAttribute('aria-live','polite');
-  const u=(o.path||'')+'data/'+def.photo.f;pic.onload=()=>{if(!raf)draw()};pic.src=!o.path&&self.osloUrl?self.osloUrl(u):u;pic.alt=tr(def.photo.t);
+  const P=def.photo;if(P){const u=(o.path||'')+'data/'+P.f;pic.onload=()=>{if(!raf)draw()};pic.src=!o.path&&self.osloUrl?self.osloUrl(u):u;pic.alt=tr(P.t)}else pic.style.display='none';
   let S=null;try{S=make(c,def)}catch(e){console.warn(e)}
   const END=def.times.end,ALL=END+2;let t=0,last=0,raf=0,mode='build',cut=.5,cam=null,v=.75,h=.32,r=def.r||25,hit=0,rung=false,dead=false,held=null,over=false;
   const size=()=>{const w=Math.round(host.clientWidth*Math.min(devicePixelRatio||1,1.75))||2;if(c.width!==w){c.width=w;c.height=Math.round(w*1185/1600)}};
   function draw(){if(dead)return;pic.style.opacity=!S?1:!pic.naturalWidth?0:mode==='build'?def.down?1-soft((t-.3)/.9):soft((t-END-.75)/1.1):mode==='compare'?1:0;pic.style.clipPath=mode==='compare'?`inset(0 0 0 ${cut*100}%)`:'';line.style.left=cut*100+'%';
-    if(!S||mode==='build'&&t>=ALL&&!def.down)return;size();if(mode==='turn')S.draw(END+4,{cam});else if(mode==='build'&&def.down)S.draw(clamp(5-(t-1.2)*.72,0,5),{old:1-soft((t-.4)/.9),car:0,cam:S.camera(clamp(END+1-t*.7,2.4,END))});else S.draw(mode==='build'?t:END+4,{old:def.colour?0:mode==='build'?soft((t-END+.2)/.9):1})}
+    if(!S||mode==='build'&&t>=ALL&&!def.down&&def.photo)return;size();if(mode==='turn')S.draw(END+4,{cam});else if(mode==='build'&&def.down)S.draw(clamp(5-(t-1.2)*.72,0,5),{old:1-soft((t-.4)/.9),car:0,cam:S.camera(clamp(END+1-t*.7,2.4,END))});else S.draw(mode==='build'?t:END+4,{old:def.colour?0:mode==='build'?soft((t-END+.2)/.9):1})}
   function finish(){cancelAnimationFrame(raf);raf=0;t=ALL;skip.style.display='none';say.style.opacity=0;draw();if(!over){over=true;o.end?.()}}
   function step(n){raf=0;if(dead||mode!=='build'||!host.offsetParent)return;t+=clamp((n-last)/1000,0,.05);last=n;const s=def.steps.filter(q=>t>=q[0]).pop();if(s&&say.textContent!==tr(s[1]))say.textContent=tr(s[1]);
     if(t>1&&t<(def.times.quiet||4.7)&&t>hit){o.knock?.();hit=t+.11+Math.random()*.16}if(t>(def.times.bell||def.times.car)+.4&&!rung){rung=true;o.bell?.()}
@@ -1503,7 +1613,13 @@ function show(host,def,o={}){
   if(!S||o.still)finish();else again();
   return{works:!!S,again,skip:hop,set,get mode(){return mode},get over(){return mode!=='build'||over&&t>=ALL},free(){dead=true;cancelAnimationFrame(raf);seen.disconnect();host.removeEventListener('wheel',wheel);S?.free();host.textContent=''}}}
 
-const STATIONS={sagene:{build:sagene,land:sageneLand,m:{},cam:[0,0,4.9,0,0,0,1.519,0,-.1456],until:1960,times:{...NOW,track:.4,found:.6,frame:1,chim:2.6,roof:3.1,trim:3.6,win:4,sign:4.4,mast:4.6,car:5,quiet:4.8,end:8.6},from:[-20,-8,20,.55,-.4,0,1.1],middle:[1,29,4],r:30,lit:[2,30,3,34],far:330,sun:[-.3,-.75,.6],train:ssCar,runs:SCAR.map(([p,q],i)=>({P:[[q[0]+(q[0]-p[0])*.35,q[1]+(q[1]-p[1])*.35,0],[p[0],p[1],0]],t:5+[.6,.15,0,.3,.45][i]})),
+const STATIONS={ljan:{build:ljan,land:ljanLand,m:{},cam:[0,0,1.5,0,0,0,1.4346,0,-.0148],until:1960,times:{...NOW,track:.4,plat:1,frame:1.7,frame2:2.3,porch:2.8,raft:3.2,roof:3.4,chim:4,win:3.4,sign:4.4,bench:4.8,mast:4.5,lamp:5,car:5.5,quiet:4.6,end:8.6},from:[-22,-8,20,.65,-.42,0,1.1],middle:[-1,26,2],r:36,lit:[0,28,0,45],far:900,sun:[-.35,-.5,.8],train:M=>engine(M,0),runs:[{P:[[-34,90,-.8],[-19.7,49,-.8],[-12.4,28,-.8],[-5.6,14,-.8],[-1.31,6.7,-.8],[1.6,-2,-.8],[5,-14,-.8]],t:5.4}],
+  photo:{f:'old1925l.webp',t:'Ljan station.',date:'After 1923',from:'S. Gran, National Library of Norway'},text:'The line past Ljan was laid anew, and in 1923 the station got a house of stone, drawn by Gudmund Hoel and Gerhard Fischer.',note:'Placed by the photo. The photo is not dated. The sizes, the backs of the houses and the engine are a guess.',
+  steps:[[0,'The rails are laid'],[1,'The island platform'],[1.7,'The station house'],[2.3,'The wing with the waiting room'],[2.8,'The little house and the shelter'],[4.4,'The clock and the benches'],[5.4,'An engine comes round the curve'],[7.6,'This is where the photographer stood']]},
+valkyrie:{build:valkyrie,land:valkyrieLand,m:{},cam:[0,0,1.2,0,0,0,1.097,-.103,.0485],until:1985,indoor:1,times:{...NOW,track:.4,plat:.8,board:1.4,frame:1.9,porch:3,trim:3.6,win:4.1,sign:4.6,bench:4.9,mast:4.4,lamp:5,lit:5.9,car:6.3,quiet:4.6,end:9},from:[-9,-16,17,.42,-.4,0,1.05],middle:[4.9,17,2],r:25,lit:[5,15,2,30],far:260,sun:[.25,-.55,.8],teak:{L:7.8,row:1,s:.84},runs:[{P:[[2.27,75,-.77],[2.27,-24,-.77]],t:6.3}],
+  photo:{f:'old1928v.webp',t:'Valkyrie plass station, about 1928.',date:'About 1928',from:'Mittet & Co., National Library of Norway'},text:'A stop under the square, on the first line under ground in the Nordic countries. Trains stopped here from 1928 to 1985.',note:'Measured from the photo. The sizes, the colours and what is behind the camera are a guess.',
+  steps:[[0,'The tunnel is opened'],[.8,'The platforms'],[1.4,'Walls in panels'],[1.9,'The vault is cast'],[3,'Stairs and a gallery'],[4.4,'Wires under the roof'],[5,'The lamps are lit'],[6.3,'A train from Majorstuen'],[8.2,'This is where the photographer stood']],font:'Arial,Helvetica,sans-serif',signs:[['#e6e2d5','#2a2722','VALKYRIEPLASS'],['#e9e4d2','#241c15','NATIONALTHEATRET']]},
+sagene:{build:sagene,land:sageneLand,m:{},cam:[0,0,4.9,0,0,0,1.519,0,-.1456],until:1960,times:{...NOW,track:.4,found:.6,frame:1,chim:2.6,roof:3.1,trim:3.6,win:4,sign:4.4,mast:4.6,car:5,quiet:4.8,end:8.6},from:[-20,-8,20,.55,-.4,0,1.1],middle:[1,29,4],r:30,lit:[2,30,3,34],far:330,sun:[-.3,-.75,.6],train:ssCar,runs:SCAR.map(([p,q],i)=>({P:[[q[0]+(q[0]-p[0])*.35,q[1]+(q[1]-p[1])*.35,0],[p[0],p[1],0]],t:5+[.6,.15,0,.3,.45][i]})),
   photo:{f:'old1927.webp',t:'The tram depot at Sagene, 1927.',date:'1927',from:'Oslo Museum, CC BY-SA 4.0'},text:'The trams of the town spent the night here. In 1927 the staff lined up in the yard to be photographed with the cars.',note:'Measured from the photo. The sizes, the hall behind the wall and the town are a guess.',
   steps:[[0,'The rails are laid in the yard'],[1,'The wall goes up, course by course'],[3.1,'The curved roof'],[3.6,'Brick arches over the doors'],[4,'The doors are hung'],[5,'The cars roll out'],[7.3,'This is where the photographer stood']],font:'Arial,Helvetica,sans-serif',signs:[['#e9e6da','#1b1a18','SAGENE-RING'],['#e9e6da','#1b1a18','KORSVOLD'],['#e9e6da','#1b1a18','FÆSTNINGEN'],['#e9e6da','#1b1a18','GREFSEN'],['#1c1b19','#f2eee0','O'],['#1c1b19','#f2eee0','10'],['#1c1b19','#f2eee0','4']]},
 kjelsas:{build:kjelsas,land:kjelsasLand,m:{},cam:[0,0,1.15,0,0,0,1.382,-.2695,-.0015],until:1975,times:{...NOW,track:.4,plat:1.1,found:1.5,frame:2,frame2:2.5,porch:3,raft:3.1,roof:3.4,chim:4,trim:4.2,win:4,sign:4.8,bench:5,mast:4.4,car:5.3,quiet:5,end:8.4},from:[-16,-10,18,.6,-.42,0,1.1],middle:[3,28,2],r:30,lit:[3,38,2,48],far:820,sun:[-.4,-.45,.8],train:engine,runs:[{P:[[-2.4,130,-.3],[-2.4,17.4,-.3]],t:5.3}],
@@ -1582,5 +1698,77 @@ froen35:{build:froen,land:froenLand,m:{},cam:[-0.0001, 0.0, 1.3462, 0.0079, 0.15
 STATIONS.vinderen71={...STATIONS.vinderen,down:1,head:'Pulled down',year:1971,btn:'See the house at Vinderen being pulled down',lt:done(STATIONS.vinderen.times),times:{...STATIONS.vinderen.times,quiet:7.6,bell:99},text:'The house of the line was pulled down in 1971. The offices had moved to Majorstuen in 1962.',steps:[[0,'The house as it stood'],[1.4,'Windows and shutters are taken out'],[2.9,'The roof over the platform comes down'],[3.6,'The tiles come off'],[4.6,'The walls go, plank by plank'],[6.9,'The foundation is broken up'],[8,'The house is gone']]};
 // the roof at Egertorget goes too. The stairs, the lamp and the T stay
 STATIONS.stortinget87={...STATIONS.stortinget75,until:undefined,down:1,head:'Roof pulled down',year:1987,btn:'See the roof at Egertorget being pulled down',lt:done(STATIONS.stortinget75.times),times:{...STATIONS.stortinget75.times,quiet:7,bell:99},text:'The shop behind took the city to court because the Hat blocked its door, and won. The roof was pulled down in 1987, when the station opened again as Stortinget.',steps:[[0,'The Hat at Egertorget'],[1.3,'The roof is taken off'],[2.6,'The slats go'],[3.2,'The bent beams are lifted down'],[4.3,'Posts and cross beams go'],[5.6,'The square is open again']]};
+// ---------- the depot: every kind of train in Kristiania Railways rolls in before the shed, and can be turned round. No photo to fade into; each car is drawn after one
+// a piece with its front outwards, whichever way the corners are given. in0: a point inside the body
+function out(M,P,in0){const n=cross(sub(P[1],P[0]),sub(P[2],P[0])),c=P.reduce((a,p)=>add(a,p,1/P.length),[0,0,0]);if(dot(n,sub(c,in0))<0)P=P.slice().reverse();M.poly(P,P.map(p=>[p[0],p[2]]))}
+// a smooth body. S: [x, half width, how high the roof is, how far the top leans back] from the nose to the tail. Z: the heights of floor, waist, window sill, window head and eaves. C: colour under the waist, from there to the sill, above the windows, and of the roof
+function shell(M,S,Z,C){const ring=([x,w,zr,lean=0],s)=>[[w*.94,Z[0]],[w,Z[1]],[w,Z[2]],[w*.99,Z[3]],[w*.94,Z[4]],[w*.6,zr],[0,zr+.07]].map(([y,z])=>[x+lean*Math.max(0,z-Z[2])/(zr-Z[2]),s*y,Math.min(z,zr+.07)]),col=[C[0],C[1],'glass',C[2],C[3],C[3]];
+  for(const s of[-1,1])for(let i=0;i<S.length-1;i++){const a=ring(S[i],s),b=ring(S[i+1],s);for(let k=0;k<6;k++){const g=col[k]==='glass';M.set(g?{c:C.glass,m:GLASS}:{c:hex(col[k])});out(M,[a[k],b[k],b[k+1],a[k+1]],[(S[i][0]+S[i+1][0])/2,0,(Z[0]+Z[4])/2])}}
+  for(const[e,i]of[[-1,0],[1,S.length-1]]){const a=ring(S[i],-1),b=ring(S[i],1),mid=[S[i][0]-e*2,0,(Z[0]+Z[4])/2];for(let k=0;k<6;k++){const g=col[k]==='glass';M.set(g?{c:C.glass,m:GLASS}:{c:hex(col[k])});out(M,[a[k],b[k],b[k+1],a[k+1]],mid)}}}
+// posts between the windows and doors in the sides, from x0 to x1
+function sides(M,x0,x1,step,w,Z,c,doors=[],dc='#222326'){const{set,box}=M;for(let x=x0;x<x1+.01;x+=step)for(const s of[-1,1]){set({c:hex(c)});box([x-.06,s*w-.035,Z[2]-.04],[x+.06,s*w+.035,Z[3]+.04])}
+  for(const x of doors)for(const s of[-1,1]){set({c:hex(c)});box([x-.72,s*w-.02,Z[0]+.08],[x+.72,s*w+.028,Z[3]+.06]);set({c:C.glass,m:GLASS});for(const q of[-.34,.34])box([x+q-.26,s*w-.03,Z[1]+.1],[x+q+.26,s*w+.038,Z[3]-.06]);set({c:hex(dc)});box([x-.015,s*w-.035,Z[0]+.08],[x+.015,s*w+.042,Z[3]+.06])}}
+const bogie=(M,x,l,r=.38,y=.72)=>{M.set({c:hex('#1d1c1b')});M.box([x-l,-y,.22],[x+l,y,r+.28]);for(const q of[-1,1])for(const s of[-1,1]){M.set({c:hex('#2a2826')});M.tube([x+q*l*.68,s*(y-.06),r],[x+q*l*.68,s*(y+.08),r],r,r,16);M.set({c:hex('#9a958c')});M.tube([x+q*l*.68,s*(y+.07),r],[x+q*l*.68,s*(y+.1),r],r*.3,r*.3,10)}},
+  panto=(M,x,z,h=1.5)=>{M.set({c:hex('#26231f')});M.box([x-.7,-.45,z],[x+.7,.45,z+.08]);for(const y of[-.4,.4])for(const q of[-1,1]){M.bar([x+q*.6,y,z+.08],[x-q*.25,y*.9,z+h*.55],.05);M.bar([x-q*.25,y*.9,z+h*.55],[x+q*.3,y*.8,z+h],.04)}for(const q of[-1,1])M.bar([x+q*.3,-.75,z+h],[x+q*.3,.75,z+h],.06)},
+  lights=(M,x,ys,z,r=.11,c='#fff2c4')=>{for(const y of ys){M.set({c:hex('#6d6a64')});M.tube([x,y,z],[x-.05,y,z],r*1.35,r*1.35,12);M.set({c:hex(c)});M.tube([x-.04,y,z],[x-.08,y,z],r,r,12)}},
+  // a board with words at the front, w wide round y = 0, and one on each side
+  board=(M,x,w,z0,z1,row,bg='#16140f')=>{M.set({c:hex(bg)});M.box([x-.06,-w/2,z0],[x,w/2,z1]);words(M,face(M,[x-.07,w/2],[0,-1,0]),.04,w-.04,z0+.02,z1-.02,row,0,-9)},
+  onSide=(M,x0,x1,y,z0,z1,row)=>{for(const s of[-1,1]){const w=s<0?face(M,[x0,-y],[1,0,0]):face(M,[x1,y],[-1,0,0]);words(M,w,0,x1-x0,z0,z1,row,.012,-9)}};
+// 1894: a short car on two axles with open platforms, and a pole up to the wire
+function v_elek(M){const{set,box,bar,tube}=M,blue='#2f4c6b',cream='#d9d0b4',dk=hex('#1f1b17'),B=1.0;
+  for(const x of[-1.2,1.2])for(const s of[-1,1]){set({c:dk});tube([x,s*.68,.4],[x,s*.8,.4],.4,.4,16)}set({c:dk});box([-2.2,-.72,.32],[2.2,.72,.62]);box([-3.75,-.92,.62],[3.75,.92,.76]);
+  set({c:hex(blue),m:PLANK});box([-2.4,-B,.76],[2.4,B,1.62]);set({c:hex(cream)});box([-2.42,-B-.012,.9],[2.42,B+.012,1.12]);onSide(M,-2.2,2.2,B+.014,.92,1.1,0);onSide(M,-.4,.4,B+.014,1.22,1.48,1);
+  set({c:hex('#1a1815')});box([-2.34,-B+.05,1.62],[2.34,B-.05,2.62]);for(let i=0;i<4;i++){const x=-2.28+i*1.14;set({c:C.glass,m:GLASS});for(const s of[-1,1])box([x+.08,s*(B-.03),1.72],[x+1.06,s*(B-.01),2.52])}
+  set({c:hex(cream),m:GRAIN});for(let i=0;i<=4;i++)for(const s of[-1,1])box([-2.4+i*1.18,s*B-.05,1.62],[-2.32+i*1.18,s*B+.02,2.68]);box([-2.42,-B-.02,2.56],[2.42,B+.02,2.74]);
+  for(const e of[-1,1]){set({c:hex(blue),m:PLANK});box([e*3.62,-.92,.76],[e*3.74,.92,1.68]);for(const y of[-.92,.86])box([Math.min(e*3.0,e*3.74),y,.76],[Math.max(e*3.0,e*3.74),y+.06,1.68]);set({c:dk});for(const y of[-.86,.86])bar([e*3.68,y,1.68],[e*3.68,y,2.72],.05);bar([e*3.68,-.86,1.95],[e*3.68,.86,1.95],.04);set({c:hex('#b9b2a0')});box([Math.min(e*3.0,e*3.7),-.9,.3],[Math.max(e*3.0,e*3.7),-.78,.36])}
+  set({c:hex('#c9c2ae')});box([-3.9,-B-.06,2.72],[3.9,B+.06,2.82]);box([-2.6,-.62,2.82],[2.6,.62,3.12]);box([-2.75,-.72,3.12],[2.75,.72,3.18]);set({c:hex('#2a241d')});for(let i=0;i<8;i++)for(const s of[-1,1])box([-2.4+i*.62,s*.63-.01,2.88],[-2+i*.62,s*.63+.01,3.06]);
+  onSide(M,-1.5,1.5,.75,3.2,3.44,2);set({c:hex('#e6e1d2')});box([-1.52,-.74,3.18],[1.52,.74,3.46]);lights(M,-3.76,[0],1.38);board(M,-3.75,.5,.9,1.14,1,cream);set({c:dk});box([-.25,-.25,3.18],[.25,.25,3.4]);bar([0,0,3.4],[2.9,0,5.1],.05);tube([2.85,-.06,5.1],[2.95,.06,5.1],.1,.1,10)}
+const v_teak=M=>car(M,{L:4.7,n:9}),v_tryv=M=>teak(M,{L:7.8,row:0});
+// 1937: the Goldfish, with a rounded nose and a sloping tail
+function v_gull(M){const Z=[.42,.95,1.72,2.52,2.86],S=[[-6.9,.35,2.35,.5],[-6.55,.78,2.85,.6],[-6.0,1.02,3.08,.55],[-5.2,1.1,3.18,.25],[-4.2,1.12,3.2],[4.6,1.12,3.2],[5.6,1.08,3.14,-.25],[6.4,.88,2.95,-.65],[6.9,.4,2.4,-.6]];
+  shell(M,S,Z,{0:'#6d97bd',1:'#6d97bd',2:'#e4ddc6',3:'#cfc9b8',glass:C.glass});sides(M,-5.2,5.4,1.06,1.115,Z,'#e4ddc6',[-1.1,1.1],'#33302a');M.set({c:hex('#3a3a3c')});for(const s of[-1,1])M.box([-5.6,s*1.125-.01,1.18],[5.8,s*1.125+.01,1.24]);
+  for(const x of[-4.2,4.2])bogie(M,x,1.25,.36,.78);lights(M,-6.86,[0],1.12,.15);board(M,-6.28,.9,2.66,2.92,3);onSide(M,-4.9,-3.3,1.13,2.56,2.8,3);panto(M,-1.8,3.22,1.5)}
+// 1952: HøKa, boxier, with one broad windscreen and the number under it
+function v_hoka(M){const Z=[.45,.95,1.75,2.62,2.95],S=[[-7,.92,3.0,.34],[-6.7,1.18,3.22,.3],[-5.9,1.25,3.28],[5.9,1.25,3.28],[6.6,1.14,3.2,-.22],[7,.8,2.95,-.3]];
+  shell(M,S,Z,{0:'#d9d3bd',1:'#d9d3bd',2:'#d9d3bd',3:'#a9a79e',glass:C.glass});sides(M,-5.7,5.8,1.15,1.245,Z,'#d9d3bd',[-4.6,0,4.6],'#4a463c');M.set({c:hex('#3f5a78')});for(const s of[-1,1])M.box([-6.6,s*1.255-.008,.98],[6.5,s*1.255+.008,1.1]);
+  for(const x of[-4,4])bogie(M,x,1.2,.36,.8);lights(M,-7.03,[0],1.28,.17);lights(M,-7.02,[-.78,.78],.72,.07);board(M,-6.72,1.5,2.86,3.14,4,'#e9e6da');board(M,-7.01,.62,1.5,1.74,5,'#d9d3bd');M.set({c:hex('#26231f')});M.box([-7.25,-.9,.45],[-6.9,.9,.62]);panto(M,-2.6,3.3,1.5)}
+// 1966: the red underground car, two of them together
+function v_t1000(M){const Z=[.95,1.35,2.05,2.92,3.3],red='#c01f2a';
+  for(const o of[-8.75,8.75]){const S=[[o-8.5,1.44,3.62,.14],[o-8.2,1.58,3.72],[o+8.2,1.58,3.72],[o+8.5,1.44,3.62,-.14]];shell(M,S,Z,{0:red,1:red,2:red,3:'#8d8f90',glass:C.glass});sides(M,o-7.6,o+7.6,1.27,1.575,Z,red,[o-5.2,o,o+5.2],'#5c1016');M.set({c:hex('#e8e4da')});for(const s of[-1,1])M.box([o-8.2,s*1.585-.006,1.62],[o+8.2,s*1.585+.006,1.69]);for(const x of[o-5.6,o+5.6])bogie(M,x,1.5,.42,.95)}
+  M.set({c:hex('#1a1917')});M.box([-.28,-1,1.1],[.28,1,3.2]);M.set({c:hex(red)});for(const y of[-.5,.5])M.box([-17.3,y-.05,2.0],[-17.2,y+.05,3.0]);lights(M,-17.27,[-1,1],1.55,.13);board(M,-17.15,1.5,3.08,3.38,6);board(M,-17.24,.7,1.72,1.94,7,red);M.set({c:hex('#1d1c1b')});M.box([-17.6,-.35,.8],[-17.2,.35,1.05]);M.box([-17.35,-1.3,.55],[-16.9,1.3,.95]);panto(M,-13,3.75,1.2)}
+// 2006: MX3000, three cars in one set, white with a dark mask
+function v_mx3(M){const Z=[.95,1.3,1.95,2.95,3.3],wh='#d6d8d9';
+  const car3=(x0,x1,nose,tail)=>{const S=[...(nose?[[x0,1.02,3.3,.75],[x0+.45,1.36,3.6,.6],[x0+1.4,1.6,3.72,.2]]:[[x0,1.5,3.68]]),[x0+2,1.6,3.72],[x1-2,1.6,3.72],...(tail?[[x1-1.4,1.6,3.72,-.2],[x1-.45,1.36,3.6,-.6],[x1,1.02,3.3,-.75]]:[[x1,1.5,3.68]])];shell(M,S,Z,{0:'#b9bcbe',1:wh,2:wh,3:'#6f7274',glass:hex('#14191d')});
+    const a=x0+(nose?2.6:.9),b=x1-(tail?2.6:.9),L=b-a;sides(M,a,b,L/9,1.595,Z,'#2b2e31',[a+L*.17,a+L*.5,a+L*.83],'#14191d');M.set({c:hex(wh)});for(const s of[-1,1])for(const q of[.17,.5,.83])M.box([a+L*q-.68,s*1.615-.012,Z[0]+.1],[a+L*q+.68,s*1.615+.012,Z[2]-.1]);for(const x of[x0+3.4,x1-3.4])bogie(M,x,1.5,.42,.95)};
+  car3(-27,-9.3,true,false);car3(-9,9,false,false);car3(9.3,27,false,true);M.set({c:hex('#22242a')});for(const x of[-9.15,9.15])M.box([x-.2,-1.25,1.05],[x+.2,1.25,3.35]);
+  M.set({c:hex('#1c2025')});M.poly([[-27.02,1.0,1.4],[-27.02,-1.0,1.4],[-26.3,-1.08,3.32],[-26.3,1.08,3.32]],null,[-1,0,.35]);M.set({c:C.glass,m:GLASS});M.poly([[-26.93,.9,2.0],[-26.93,-.9,2.0],[-26.47,-.96,3.0],[-26.47,.96,3.0]],null,[-1,0,.35]);lights(M,-27.03,[-.78,.78],1.62,.1);board(M,-26.38,1.1,3.05,3.28,8);board(M,-27.08,.6,1.28,1.46,9,'#1c2025');M.set({c:hex('#26282a')});M.box([-27.5,-.25,.72],[-26.8,.25,.98]);M.box([-27.05,-1.2,.55],[-26.4,1.2,.95])}
+// the shed the cars stand before. modern: concrete and steel, else brick with round arches
+function depot(M,m,T){const{set,box,bar,poly}=M,W=m.w,n=Math.max(3,Math.round(W/7)),bay=W/n,D=7.5,H=6.4,w=face(M,[0,D],X1),mod=m.modern;
+  for(let i=0;i<n;i++){const c=-W/2+bay*(i+.5),h=Math.min(2.3,bay*.34);for(let k=0;k<7;k++){const z0=k*H/7,z1=(k+1)*H/7;set({c:hex(mod?(k%2?'#a9a8a3':'#b2b1ac'):(k%3?'#96705c':'#89654f')),m:mod?PLASTER:BRICK,t:T.hall+k*.14+i*.03,d:.35,off:[0,0,-1]});
+      const N=20;for(let j=0;j<N;j++){const a=c-bay/2+bay*j/N,b=a+bay/N,top=x=>Math.abs(x-c)>=h?0:mod?4.9:3.4+Math.sqrt(Math.max(0,h*h-(x-c)**2)),o=Math.max(top(a+1e-3),top(b-1e-3)),lo=Math.max(z0,o);if(lo<z1)poly([[a,D,lo],[b,D,lo],[b,D,z1],[a,D,z1]],[[a,lo],[b,lo],[b,z1],[a,z1]],[0,-1,0])}}
+    set({c:hex('#14110e'),t:T.hall+.4,d:.4});box([c-h-.1,D+2.5,0],[c+h+.1,D+2.6,5.9]);if(!mod)arc(M,w,c,3.4,h,h+.28,0,Math.PI,.07,hex('#c0a58e'),T.trim,18);
+    for(const s of[-1,1]){set({c:hex(mod?'#4d6a7a':'#3f4a38'),m:PLANK,t:T.doors+i*.1,d:.5,off:[0,-2,0]});box([c+s*(h+.05)-.09,D-1.3,.05],[c+s*(h+.05)+.09,D-.05,mod?4.9:3.9])}
+    set({c:C.iron,t:T.lamp+i*.08,d:.35,off:[0,-1,0]});bar([c+bay/2,D,4.9],[c+bay/2,D-.7,4.9],.06);ball(M,[c+bay/2,D-.75,4.72],.2,hex('#fff0c0'),T.lamp+.2+i*.08,[0,0,1])}
+  set({c:hex(mod?'#6f6e69':'#a8998a'),m:PLASTER,t:T.trim+.2,d:.4,off:[0,0,2]});box([-W/2-.3,D-.25,H],[W/2+.3,D+.15,H+(mod?.5:.35)]);
+  set({c:hex(mod?'#5a5b5d':'#5d5854'),m:mod?PLAIN:SLATE,t:T.roof,d:.6,off:[0,0,3]});const zr=H+(mod?1.1:3);poly([[-W/2,D,H+.3],[W/2,D,H+.3],[W/2,D+5,zr],[-W/2,D+5,zr]],[[0,0],[W,0],[W,5],[0,5]]);
+  for(const x of[-W/2,W/2]){set({c:hex(mod?'#9d9c97':'#82604c'),m:mod?PLASTER:BRICK,t:T.hall+.5,d:.5,off:[0,0,-2]});box([x-.25,D,0],[x+.25,D+6,H])}}
+function depotLand(M,T,m){const R=rng(50),{set,box,bar}=M,W=m.w,g=Math.max(40,W);
+  net(M,40,24,(i,k)=>[-g+i*g/20,-g*.8+k*(g*.8+18)/24,-.02],(x,y)=>({c:hex(m.modern?(R()<.5?'#76746f':'#7d7b76'):(R()<.5?'#79746a':'#837d72')),m:m.modern?GROUND:PAVE}));
+  rails(M,[[-g,0,.01],[g,0,.01]],T.track,{gauge:.75,c:hex('#6d665c')});for(const x of[-W/2-3,W/2+3]){set({c:hex(m.modern?'#8a8d8f':'#6b5a48'),m:m.modern?PLAIN:GRAIN,t:T.lamp,d:.4,off:[0,0,-5]});M.tube([x,3,0],[x,3,6.4],.13,.1,8);bar([x,3,6.1],[x,-.2,6.1],.07)}
+  set({c:hex('#3a3732'),t:T.lamp+.3,d:.4});bar([-g,0,5.6],[g,0,5.6],.02);
+  for(let i=0;i<26;i++){const x=(R()-.5)*g*2,y=15+R()*14;spruce(M,R,x,y,-.3,5+R()*6)}}
+// one scene in the depot for each kind of train. len: how long, to place the camera
+const depotScene=(mesh,len,modern,name,year,text,note,signs)=>{const k=Math.max(17,len*(len>30?1.8:1.5));return{depot:1,build:depot,land:depotLand,train:mesh,m:{w:Math.max(21,len*1.15),modern},cam:[-k*.4,-k*.917,k*.24,len>30?.34:.4115,-Math.atan((k*.24-2)/k),0,len>30?2.05:1.85],from:[-k,-k*.7,k*.9,.95,-.55,0,1.4],middle:[0,1,2],r:k,lit:[0,2,2,Math.max(20,len*.75)],far:k*7,sun:[-.4,-.6,.7],colour:1,times:{...NOW,track:.3,hall:.5,trim:1.7,roof:2,doors:2.2,lamp:2.6,car:2.8,quiet:2.4,end:6},runs:[{P:[[len+22,0,0],[0,0,0]],t:2.8}],title:name,year,head:'In the depot',text,note,signs,font:'Arial,Helvetica,sans-serif',
+  steps:[[0,'The track is laid'],[.5,'The shed goes up'],[2.8,'The new car rolls in']]}};
+const W_=(...a)=>a.map(s=>['#e9e4d2','#241c15',s]),DEPOT={
+  v_elek:depotScene(v_elek,8,false,'Elektrikken (1894)',1894,'A short electric car with open platforms and a pole to the wire.','Drawn after a photo of car 130 from 1895 (Oslo Museum). The colours are a guess.',[['#d9d0b4','#2f4c6b','KRISTIANIA ELEKTRISKE SPORVEI'],['#2f4c6b','#d9d0b4','130'],['#e9e4d2','#241c15','JERNBANETORVET']]),
+  v_teak:depotScene(v_teak,10,false,'HKB teak car (1898)',1898,'The first cars of the Holmenkollen line had bodies of teak.','Drawn after car no. 8 in the tram museum.',W_('MAJORSTUEN','HOLMENKOLLEN')),
+  v_tryv:depotScene(v_tryv,16,false,'Tryvann Express (1912)',1912,'A longer teak car for the climb towards Tryvann, with two bows on the roof.','Drawn after a Holmenkollen car in a photo of 1925. It is not certain that this is the type of 1912.',W_('TRYVANN','FROGNERSETEREN','MAJORSTUEN')),
+  v_gull:depotScene(v_gull,14,false,'Gullfisk (1937)',1937,'The Goldfish: a rounded, light tram that looked unlike anything before it.','Drawn after a photo of one on Stortorvet. The blue is from a photo of 1962.',[['#16140f','#f3efe0','1'],['#16140f','#f3efe0','2'],['#16140f','#f3efe0','3'],['#e9e4d2','#241c15','KJELSÅS']]),
+  v_hoka:depotScene(v_hoka,14.5,false,'HøKa tram (1952)',1952,'A roomy post-war tram with one broad windscreen.','Drawn after a photo of car 241 from 1964. The sides and the colours are a guess.',[['#16140f','#f3efe0','1'],['#16140f','#f3efe0','2'],['#16140f','#f3efe0','3'],['#16140f','#f3efe0','4'],['#e9e6da','#16140f','BØLER'],['#d9d3bd','#16140f','241']]),
+  v_t1000:depotScene(v_t1000,35,true,'T1000 red T-bane (1966)',1966,'The red cars of the new underground to the eastern suburbs.','Drawn after photos from Majorstuen in 1998. Two cars are shown.',[['#16140f','#f3efe0','1'],['#16140f','#f3efe0','2'],['#16140f','#f3efe0','3'],['#16140f','#f3efe0','4'],['#16140f','#f3efe0','5'],['#16140f','#f3efe0','6'],['#16140f','#ffd75a','1 HELSFYR'],['#c01f2a','#f3efe0','1308']]),
+  v_mx3:depotScene(v_mx3,54,true,'MX3000 (2006)',2006,'Three cars in one set, white with a dark front.','Drawn after a photo of car 3305 from 2007.',[['#16140f','#f3efe0','1'],['#16140f','#f3efe0','2'],['#16140f','#f3efe0','3'],['#16140f','#f3efe0','4'],['#16140f','#f3efe0','5'],['#16140f','#f3efe0','6'],['#16140f','#f3efe0','7'],['#16140f','#f3efe0','8'],['#16140f','#9be15d','4 BERGKRYSTALLEN'],['#1c2025','#f3efe0','3305']])};
+
+Object.assign(STATIONS,DEPOT);
 self.OSLO_STATION={STATIONS,make,show};
 })();

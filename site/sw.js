@@ -4,7 +4,7 @@ const NAME='oslo-1',WAIT=4000,BASE=new URL('./',self.location).href;
 // the start page has one name, whatever is written after it
 const pathOf=u=>{const q=new URL(u);q.search=q.hash='';return q.href.replace(/\/index\.html$/,'/')};
 const keyOf=u=>{const q=new URL(u);q.hash='';if(!/\.js$/.test(q.pathname))q.search='';return q.href.replace(/\/index\.html$/,'/')};
-const ours=u=>u.startsWith(BASE)&&/^($|(index|noir|privacy|noir_privacy)\.html$|(manifest|noir_manifest)\.webmanifest$|(thumb|noir_thumb)\.jpg$|[\w-]+\.(js|json)$|(data(\/midnatt)?|fonts|icons|noir_icons)\/[\w.-]+$)/.test(pathOf(u).slice(BASE.length))&&!/\/sw\.js$/.test(pathOf(u));
+const ours=u=>u.startsWith(BASE)&&/^($|(index|noir|tomt|privacy|noir_privacy|tomt_privacy)\.html$|(manifest|noir_manifest|tomt_manifest)\.webmanifest$|(thumb|noir_thumb)\.jpg$|[\w-]+\.(js|json)$|(data(\/midnatt)?|fonts|icons|noir_icons)\/[\w.-]+$)/.test(pathOf(u).slice(BASE.length))&&!/\/sw\.js$/.test(pathOf(u));
 const store=async(k,r)=>{try{await(await caches.open(NAME)).put(k,r)}catch(e){console.warn('not kept',k,e.message)}}; // a full disk must not stop the game
 async function ask(req,ev){
   const k=keyOf(req.url),old=await caches.match(k,{cacheName:NAME}),h={},tag=old?.headers.get('ETag'),at=old?.headers.get('Last-Modified');if(tag)h['If-None-Match']=tag;else if(at)h['If-Modified-Since']=at;

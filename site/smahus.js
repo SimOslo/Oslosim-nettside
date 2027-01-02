@@ -614,11 +614,22 @@ dialog.sma-sheet::backdrop{background:rgba(4,8,14,.74)}
 .sma-sheet-bar .bopts{margin:0}
 .sma-sheet-wrap{background:#fff;border-radius:8px;padding:8px;overflow:auto}
 .sma-sheet-wrap svg{display:block;width:100%;height:auto}
+.sok-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.sok-pane{background:#fff;color:#141a22;border-radius:8px;padding:16px 18px;font:14px/1.48 Overpass,sans-serif;max-height:70vh;overflow:auto}
+.sok-pane h3{margin:12px 0 6px;font-size:16px;color:#101822;border-bottom:1px solid #d5dde6;padding-bottom:3px}
+.sok-pane h4{margin:10px 0 4px;font-size:13.5px;color:#1d2b3a}
+.sok-pane table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:13px}
+.sok-pane th,.sok-pane td{border:1px solid #cfd8e3;padding:5px 7px;text-align:left;vertical-align:top}
+.sok-pane th{background:#eef2f7;font-weight:800}
+.sok-utkast{background:#fff4d6;border:2px solid #d9822b;color:#5c3200;padding:8px 10px;border-radius:6px;font-weight:800;font-size:12.5px;margin:6px 0}
+.sok-slot{background:#f7f9fc;border:2px dashed #5b708b;color:#27384c;padding:10px 12px;border-radius:6px;margin:10px 0;font-size:13px}
+.sok-chk{list-style:none;padding:0;margin:6px 0;font-size:13px}
+.sok-chk li{padding:3px 0;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(255,255,255,.07)}
 @media print{
   body>*:not(dialog.sma-sheet){display:none!important}
   dialog.sma-sheet{position:static!important;width:100%!important;max-width:none!important;max-height:none!important;border:0!important;padding:0!important;background:#fff!important;overflow:visible!important}
-  .sma-sheet-bar{display:none!important}
-  .sma-sheet-wrap{padding:0!important}
+  .sma-sheet-bar,.sok-tabs{display:none!important}
+  .sma-sheet-wrap,.sok-pane{padding:0!important;max-height:none!important;overflow:visible!important}
 }`;
   document.head.append(s);
 }
@@ -635,18 +646,30 @@ async function scanLot(O,kit,h,axesFn){
   const sCenter=parcel?X.out(parcel[0],parcel[1]):c,sRad=parcel?parcel[2]+18:Math.hypot(W,D)/2+16;
   const lPoly=Array.isArray(h.lotPoly)&&h.lotPoly.length>=3?h.lotPoly:null;
   const inL=(x,y)=>{const[u,v]=X.into(x,y);if(lPoly&&ptInPoly(u,v,lPoly))return true;return(Math.abs(u)<=W/2+.2&&v>=-.2&&v<=D+.2)||(parcel?Math.hypot(u-parcel[0],v-parcel[1])<=parcel[2]:false)};
-  // 1. Existing real OSM buildings on the lot
-  let mapBya=0,mapH=0;
+  // 1. Existing real OSM buildings on the lot + surrounding neighbor buildings for SAK10 § 5-2 neighbor notice
+  let mapBya=0,mapH=0;const nbRaw=[];
   try{
-    const blds=await kit.near(sCenter[0],sCenter[1],sRad);
+    const blds=await kit.near(sCenter[0],sCenter[1],Math.max(sRad,64));
     for(const b of blds){
       const o=b.r;let cx=0,cy=0,vin=0;
       for(let i=0;i<o.length;i+=2){cx+=o[i];cy+=o[i+1];if(inL(o[i],o[i+1]))vin++}
       cx/=o.length/2;cy/=o.length/2;
       const hitHide=(h.hide||[]).some(p=>kit.inside(o,p[0],p[1]));
       if(hitHide||inL(cx,cy)||vin>=Math.ceil(o.length/4)){mapBya+=b.area;mapH=Math.max(mapH,b.h||0)}
+      else if(b.area>=32){
+        const[bu,bv]=X.into(cx,cy),du=Math.max(0,Math.abs(bu)-W/2),dv=bv<0?-bv:bv>D?bv-D:0,distM=r1(Math.hypot(du,dv));
+        if(distM<=48){
+          const ang=Math.atan2(cy-c[1],cx-c[0])*180/Math.PI;
+          const dirs=['øst','nordøst','nord','nordvest','vest','sørvest','sør','sørøst'];
+          const dir=dirs[((Math.round(ang/45)%8)+8)%8];
+          const nst=O.city?.near(cx,cy,45,e=>e.n>0&&e.k<=8);
+          nbRaw.push({x:r1(cx),y:r1(cy),distM,areaM2:Math.round(b.area),dir,street:nst?O.meta.names[nst.e.n]:'',gjenboer:bv<-2.5});
+        }
+      }
     }
   }catch(e){}
+  nbRaw.sort((a,b)=>a.distM-b.distM);
+  const neighbors=nbRaw.slice(0,8);
   // 2. LiDAR-measured trees & nearby streams from tile bundle(s)
   const trees=[],TS=1000,[GX,GY,NX,NY]=O.meta.grid,trRad=Math.max(45,sRad);
   let nearStream=false;
@@ -692,15 +715,23 @@ async function scanLot(O,kit,h,axesFn){
     if(av<lowEdge){lowEdge=av;slopeSide=k}
     if(av>highEdge)highEdge=av;
   }
-  // 4. Street & address label (including named extra.json claims such as "John Colletts allé 3")
+  // 4. Street & address label + road/rail distances (veglova & jernbaneloven § 10 30 m check)
   let street='',houseNo=0,label='';
   if(optsName(h)){label=optsName(h);street=label.replace(/\s+\d+.*$/,'');houseNo=parseInt(/\d+/.exec(label)?.[0]||0,10)}
   else{
     const st=O.city?.near(c[0],c[1],85,e=>e.n>0&&e.k<=8);
     street=st?O.meta.names[st.e.n]:'';label=street;
   }
+  const rdHit=O.city?.near(c[0],c[1],90,e=>e.k<=7&&!(e.f&4));
+  const roadDistM=rdHit?r1(Math.max(1,Math.hypot(rdHit.x-c[0],rdHit.y-c[1])-D/2)):15;
+  const roadClass=rdHit?rdHit.e.k:5;
+  const rlHit=O.city?.near(c[0],c[1],110,e=>e.k>=11&&e.k<=13&&!(e.f&4));
+  const railDistM=rlHit?r1(Math.max(0,Math.hypot(rlHit.x-c[0],rlHit.y-c[1])-Math.hypot(W,D)/2)):120;
+  const railKind=rlHit?(rlHit.e.k===11?'tram':rlHit.e.k===12?'rail':'metro'):'';
+  const jca=/john\s+collett/i.test(street)&&houseNo===3;
   const info={
-    x:c[0],y:c[1],street,houseNo,label,nearStream,
+    x:c[0],y:c[1],street,houseNo,label,gnr:eb?.gnr||(jca?47:0),bnr:eb?.bnr||(jca?38:0),nearStream,
+    roadDistM,roadClass,railDistM,railKind,neighbors,
     existingMapByaM2:r1(mapBya),existingMapHeightM:r1(mapH),
     trees,elevM:r1(zSum/(zn||1)),zMin:r1(zMin),zMax:r1(zMax),
     slopeDiffM:r1(Math.max(0,zMax-zMin)),slopeDropM:r1(Math.max(0,highEdge-lowEdge)),slopeSide
@@ -910,6 +941,7 @@ function render(into,ctx){
   }
 
   if(typeof SmahusModel!=='undefined')SmahusModel.render(det,{O,kit,cur,scan,st,res,axes,onApply,onRedraw});
+  if(typeof SmahusSoknad!=='undefined')SmahusSoknad.render(det,{O,kit,cur,scan,st,res,axes,onApply,onRedraw});
 
   // Live check of player's current SimOslo design
   const dbox=mk('div','sbox');
@@ -985,6 +1017,6 @@ function lotOverlay(cur,polyFn,X){
   return svg;
 }
 
-return{RULES,DRIVE_HARD,rectLotPoly,normLotPoly,polyLotArea,ptInPoly,ptSegDist,boxLotMetrics,insetLotPoly,syncLotPoly,detectZone,designMetrics,assess,fitDesign,suggestExtension,aiPrompt,scanLot,peekScan:h=>h?cache.get(cacheKey(h))||null:null,render,lotOverlay,clearCache:()=>cache.clear()};
+return{RULES,DRIVE_HARD,rectLotPoly,normLotPoly,polyLotArea,ptInPoly,ptSegDist,boxLotMetrics,insetLotPoly,syncLotPoly,detectZone,designMetrics,assess,fitDesign,suggestExtension,aiPrompt,ensureStyle,stateFor,setBase:b=>{if(Array.isArray(b))baseList=b},scanLot,peekScan:h=>h?cache.get(cacheKey(h))||null:null,get showOverlay(){return showOverlay},set showOverlay(v){showOverlay=!!v},render,lotOverlay,clearCache:()=>cache.clear()};
 })();
 if(typeof module!=='undefined')module.exports=Smahus;

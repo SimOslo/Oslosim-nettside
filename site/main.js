@@ -25,11 +25,11 @@ function osloSky(mode,winter,now=new Date(),wx=winter?3:0,minAlt=15){
   if(mode===2)return overcast(self.OSLO_NOIR?(self.OSLO_VICE?{...N,sun:azAlt(305,8,6),sunC:[.85,.24,.58],sky:[.16,.065,.24],gnd:[.045,.065,.10],night:.92,exp:1.48,bloom:1.18,grade:[1.12,.94,1.16]}:{...N,sky:[.055,.08,.16],gnd:[.032,.038,.058],night:1,exp:1.46,bloom:1.45,grade:[.92,.97,1.14]}):winter?N:{...N,sky:[.14,.175,.28],gnd:[.07,.075,.105],night:.88,exp:1.28});
   const dayT=clamp((al-4)/20,0,1),nt=clamp((-al+1.5)/8.5,0,1),wD=dayT,wN=nt*(1-dayT),wE=Math.max(0,1-wD-wN),S=wD+wE+wN||1,f=k=>mix(mix(N[k],LIGHTS[1][k],(wE+wD)/S),LIGHTS[0][k],wD/(wE+wD||1));
   return overcast({n:'Live sun',sun,sunC:f('sunC'),sky:f('sky'),gnd:f('gnd'),night:nt,exp:f('exp'),bloom:f('bloom'),grade:f('grade'),alt:al,az:sp.azimuth})}
-const SKEY=self.OSLO_NOIR?'oslonoir-view':'oslo-simulator';
+const SKEY=self.OSLO_NOIR?'oslonoir-view':self.OSLO_TOMT?'oslotomt-view':'oslo-simulator';
 let store={};try{store=JSON.parse(localStorage.getItem(SKEY)||'{}')}catch(e){}
 const wx0=clamp(store.wx??(store.snow?3:self.OSLO_NOIR?1:0),0,3);
 const eco0=typeof store.eco==='boolean'?store.eco:matchMedia('(pointer:coarse)').matches;
-const st={light:clamp(store.light??(self.OSLO_NOIR?2:0),0,3),wx:wx0,snow:wx0===3,tilt:!!store.tilt,eco:eco0,zoom:1,playing:false,t:0,free:null,L:null,sn:wx0===3?1:0,rn:wx0===1?1:0,fg:wx0===2?1:wx0===1?.38:0,ti:store.tilt?1:0,h:150,q:Math.min(devicePixelRatio||1,eco0?1:1.5),map:false};
+const st={light:clamp(store.light??(self.OSLO_NOIR?2:0),0,3),wx:wx0,snow:wx0===3,tilt:!!(store.tilt??self.OSLO_TOMT),eco:eco0,zoom:1,playing:false,t:0,free:null,L:null,sn:wx0===3?1:0,rn:wx0===1?1:0,fg:wx0===2?1:wx0===1?.38:0,ti:(store.tilt??self.OSLO_TOMT)?1:0,h:150,q:Math.min(devicePixelRatio||1,eco0?1:1.5),map:false};
 let skyGoal=osloSky(st.light,st.snow,new Date(),st.wx),skyT=0;st.L={...skyGoal};
 if(!Gfx){fail('This browser has no WebGL 2');throw new Error('no webgl2')}
 let meta,city,pl,mapImg,bus;const hooks={};const tiles=new Map(),pending=new Map(),workers=[];
@@ -103,12 +103,12 @@ let prog=0;const bar=(n,t)=>{prog=Math.max(prog,n);go.lastChild.style.width=prog
     // one self-contained worker script, so it runs the same wherever the page is hosted
     const code=URL.createObjectURL(new Blob([src[0]+'\n'+src[1]+'\n;'+src[2]+'\n;'+src[3]+'\n;'+src[4].replace(/^importScripts.*$/m,'')],{type:'text/javascript'}));
     for(let i=0;i<2;i++){const w=new Worker(code);w.busy=0;w.onerror=e=>console.error('worker',e.message);w.onmessage=({data})=>got(w,data);w.postMessage({rough:RG});w.postMessage({extra});if(HM_)w.postMessage({homes:HM_});if(HE_)w.postMessage({hedges:HE_,grid:m.grid});if(SE_)w.postMessage({seen:SE_});if(TY_)w.postMessage({types:TY_});w.postMessage({roads,cyc:CY_,pal,grid:m.grid});workers.push(w)}
-    if(self.OSLO_NOIR){fetchLand('2_2');fetchLand('2_3');bundle(7,7).catch(()=>{})}
+    if(self.OSLO_NOIR){fetchLand('2_2');fetchLand('2_3');bundle(7,7).catch(()=>{})}else if(self.OSLO_TOMT){fetchLand('1_3');fetchLand('2_3');bundle(5,11).catch(()=>{})}
     await new Promise(r=>setTimeout(r));const R=parseRoads(roads,CY_);bar(.62);await new Promise(r=>setTimeout(r));
     city=new City(R,m.grid);bar(.7);Cm=CityMap({meta,bundle,city,code:MW_&&src[0]+'\n'+MW_,rough:()=>RG,hedges:HE_,labels:LB_});Cm.ready=()=>{mapDirty=true};pl=new Player(city,world);bus=new Transit(tr,city);if(TU){for(const[i,j]of TU.apart){(R.E[i].ap||(R.E[i].ap=new Set())).add(j);(R.E[j].ap||(R.E[j].ap=new Set())).add(i)}for(const i in TU.level)R.E[i].lv=TU.level[i]}tunnels(R);
-    if(self.OSLO_NOIR)pl.place(500,-40);else pl.place(rc.legs[0].s[0]-60,rc.legs[0].s[1]-40);
+    if(self.OSLO_NOIR)pl.place(500,-40);else if(self.OSLO_TOMT)pl.place(-1034,3412);else pl.place(rc.legs[0].s[0]-60,rc.legs[0].s[1]-40);
     lanes();city.prepare(against);spots();
-    bar(.72,'Building the streets');window.OSLO={seen:SE_,hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:Race)(window.OSLO);Homes.start(window.OSLO);Gfx.finish();requestAnimationFrame(loop);
+    bar(.72,'Building the streets');window.OSLO={seen:SE_,hud,mapDraw,mapImg,Cm,act,st,city,pl,bus,world,tiles,meta,Gfx,frame,tick,cam,inp,touch,hooks,say,begin,save,race:rc,MARK,docks,restock,bundle,setExtra,setFronts,inWay,showLayer:ui};(self.OSLO_NOIR&&typeof Noir==='function'?Noir:self.OSLO_TOMT&&typeof Tomt==='function'?Tomt:Race)(window.OSLO);Homes.start(window.OSLO);Gfx.finish();requestAnimationFrame(loop);
   }catch(e){
     console.error(e);
     // window.OSLO is there, so everything was fetched and it is the graphics that gave way: a phone may take them from a page while it loads. Once more by itself, and then a button
